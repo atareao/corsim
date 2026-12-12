@@ -1,62 +1,56 @@
-name: CI Pipeline
+name: CI
 
 on:
   push:
-    branches:
-      - main
-      - development
+    branches: [main, development]
   pull_request:
-    branches:
-      - main
-      - development
+    branches: [main, development]
 
 jobs:
   backend:
+    name: Backend (Rust)
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
-          toolchain: stable
           components: rustfmt, clippy
-      - uses: Swatinem/rust-cache@v1
+      - uses: Swatinem/rust-cache@v2
         with:
-          cache-key: ${{ runner.os }}-cargo-${{ hashFiles('backend/Cargo.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-cargo-
-      - name: Check formatting
-        run: cargo fmt --check --workdir backend
-      - name: Check linting
-        run: cargo clippy --all-targets -- -D warnings --workdir backend
-      - name: Run tests
-        run: cargo test --workdir backend
+          workspaces: backend
+      - name: Format
+        run: cargo fmt --check
+      - name: Clippy
+        run: cargo clippy --all-targets -- -D warnings
+      - name: Test
+        run: cargo test
 
   frontend:
+    name: Frontend (Vite/React)
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
     steps:
       - uses: actions/checkout@v4
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v2
+      - uses: pnpm/action-setup@v4
         with:
           version: 12
-      - name: Cache pnpm
-        uses: actions/cache@v3
+      - uses: actions/setup-node@v4
         with:
-          path: ~/.pnpm-store
-          key: ${{ runner.os }}-pnpm-${{ hashFiles('frontend/pnpm-lock.yaml') }}
-          restore-keys: |
-            ${{ runner.os }}-pnpm-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile --workdir frontend
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - name: Install
+        run: pnpm install --frozen-lockfile
       - name: Typecheck
-        run: pnpm typecheck --workdir frontend
+        run: pnpm typecheck
       - name: Lint
-        run: pnpm lint --workdir frontend
-      - name: Run tests
-        run: pnpm test --workdir frontend
+        run: pnpm lint
+      - name: Test
+        run: pnpm test
       - name: Build
-        run: pnpm build --workdir frontend
+        run: pnpm build
