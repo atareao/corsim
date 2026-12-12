@@ -13,9 +13,10 @@ function renderAt(path: string) {
 }
 
 describe('App (smoke test)', () => {
-  it('renderiza la ruta / con el placeholder Monitor', () => {
+  it('renderiza la ruta / con el chasis BeneHeart D30 apagado', () => {
     renderAt('/');
-    expect(screen.getByText('Monitor')).toBeInTheDocument();
+    expect(screen.getByText('mindray')).toBeInTheDocument();
+    expect(screen.getByText('BeneHeart D30')).toBeInTheDocument();
   });
 
   it('renderiza la ruta /instructor con el placeholder Instructor', () => {
