@@ -1,4 +1,5 @@
 # PLAN-001 — Simulador BeneHeart D30 (corsim): arquitectura y roadmap
+> Issue: [#1](https://github.com/atareao/corsim/issues/1) · Repo: https://github.com/atareao/corsim · Rama base: development
 
 ## Contexto
 
@@ -224,7 +225,7 @@ Requisito del usuario (2026-12-12): la UX debe ser PROFESIONAL y el simulador de
 
 ## Tareas abiertas antes de codificar
 
-- [ ] Crear issue GitHub de la feature y anotar su número arriba.
+- [x] Issue GitHub de la épica: [#1](https://github.com/atareao/corsim/issues/1) (asignado a atareao).
 - [ ] Confirmar fallback de versiones si el scaffold revela fricción (TS7/Vite8/antd6).
 - [ ] Confirmar formato de salida del Resumen de rescate (JSON/CSV/PDF) en la fase 9.
 - [ ] Definir los design tokens y la fuente tipográfica que mejor repliquen el original, guardándolos en un único módulo reutilizable por todas las pantallas.

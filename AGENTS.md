@@ -2,7 +2,14 @@
 
 ## What this repo is
 - Interactive web simulator of the Mindray BeneHeart D30 defibrillator monitor for CPR training (tactile/screen). Not a medical device; training use only.
-- **Greenfield repo**: currently only `docs/` exists. No backend/frontend code, no manifests, no CI, no tests yet. Do not invent build/test commands—add them here when the scaffold lands.
+- **Scaffolded repo**: backend (Rust workspace: sim-core, protocol, store, server) y frontend (Vite+React+antd) ya existen y compilan. Falta el runner de tareas, la CI y la documentación.
+- GitHub: https://github.com/atareao/corsim (público). Gitflow: ramas base `main` y `development`; features desde `development`. Issue de la épica: #1.
+
+## Comandos
+- Backend (desde `backend/`): `cargo test`, `cargo clippy --all-targets -- -D warnings`, `cargo fmt --check`, `cargo build`.
+- Frontend (desde `frontend/`): `pnpm install`, `pnpm dev`, `pnpm build`, `pnpm typecheck`, `pnpm lint`, `pnpm test`.
+- En la raíz: `just check` (todo), `just --list`.
+Nota: `just` disponible; CI en `.github/workflows/ci.yml`.
 
 ## Source of truth (product requirements)
 - `docs/ayuda de gemini ia DF.docx` — primary PRD (functional spec, Spanish). Read this before implementing any feature.
@@ -10,9 +17,9 @@
 - If code and docs diverge later, trust executable code/config; update this file and `docs/` to match.
 
 ## Intended stack (user-mandated, do not substitute)
-- **Backend:** Rust + Axum (latest stable). 
-- **Frontend:** React + Ant Design (antd) (latest stable). TypeScript.
-- Use the most recent stable versions of dependencies/tools at scaffold time; pin via lockfiles (`Cargo.lock`, package lock) once created.
+- **Backend:** Rust + Axum (0.8.9). 
+- **Frontend:** React + Ant Design (antd) (6.7.3). TypeScript (5.9.3).
+- Use pinned stable versions of dependencies/tools at scaffold time; pin via lockfiles (`Cargo.lock`, package lock) once created.
 
 ## Domain model (from PRD — keep behavior consistent)
 - **Layout:** left ~75% touchscreen (traces top, therapy/menu panels bottom); right ~25% fixed physical-button panel (always visible): Power, Energy −/+, Charge (yellow), Shock (orange, flashes when armed), AED, navigation dial. Optional external paddles (apex/sternum) with shock buttons.
