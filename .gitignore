@@ -1,0 +1,24 @@
+# Rust
+/target
+**/target/
+# Node / frontend
+node_modules/
+**/node_modules/
+/dist
+**/dist/
+*.local
+# SQLite (runtime data)
+*.db
+*.db-shm
+*.db-wal
+# sqlx offline cache
+/.sqlx/
+# Env / secrets
+.env
+.env.*
+!.env.example
+# Editor / OS
+.DS_Store
+.idea/
+.vscode/
+*.swp
