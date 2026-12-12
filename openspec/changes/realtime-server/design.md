@@ -16,7 +16,8 @@ Fase 4. Conecta `sim-core` + `store` con los clientes vía **SSE** (descendente)
 
 ## Decisions
 
-- **Transporte**: sentido servidor→cliente por **SSE** (`GET /api/session/{id}/stream?role=…`, `Content-Type: text/event-stream`; cada mensaje es un `ServerEvent` JSON). Sentido cliente→servidor por **HTTP POST** (`POST /api/session/{id}/command` con `{ role, command }`).
+- **Transporte**: sentido servidor→cliente por **SSE** (`GET /api/session/{id}/stream?role=…`, `Content-Type: text/event-stream`). Sentido cliente→servidor por **HTTP POST** (`POST /api/session/{id}/command` con `{ role, command }`).
+- **Eventos SSE con nombre**: cada `ServerEvent` se emite como un mensaje SSE con `event:` igual al tipo en minúsculas (`state`, `wave`, `log`, `error`) y `data:` con el JSON del `ServerEvent` (etiqueta interna, camelCase). Así el cliente puede discriminar por `addEventListener('wave', …)` o parsear el JSON genéricamente. Se incluye `KeepAlive` periódico.
 - **Patrón actor por sala**: una tarea tokio por sala (`RoomActor`) posee el motor `sim-core`, el id de sesión (`store`) y el `broadcast::Sender<ServerEvent>`. Recibe comandos por `mpsc` con un `oneshot` de respuesta (para devolver el resultado inmediato al POST) y emite estado/ondas por `broadcast`.
 - **Registro**: `DashMap<SessionId, RoomHandle>` con el `mpsc::Sender` de comandos y el `broadcast::Sender`. La sala se crea perezosamente (get-or-create) al primer acceso a una **sesión existente** (stream o comando); si la sesión no existe, se rechaza (404/cierre) y no se crea sala.
 - **Tick**: `tokio::time::interval` a 40 ms (25 Hz); cada tick avanza el motor 4 muestras (a 100 Hz) y difunde `WaveChunk` + `State`. Difundir a cero receptores es barato (el envío se descarta).

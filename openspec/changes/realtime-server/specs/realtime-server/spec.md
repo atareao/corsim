@@ -34,6 +34,17 @@ The server SHALL accept an SSE subscription at `GET /api/session/{id}/stream?rol
 - **WHEN** un cliente se suscribe a una sesión inexistente
 - **THEN** el servidor responde `404` y no crea la sala
 
+### Requirement: Named SSE events
+Each SSE message SHALL carry an `event:` field naming the event kind in lowercase (`state`, `wave`, `log`, `error`) and a `data:` field with the `ServerEvent` as JSON.
+
+#### Scenario: Wave chunk is a named event
+- **WHEN** el servidor emite un `WaveChunk` a una sala con suscriptores
+- **THEN** el mensaje SSE usa `event: wave` y `data:` con el `WaveChunk` en JSON
+
+#### Scenario: State is a named event
+- **WHEN** el servidor difunde un cambio de estado
+- **THEN** el mensaje SSE usa `event: state` y `data:` con el `State` en JSON
+
 ### Requirement: Consistent in-room broadcast
 The server SHALL make all subscribers of the same room receive the same ordered stream of events.
 
