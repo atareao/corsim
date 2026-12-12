@@ -73,7 +73,7 @@ pub async fn run_migrations(pool: &SqlitePool) -> StoreResult<()> {
 }
 
 /// Identificador de sesión (UUID v4 en texto).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct SessionId(pub String);
 
 impl SessionId {
