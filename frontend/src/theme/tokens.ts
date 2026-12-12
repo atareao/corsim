@@ -1,0 +1,106 @@
+/**
+ * Design tokens — ÚNICO módulo compartido de estilo del frontend.
+ *
+ * Paleta base tomada de las fotos del equipo en `docs/referencia/`
+ * (Mindray BeneHeart D30): fondo de pantalla azul muy oscuro, ECG verde,
+ * SpO2/plet cian, Resp amarillo, botón Charge amarillo y botón Shock naranja.
+ * La fidelidad fina se ajustará pantalla a pantalla contra esas fotos;
+ * aquí solo viven los valores base del andamiaje.
+ */
+
+export const colors = {
+  /** Fondo de la pantalla táctil (azul muy oscuro, casi negro). */
+  screenBackground: '#0a1420',
+  /** Panel de terapia (DEA/Manual/Marcap) sobre la pantalla. */
+  therapyPanel: '#12233a',
+  /** Alias histórico de therapyPanel. */
+  screenPanel: '#12233a',
+  /** Barra de estado superior. */
+  statusBar: '#2b4a7a',
+  /** Carcasa del equipo. */
+  bodyCharcoal: '#23272e',
+  /** Bezel / marco de la pantalla. */
+  bezel: '#14171c',
+  /** Trazado y etiqueta ECG (verde). */
+  ecg: '#39ff88',
+  /** Trazado y etiqueta SpO2 / pletismografía (cian). */
+  spo2: '#37d6e0',
+  /** Trazado y etiqueta Resp (amarillo). */
+  resp: '#ffe14d',
+  /** Botón físico Charge (amarillo). */
+  charge: '#e8c33a',
+  /** Botón físico Shock (naranja). */
+  shock: '#f07a20',
+  /** Texto principal sobre fondos oscuros. */
+  textPrimary: '#e8eef5',
+  /** Texto secundario / atenuado. */
+  textMuted: '#8fa3b8',
+  /** Alerta crítica. */
+  alarmCritical: '#d62b2b',
+  /** Alias de alarmCritical. */
+  alarmRed: '#d62b2b',
+  alarmYellow: '#ffd60a',
+  success: '#30d158',
+} as const;
+
+export type ColorTokens = typeof colors;
+export type ColorTokenName = keyof ColorTokens;
+
+export const typography = {
+  /**
+   * Familia sans condicionada (sin descargar fuentes): se usa si está
+   * disponible en el sistema; si no, cae a Roboto Condensed / sans-serif.
+   */
+  fontFamily:
+    '"Barlow Semi Condensed", "Roboto Condensed", system-ui, sans-serif',
+  fontSize: {
+    xs: 12,
+    sm: 14,
+    base: 16,
+    lg: 20,
+    xl: 24,
+    display: 32,
+    numeric: 48,
+  },
+  fontWeight: {
+    regular: 400,
+    medium: 500,
+    semibold: 600,
+    bold: 700,
+  },
+} as const;
+
+export type TypographyTokens = typeof typography;
+export type FontSizeTokens = TypographyTokens['fontSize'];
+export type FontSizeName = keyof FontSizeTokens;
+
+export const spacing = {
+  xs: 4,
+  sm: 8,
+  md: 12,
+  base: 16,
+  lg: 24,
+  xl: 32,
+} as const;
+
+export type SpacingTokens = typeof spacing;
+export type SpacingName = keyof SpacingTokens;
+
+export const radii = {
+  sm: 4,
+  md: 8,
+  lg: 16,
+} as const;
+
+export type RadiiTokens = typeof radii;
+export type RadiiName = keyof RadiiTokens;
+
+/** Objeto completo de design tokens, para consumo directo por componentes. */
+export const tokens = {
+  colors,
+  typography,
+  spacing,
+  radii,
+} as const;
+
+export type DesignTokens = typeof tokens;

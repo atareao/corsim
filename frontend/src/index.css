@@ -1,0 +1,19 @@
+/*
+ * Reset mínimo del andamiaje.
+ * Los valores de color/tipografía de producto viven en src/theme/tokens.ts;
+ * aquí solo se normaliza el lienzo (el fondo coincide con colors.screenBackground).
+ */
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  min-height: 100vh;
+}
+
+body {
+  margin: 0;
+  background-color: #0a1420;
+}
