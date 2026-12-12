@@ -256,10 +256,154 @@ impl SyncMode {
     }
 }
 
+/// Connected client role on the wire (`monitor` / `instructor`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../../../frontend/src/generated/")]
+#[serde(rename_all = "camelCase")]
+pub enum Role {
+    /// Training monitor client (cannot change rhythm/accessory).
+    Monitor,
+    /// Instructor client (may change rhythm and accessory).
+    Instructor,
+}
+
+/// Command sent from a client to its room (HTTP POST body).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../../../frontend/src/generated/")]
+#[serde(
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum ClientCommand {
+    /// Set manual defibrillation energy.
+    SetEnergy {
+        /// Requested energy in joules (validated by the room actor).
+        joules: u16,
+    },
+    /// Set the current rhythm (instructor only).
+    SetRhythm {
+        /// New rhythm.
+        rhythm: Rhythm,
+    },
+    /// Set the therapy/accessory source (instructor only).
+    SetAccessory {
+        /// New accessory source.
+        accessory: Accessory,
+    },
+    /// Start charging to the selected energy.
+    Charge,
+    /// Deliver a shock according to the engine rules.
+    Shock {
+        /// Active therapy source.
+        source: Accessory,
+        /// Front-panel shock button pressed.
+        front_button: bool,
+        /// Left (apex) paddle button pressed.
+        left_paddle: bool,
+        /// Right (sternum) paddle button pressed.
+        right_paddle: bool,
+    },
+    /// Persist a rescue log event (drug, intubation, ...).
+    LogEvent {
+        /// Event kind, e.g. `Adrenaline`.
+        kind: String,
+        /// Optional JSON payload.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(type = "unknown | null")]
+        payload: Option<serde_json::Value>,
+    },
+}
+
+/// Snapshot of the room state broadcast to every subscriber.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../../../frontend/src/generated/")]
+#[serde(rename_all = "camelCase")]
+pub struct RoomState {
+    /// Current rhythm.
+    pub rhythm: Rhythm,
+    /// Current therapy/accessory source.
+    pub accessory: Accessory,
+    /// Currently selected manual energy.
+    pub energy: Energy,
+    /// Charge state machine.
+    pub charge_state: ChargeState,
+    /// Elapsed simulation ticks (100 Hz).
+    pub time_ticks: u64,
+    /// Nominal heart rate in ppm for the current rhythm.
+    pub hr_ppm: u16,
+}
+
+/// A log entry persisted in the store and broadcast to the room.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../../../frontend/src/generated/")]
+#[serde(rename_all = "camelCase")]
+pub struct LogEntry {
+    /// Store row id.
+    pub id: i64,
+    /// Event kind.
+    pub kind: String,
+    /// ISO-8601 UTC timestamp.
+    pub at: String,
+    /// Optional JSON payload.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(type = "unknown | null")]
+    pub payload: Option<serde_json::Value>,
+}
+
+/// Event sent from the server to clients through SSE.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../../../frontend/src/generated/")]
+#[serde(
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum ServerEvent {
+    /// Full room state snapshot.
+    State {
+        /// Current room state.
+        state: RoomState,
+    },
+    /// ECG waveform samples for one tick.
+    WaveChunk {
+        /// ECG samples.
+        ecg: Vec<f64>,
+        /// Tick at which the chunk starts.
+        start_tick: u64,
+        /// Sample rate in Hz.
+        sample_rate_hz: u16,
+    },
+    /// A log event was persisted.
+    LogAppended {
+        /// Persisted entry.
+        entry: LogEntry,
+    },
+    /// A command was rejected (state unchanged).
+    Error {
+        /// Human readable error message.
+        message: String,
+    },
+}
+
+impl ServerEvent {
+    /// SSE `event:` name for this message (`state`/`wave`/`log`/`error`).
+    #[must_use]
+    pub const fn event_name(&self) -> &'static str {
+        match self {
+            Self::State { .. } => "state",
+            Self::WaveChunk { .. } => "wave",
+            Self::LogAppended { .. } => "log",
+            Self::Error { .. } => "error",
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{
-        Accessory, ChargeState, Energy, PacerMode, PacerSettings, PatientProfile, Rhythm, SyncMode,
+        Accessory, ChargeState, ClientCommand, Energy, LogEntry, PacerMode, PacerSettings,
+        PatientProfile, Rhythm, Role, RoomState, ServerEvent, SyncMode,
     };
     use ts_rs::{Config, TS};
 
@@ -364,6 +508,111 @@ mod tests {
     }
 
     #[test]
+    fn client_command_roundtrips_all_variants() {
+        let cmds = vec![
+            ClientCommand::SetEnergy { joules: 150 },
+            ClientCommand::SetRhythm { rhythm: Rhythm::Fv },
+            ClientCommand::SetAccessory {
+                accessory: Accessory::Palas,
+            },
+            ClientCommand::Charge,
+            ClientCommand::Shock {
+                source: Accessory::Palas,
+                front_button: false,
+                left_paddle: true,
+                right_paddle: true,
+            },
+            ClientCommand::LogEvent {
+                kind: "Adrenaline".to_string(),
+                payload: Some(serde_json::json!({"dose": "1mg"})),
+            },
+            ClientCommand::LogEvent {
+                kind: "PowerOn".to_string(),
+                payload: None,
+            },
+        ];
+        for cmd in cmds {
+            let json = serde_json::to_string(&cmd).expect("serialize command");
+            let back: ClientCommand = serde_json::from_str(&json).expect("deserialize command");
+            assert_eq!(back, cmd, "roundtrip for {json}");
+        }
+    }
+
+    #[test]
+    fn client_command_uses_camel_case_tag() {
+        let json =
+            serde_json::to_string(&ClientCommand::SetEnergy { joules: 200 }).expect("serialize");
+        assert!(json.contains("\"type\":\"setEnergy\""), "{json}");
+        assert!(json.contains("\"joules\":200"), "{json}");
+        let shock = serde_json::to_string(&ClientCommand::Shock {
+            source: Accessory::Elect,
+            front_button: true,
+            left_paddle: false,
+            right_paddle: false,
+        })
+        .expect("serialize shock");
+        assert!(shock.contains("\"type\":\"shock\""), "{shock}");
+        assert!(shock.contains("\"frontButton\":true"), "{shock}");
+    }
+
+    #[test]
+    fn server_event_roundtrips_and_names() {
+        let state = ServerEvent::State {
+            state: RoomState {
+                rhythm: Rhythm::Sinusal,
+                accessory: Accessory::Parche,
+                energy: Energy { joules: 200 },
+                charge_state: ChargeState::Idle,
+                time_ticks: 42,
+                hr_ppm: 75,
+            },
+        };
+        let wave = ServerEvent::WaveChunk {
+            ecg: vec![0.1, -0.2, 0.3],
+            start_tick: 40,
+            sample_rate_hz: 100,
+        };
+        let log = ServerEvent::LogAppended {
+            entry: LogEntry {
+                id: 7,
+                kind: "Adrenaline".to_string(),
+                at: "2026-12-12T10:00:00+00:00".to_string(),
+                payload: Some(serde_json::json!({"dose": "1mg"})),
+            },
+        };
+        let err = ServerEvent::Error {
+            message: "boom".to_string(),
+        };
+        for (ev, name) in [
+            (&state, "state"),
+            (&wave, "wave"),
+            (&log, "log"),
+            (&err, "error"),
+        ] {
+            assert_eq!(ev.event_name(), name);
+            let json = serde_json::to_string(ev).expect("serialize event");
+            let back: ServerEvent = serde_json::from_str(&json).expect("deserialize event");
+            assert_eq!(&back, ev, "roundtrip for {json}");
+        }
+        let wave_json = serde_json::to_string(&wave).expect("serialize wave");
+        assert!(wave_json.contains("\"type\":\"waveChunk\""), "{wave_json}");
+    }
+
+    #[test]
+    fn role_serializes_camel_case() {
+        assert_eq!(
+            serde_json::to_string(&Role::Monitor).expect("ser"),
+            "\"monitor\""
+        );
+        assert_eq!(
+            serde_json::to_string(&Role::Instructor).expect("ser"),
+            "\"instructor\""
+        );
+        let back: Role = serde_json::from_str("\"monitor\"").expect("de");
+        assert_eq!(back, Role::Monitor);
+    }
+
+    #[test]
     fn ts_export_writes_bindings() {
         let cfg = Config::from_env();
         PatientProfile::export(&cfg).expect("export PatientProfile TS bindings");
@@ -374,5 +623,10 @@ mod tests {
         PacerMode::export(&cfg).expect("export PacerMode TS bindings");
         PacerSettings::export(&cfg).expect("export PacerSettings TS bindings");
         SyncMode::export(&cfg).expect("export SyncMode TS bindings");
+        Role::export(&cfg).expect("export Role TS bindings");
+        ClientCommand::export(&cfg).expect("export ClientCommand TS bindings");
+        ServerEvent::export(&cfg).expect("export ServerEvent TS bindings");
+        RoomState::export(&cfg).expect("export RoomState TS bindings");
+        LogEntry::export(&cfg).expect("export LogEntry TS bindings");
     }
 }
