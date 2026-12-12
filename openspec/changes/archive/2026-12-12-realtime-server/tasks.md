@@ -33,4 +33,4 @@ TDD estricto con **evidencia RED** por requisito (test que falla por la razón c
 
 ## 6. Verificación y cierre
 - [x] 6.1 `cargo test`, `cargo clippy --all-targets -- -D warnings`, `cargo fmt --check`, `just check` verdes; CI verde.
-- [ ] 6.2 `docs/realtime-server.md`; archivar el change.
+- [x] 6.2 `docs/realtime-server.md`; archivar el change.
