@@ -3,6 +3,7 @@
 ## What this repo is
 - Interactive web simulator of the Mindray BeneHeart D30 defibrillator monitor for CPR training (tactile/screen). Not a medical device; training use only.
 - **Greenfield repo**: currently only `docs/` exists. No backend/frontend code, no manifests, no CI, no tests yet. Do not invent build/test commands—add them here when the scaffold lands.
+- GitHub: https://github.com/atareao/corsim (público). Gitflow: ramas base `main` y `development`; features desde `development`. Issue de la épica: #1.
 
 ## Source of truth (product requirements)
 - `docs/ayuda de gemini ia DF.docx` — primary PRD (functional spec, Spanish). Read this before implementing any feature.
