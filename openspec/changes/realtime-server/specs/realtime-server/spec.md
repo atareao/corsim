@@ -23,58 +23,62 @@ The server SHALL create a session with `POST /api/sessions` and return its id.
 - **WHEN** se hace `POST /api/sessions`
 - **THEN** responde `201`/`200` con un id de sesión no vacío y la sesión queda persistida
 
-### Requirement: Join room via WebSocket
-The server SHALL accept a WebSocket at `/ws/session/{id}` with a `role` of `monitor` or `instructor`, and SHALL reject a connection to a session that does not exist.
+### Requirement: Join room stream via SSE
+The server SHALL accept an SSE subscription at `GET /api/session/{id}/stream?role=monitor|instructor`, responding with `Content-Type: text/event-stream`, and SHALL reject a subscription to a session that does not exist without creating a room.
 
-#### Scenario: Valid join
-- **WHEN** existe la sesión y un cliente se conecta a `/ws/session/{id}?role=monitor`
-- **THEN** el WebSocket se establece y el cliente empieza a recibir eventos
+#### Scenario: Valid subscription
+- **WHEN** existe la sesión y un cliente se suscribe a `/api/session/{id}/stream?role=monitor`
+- **THEN** la respuesta es `text/event-stream` y el cliente empieza a recibir `ServerEvent`s
 
 #### Scenario: Unknown session rejected
-- **WHEN** un cliente se conecta a una sesión inexistente
-- **THEN** el servidor rechaza/cierra la conexión y no crea la sala
+- **WHEN** un cliente se suscribe a una sesión inexistente
+- **THEN** el servidor responde `404` y no crea la sala
 
 ### Requirement: Consistent in-room broadcast
-The server SHALL make all clients of the same room receive the same ordered stream of events.
+The server SHALL make all subscribers of the same room receive the same ordered stream of events.
 
-#### Scenario: Two clients share the stream
-- **WHEN** un `monitor` y un `instructor` están en la misma sala
+#### Scenario: Two subscribers share the stream
+- **WHEN** un `monitor` y un `instructor` están suscritos a la misma sala
 - **THEN** ambos reciben los mismos `State`/`WaveChunk` para cada tick
 
 ### Requirement: Wave streaming
 The server SHALL drive a per-room simulation tick and stream `WaveChunk` events at a steady rate.
 
 #### Scenario: Chunks flowing
-- **WHEN** una sala tiene al menos un cliente y el motor avanza
-- **THEN** los clientes reciben `WaveChunk` con muestras de onda de forma periódica
+- **WHEN** una sala tiene al menos un suscriptor y el motor avanza
+- **THEN** los suscriptores reciben `WaveChunk` con muestras de onda de forma periódica
 
 ### Requirement: Command evaluation
-The server SHALL apply valid `ClientCommand`s to the room engine and broadcast the resulting `State`; invalid commands SHALL produce an error event without changing state.
+The server SHALL apply valid `ClientCommand`s received via `POST /api/session/{id}/command` to the room engine and broadcast the resulting `State`; invalid commands SHALL produce an error result without changing state.
 
 #### Scenario: Valid command changes state
-- **WHEN** un cliente envía `SetEnergy { joules }` dentro de rango
-- **THEN** el estado difundido refleja la nueva energía
+- **WHEN** un cliente hace `POST /api/session/{id}/command` con `SetEnergy { joules }` dentro de rango
+- **THEN** la respuesta es un `State` con la nueva energía y el mismo se difunde a la sala
 
 #### Scenario: Invalid command rejected
 - **WHEN** un cliente envía una energía fuera de rango
-- **THEN** recibe un `Error` y el estado no cambia
+- **THEN** la respuesta es un `Error` y el estado no cambia
+
+#### Scenario: Command requires existing session
+- **WHEN** se envía un comando a una sesión inexistente
+- **THEN** el servidor responde `404` y no crea la sala
 
 ### Requirement: Role-restricted commands
-The server SHALL reject instructor-only commands (`SetRhythm`, `SetAccessory`) sent by a `monitor` role.
+The server SHALL reject instructor-only commands (`SetRhythm`, `SetAccessory`) sent with the `monitor` role.
 
 #### Scenario: Monitor cannot change rhythm
-- **WHEN** un cliente `monitor` envía `SetRhythm`
+- **WHEN** un cliente con rol `monitor` envía `SetRhythm`
 - **THEN** recibe un `Error` y el ritmo no cambia
 
 #### Scenario: Instructor can change rhythm
-- **WHEN** un cliente `instructor` envía `SetRhythm`
+- **WHEN** un cliente con rol `instructor` envía `SetRhythm`
 - **THEN** el ritmo de la sala cambia y se difunde en el `State`
 
 ### Requirement: Event logging
 The server SHALL persist logged events to the room session and broadcast a `LogAppended` event.
 
 #### Scenario: Drug logged
-- **WHEN** un cliente envía `LogEvent { kind: Adrenaline }`
+- **WHEN** un cliente envía `LogEvent { kind: adrenaline }`
 - **THEN** el evento se guarda en la sesión y se difunde `LogAppended` a la sala
 
 ### Requirement: Summary export
