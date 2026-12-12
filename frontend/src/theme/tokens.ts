@@ -4,23 +4,31 @@
  * Paleta base tomada de las fotos del equipo en `docs/referencia/`
  * (Mindray BeneHeart D30): fondo de pantalla azul muy oscuro, ECG verde,
  * SpO2/plet cian, Resp amarillo, botón Charge amarillo y botón Shock naranja.
- * La fidelidad fina se ajustará pantalla a pantalla contra esas fotos;
- * aquí solo viven los valores base del andamiaje.
+ * La fidelidad fina se ajusta pantalla a pantalla contra esas fotos.
  */
-
 export const colors = {
   /** Fondo de la pantalla táctil (azul muy oscuro, casi negro). */
   screenBackground: '#0a1420',
+  /** Pantalla apagada. */
+  screenOff: '#000000',
   /** Panel de terapia (DEA/Manual/Marcap) sobre la pantalla. */
   therapyPanel: '#12233a',
   /** Alias histórico de therapyPanel. */
   screenPanel: '#12233a',
   /** Barra de estado superior. */
   statusBar: '#2b4a7a',
+  /** Texto/iconos sobre la barra de estado. */
+  statusBarText: '#e8eef5',
+  /** Banner informativo neutro. */
+  bannerInfoBg: '#1e3a5f',
+  /** Banner de alerta crítica. */
+  bannerCriticalBg: '#d62b2b',
   /** Carcasa del equipo. */
   bodyCharcoal: '#23272e',
   /** Bezel / marco de la pantalla. */
   bezel: '#14171c',
+  /** Columna de botonería física. */
+  physicalPanel: '#1a1f27',
   /** Trazado y etiqueta ECG (verde). */
   ecg: '#39ff88',
   /** Trazado y etiqueta SpO2 / pletismografía (cian). */
@@ -31,6 +39,10 @@ export const colors = {
   charge: '#e8c33a',
   /** Botón físico Shock (naranja). */
   shock: '#f07a20',
+  /** Cara de botón físico neutro. */
+  buttonFace: '#3a3f47',
+  /** Texto de botón físico. */
+  buttonText: '#f2f5f8',
   /** Texto principal sobre fondos oscuros. */
   textPrimary: '#e8eef5',
   /** Texto secundario / atenuado. */

@@ -1,0 +1,148 @@
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { PhysicalPanel } from './PhysicalPanel';
+
+describe('PhysicalPanel (bloque 5)', () => {
+  afterEach(() => cleanup());
+
+  it('5.1 muestra Power, −, +, Charge, Shock (⚡), AED y dial en la columna', () => {
+    render(<PhysicalPanel poweredOn onPowerToggle={vi.fn()} />);
+
+    expect(screen.getByRole('button', { name: 'Encender/Apagar' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /aumentar energía/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /disminuir energía/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /charge/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /shock/i })).toBeInTheDocument();
+    expect(screen.getByText(/⚡/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /aed/i })).toBeInTheDocument();
+    expect(screen.getByTestId('nav-dial')).toBeInTheDocument();
+
+    // Orden de la columna: Power, −, +, Charge, Shock, AED, dial
+    const power = screen.getByRole('button', { name: 'Encender/Apagar' });
+    const minus = screen.getByRole('button', { name: /disminuir energía/i });
+    const plus = screen.getByRole('button', { name: /aumentar energía/i });
+    const charge = screen.getByRole('button', { name: /charge/i });
+    const shock = screen.getByRole('button', { name: /shock/i });
+    const aed = screen.getByRole('button', { name: /aed/i });
+    const dial = screen.getByTestId('nav-dial');
+    const order = [power, minus, plus, charge, shock, aed, dial];
+    for (let i = 1; i < order.length; i += 1) {
+      expect(order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+  });
+
+  it('5.3 +/− recorren la escalera de energías y avisan con onSetEnergy', () => {
+    const onSetEnergy = vi.fn();
+    render(
+      <PhysicalPanel
+        poweredOn
+        onPowerToggle={vi.fn()}
+        energyJoules={200}
+        onSetEnergy={onSetEnergy}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /aumentar energía/i }));
+    expect(onSetEnergy).toHaveBeenCalledWith(300);
+
+    fireEvent.click(screen.getByRole('button', { name: /disminuir energía/i }));
+    expect(onSetEnergy).toHaveBeenCalledWith(150);
+  });
+
+  it('5.3 la energía se clava en los extremos y no avisa al pulsar en el límite', () => {
+    const onSetEnergy = vi.fn();
+    const { rerender } = render(
+      <PhysicalPanel
+        poweredOn
+        onPowerToggle={vi.fn()}
+        energyJoules={360}
+        onSetEnergy={onSetEnergy}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /aumentar energía/i }));
+    expect(onSetEnergy).not.toHaveBeenCalled();
+
+    rerender(
+      <PhysicalPanel
+        poweredOn
+        onPowerToggle={vi.fn()}
+        energyJoules={1}
+        onSetEnergy={onSetEnergy}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /disminuir energía/i }));
+    expect(onSetEnergy).not.toHaveBeenCalled();
+  });
+
+  it('5.3 sin control externo, el valor mostrado sube/baja en la propia columna', () => {
+    render(<PhysicalPanel poweredOn onPowerToggle={vi.fn()} />);
+
+    expect(screen.getByTestId('physical-energy')).toHaveTextContent('200');
+
+    fireEvent.click(screen.getByRole('button', { name: /aumentar energía/i }));
+    expect(screen.getByTestId('physical-energy')).toHaveTextContent('300');
+
+    fireEvent.click(screen.getByRole('button', { name: /disminuir energía/i }));
+    expect(screen.getByTestId('physical-energy')).toHaveTextContent('200');
+  });
+
+  it('5.5 Charge muestra el estado de carga y Shock parpadea cuando está armado (Charged)', () => {
+    const onCharge = vi.fn();
+    const onShock = vi.fn();
+    const { rerender } = render(
+      <PhysicalPanel
+        poweredOn
+        onPowerToggle={vi.fn()}
+        chargeState="Charging"
+        onCharge={onCharge}
+        onShock={onShock}
+      />,
+    );
+
+    const charge = screen.getByRole('button', { name: /charge/i });
+    const shock = screen.getByRole('button', { name: /shock/i });
+    expect(charge).toHaveAttribute('data-charge-state', 'Charging');
+    expect(shock).toHaveAttribute('data-armed', 'false');
+
+    rerender(
+      <PhysicalPanel
+        poweredOn
+        onPowerToggle={vi.fn()}
+        chargeState="Charged"
+        onCharge={onCharge}
+        onShock={onShock}
+      />,
+    );
+
+    expect(screen.getByRole('button', { name: /charge/i })).toHaveAttribute('data-charge-state', 'Charged');
+    const armedShock = screen.getByRole('button', { name: /shock/i });
+    expect(armedShock).toHaveAttribute('data-armed', 'true');
+    expect(armedShock.style.animation).toContain('shock-flash');
+  });
+
+  it('Charge/ Shock / AED invocan sus callbacks', () => {
+    const onCharge = vi.fn();
+    const onShock = vi.fn();
+    const onAedSelect = vi.fn();
+    render(
+      <PhysicalPanel
+        poweredOn
+        onPowerToggle={vi.fn()}
+        onCharge={onCharge}
+        onShock={onShock}
+        onAedSelect={onAedSelect}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /charge/i }));
+    fireEvent.click(screen.getByRole('button', { name: /shock/i }));
+    fireEvent.click(screen.getByRole('button', { name: /aed/i }));
+
+    expect(onCharge).toHaveBeenCalledTimes(1);
+    expect(onShock).toHaveBeenCalledTimes(1);
+    expect(onAedSelect).toHaveBeenCalledTimes(1);
+  });
+});

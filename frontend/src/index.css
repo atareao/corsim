@@ -1,7 +1,8 @@
 /*
  * Reset mínimo del andamiaje.
- * Los valores de color/tipografía de producto viven en src/theme/tokens.ts;
- * aquí solo se normaliza el lienzo (el fondo coincide con colors.screenBackground).
+ * Fuente única de color: src/theme/tokens.ts. El fondo de la pantalla
+ * se inyecta como variable CSS desde tokens (ver main.tsx); aquí no
+ * hay literales de color de producto.
  */
 * {
   box-sizing: border-box;
@@ -15,5 +16,17 @@ body,
 
 body {
   margin: 0;
-  background-color: #0a1420;
+  background-color: var(--corsim-screen-background, transparent);
+}
+
+@keyframes shock-flash {
+  0%,
+  100% {
+    opacity: 1;
+    filter: brightness(1);
+  }
+  50% {
+    opacity: 0.35;
+    filter: brightness(1.6);
+  }
 }
