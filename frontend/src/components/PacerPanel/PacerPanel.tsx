@@ -44,7 +44,7 @@ export function PacerPanel({
   onBlockScreen,
   onResetAlarm,
 }: PacerPanelProps) {
-  const mode = pacerState?.mode ?? 'Demanda';
+  const mode = pacerState?.mode ?? 'Fijo';
   const ratePpm = pacerState?.ratePpm ?? PACER_RATE_DEFAULT;
   const outputMa = pacerState?.outputMa ?? PACER_OUTPUT_DEFAULT;
   const enabled = pacerState?.enabled ?? false;
@@ -103,11 +103,11 @@ export function PacerPanel({
             textAlign: 'center',
           }}
         >
-          Electrodos ECG requeridos
+          Aplique electrodos ECG
         </div>
       ) : null}
 
-      <div style={{ display: 'flex', gap: spacing.sm, alignItems: 'center' }}>
+      <div style={{ display: 'flex', gap: spacing.sm, alignItems: 'center', flexWrap: 'wrap' }}>
         <span style={{ fontSize: typography.fontSize.sm, color: colors.textMuted }}>Modo</span>
         <button
           type="button"
@@ -117,7 +117,7 @@ export function PacerPanel({
           onClick={() => onSetMode?.('Fijo')}
           style={mode === 'Fijo' ? activeBtnStyle : btnStyle}
         >
-          Fixed
+          Fijo
         </button>
         <button
           type="button"
@@ -131,12 +131,12 @@ export function PacerPanel({
         </button>
       </div>
 
-      <div style={{ display: 'flex', gap: spacing.lg }}>
+      <div style={{ display: 'flex', gap: spacing.lg, flexWrap: 'wrap' }}>
         <div>
-          <div style={{ fontSize: typography.fontSize.sm, color: colors.textMuted }}>Frec marcap</div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: spacing.sm }}>
+          <div style={{ fontSize: typography.fontSize.sm, color: colors.textMuted }}>Frec marcap (ppm)</div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: spacing.sm, marginTop: spacing.xs }}>
             <button type="button" aria-label="Disminuir frecuencia marcapasos" data-testid="pacer-rate-down" onClick={handleRateDown} style={btnStyle}>−</button>
-            <span data-testid="pacer-rate-value" style={{ fontSize: typography.fontSize.lg, fontWeight: typography.fontWeight.bold, color: colors.textPrimary, minWidth: layout.pacerValueMinWidth, textAlign: 'center' }}>
+            <span data-testid="pacer-rate-value" style={{ fontSize: typography.fontSize.xl, fontWeight: typography.fontWeight.bold, color: colors.textPrimary, minWidth: layout.pacerValueMinWidth, textAlign: 'center' }}>
               {ratePpm} ppm
             </span>
             <button type="button" aria-label="Aumentar frecuencia marcapasos" data-testid="pacer-rate-up" onClick={handleRateUp} style={btnStyle}>+</button>
@@ -145,10 +145,10 @@ export function PacerPanel({
         </div>
 
         <div>
-          <div style={{ fontSize: typography.fontSize.sm, color: colors.textMuted }}>Salida</div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: spacing.sm }}>
+          <div style={{ fontSize: typography.fontSize.sm, color: colors.textMuted }}>Salida marcap (mA)</div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: spacing.sm, marginTop: spacing.xs }}>
             <button type="button" aria-label="Disminuir salida marcapasos" data-testid="pacer-output-down" onClick={handleOutputDown} style={btnStyle}>−</button>
-            <span data-testid="pacer-output-value" style={{ fontSize: typography.fontSize.lg, fontWeight: typography.fontWeight.bold, color: colors.textPrimary, minWidth: layout.pacerValueMinWidth, textAlign: 'center' }}>
+            <span data-testid="pacer-output-value" style={{ fontSize: typography.fontSize.xl, fontWeight: typography.fontWeight.bold, color: colors.textPrimary, minWidth: layout.pacerValueMinWidth, textAlign: 'center' }}>
               {outputMa} mA
             </span>
             <button type="button" aria-label="Aumentar salida marcapasos" data-testid="pacer-output-up" onClick={handleOutputUp} style={btnStyle}>+</button>
@@ -157,7 +157,7 @@ export function PacerPanel({
         </div>
       </div>
 
-      <div style={{ display: 'flex', gap: spacing.sm }}>
+      <div style={{ display: 'flex', gap: spacing.sm, flexWrap: 'wrap', alignItems: 'center' }}>
         <button
           type="button"
           aria-label="Activar marcapasos"
@@ -168,14 +168,14 @@ export function PacerPanel({
         >
           {enabled ? 'Marcap ON' : 'Marcap OFF'}
         </button>
-      </div>
-
-      <div style={{ display: 'flex', gap: spacing.sm }}>
         <button type="button" aria-label="Bloq. pant." onClick={onBlockScreen} style={btnStyle}>
           Bloq. pant.
         </button>
         <button type="button" aria-label="Rest. alarma" onClick={onResetAlarm} style={btnStyle}>
           Rest. alarma
+        </button>
+        <button type="button" aria-label="Menú principal" style={btnStyle}>
+          Menú principal
         </button>
       </div>
     </div>

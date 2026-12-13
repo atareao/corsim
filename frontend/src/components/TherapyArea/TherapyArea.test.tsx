@@ -89,3 +89,60 @@ describe('TherapyArea vertical (issue #17 pulido)', () => {
     expect(screen.getByTestId('therapy-area')).toHaveAttribute('data-orientation', 'landscape');
   });
 });
+
+describe('TherapyArea P3 (franja terapia + contenido fiel)', () => {
+  afterEach(() => cleanup());
+
+  it('panel abierto en landscape reserva la franja 46% y el contenido cabe (scroll interno, sin recorte)', () => {
+    render(<TherapyArea energyJoules={200} orientation="landscape" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Función Desfib/Marcap' }));
+
+    const area = screen.getByTestId('therapy-area');
+    expect(area).toHaveAttribute('data-open', 'true');
+    expect(area.style.flex).toContain('46%');
+    expect(area.style.overflow).toBe('hidden');
+    expect(screen.getByTestId('therapy-panel').style.overflow).toBe('auto');
+    expect(screen.getByTestId('dea-panel')).toBeInTheDocument();
+    expect(screen.getByTestId('rcp-event-bar')).toBeInTheDocument();
+  });
+
+  it('DEA muestra diagrama y barra de fármacos completa', () => {
+    render(<TherapyArea energyJoules={200} orientation="landscape" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Función Desfib/Marcap' }));
+
+    expect(screen.getByTestId('dea-pad-graphic')).toBeInTheDocument();
+    expect(screen.getByText('Adrenalina 1 mg')).toBeInTheDocument();
+    expect(screen.getByText('Amiodarona 300 mg')).toBeInTheDocument();
+    expect(screen.getByText('Atropina')).toBeInTheDocument();
+    expect(screen.getByText('Resumen de rescate')).toBeInTheDocument();
+  });
+
+  it('Manual muestra gauge CPM, Inic. temp., Selecc energía con −/+ , impedancia y Activar sinc.', () => {
+    render(<TherapyArea energyJoules={200} orientation="landscape" cpm={110} cycleSecondsRemaining={100} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Función Desfib/Marcap' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Manual' }));
+
+    expect(screen.getByTestId('cpm-gauge')).toBeInTheDocument();
+    expect(screen.getByText(/Inic\. temp\./i)).toBeInTheDocument();
+    expect(screen.getByText(/Selecc energía/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Bajar energía' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Subir energía' })).toBeInTheDocument();
+    expect(screen.getByTestId('manual-impedance')).toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: 'Sincronizar cardioversión' })).toHaveTextContent(/Activar sinc\.|Sync ON/);
+  });
+
+  it('Marcap muestra Modo Fijo/Demand, Frec marcap con −/+ y Salida con −/+', () => {
+    render(<TherapyArea energyJoules={200} orientation="landscape" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Función Desfib/Marcap' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Marcap' }));
+
+    expect(screen.getByRole('button', { name: 'Pacer fijo' })).toHaveTextContent('Fijo');
+    expect(screen.getByRole('button', { name: 'Pacer demanda' })).toBeInTheDocument();
+    expect(screen.getByText(/Frec marcap/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Disminuir frecuencia marcapasos' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Aumentar frecuencia marcapasos' })).toBeInTheDocument();
+    expect(screen.getByText(/Salida marcap/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Disminuir salida marcapasos' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Aumentar salida marcapasos' })).toBeInTheDocument();
+  });
+});

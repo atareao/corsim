@@ -27,29 +27,55 @@ export function DeaPanel({ deaState, onStartAnalysis, onShock, onCancel }: DeaPa
   const state = deaState?.state ?? 'idle';
   const shockCount = deaState?.shockCount ?? 0;
   const text = STATE_TEXT[state];
+  const energyLabel = state === 'shockAdvised' || state === 'charging' || state === 'armed' ? '200 J' : '--';
 
   return (
     <div data-testid="dea-panel" style={{ display: 'flex', flexDirection: 'column', gap: spacing.sm, minHeight: 0 }}>
-      <div style={{ display: 'flex', gap: spacing.lg, alignItems: 'flex-start' }}>
+      <div style={{ display: 'flex', gap: spacing.lg, alignItems: 'flex-start', flexWrap: 'wrap' }}>
         <PadPlacementGraphic />
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: typography.fontSize.sm, color: colors.textMuted, display: 'flex', gap: spacing.lg, alignItems: 'center', flexWrap: 'wrap' }}>
+        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: spacing.sm }}>
+          <div
+            style={{
+              fontSize: typography.fontSize.sm,
+              color: colors.textMuted,
+              display: 'flex',
+              gap: spacing.lg,
+              alignItems: 'center',
+              flexWrap: 'wrap',
+            }}
+          >
             <span>
-              Energía: <span data-testid="dea-energy" style={{ color: colors.textPrimary }}>{state === 'shockAdvised' || state === 'charging' || state === 'armed' ? '200 J' : '--'}</span>
+              Energía:{' '}
+              <span data-testid="dea-energy" style={{ color: colors.textPrimary, fontWeight: typography.fontWeight.bold }}>
+                {energyLabel}
+              </span>
             </span>
             <span>
-              Desc: <span data-testid="dea-shock-count" style={{ color: colors.textPrimary }}>{shockCount}</span>
+              Desc:{' '}
+              <span data-testid="dea-shock-count" style={{ color: colors.textPrimary, fontWeight: typography.fontWeight.bold }}>
+                {shockCount}
+              </span>
             </span>
-            <input type="range" aria-label="Energía DEA" disabled readOnly value={200} min={0} max={360} style={{ accentColor: colors.tabPeach, width: layout.deaSliderWidth }} />
+            <input
+              type="range"
+              aria-label="Energía DEA"
+              disabled
+              readOnly
+              value={200}
+              min={0}
+              max={360}
+              style={{ accentColor: colors.tabPeach, width: layout.deaSliderWidth }}
+            />
           </div>
           <div
             data-testid="dea-state-text"
             style={{
-              marginTop: spacing.md,
+              marginTop: spacing.xs,
               fontSize: typography.fontSize.xl,
               fontWeight: typography.fontWeight.bold,
               color: colors.textPrimary,
               textAlign: 'center',
+              padding: `${spacing.xs}px 0`,
             }}
           >
             {text}
@@ -57,7 +83,7 @@ export function DeaPanel({ deaState, onStartAnalysis, onShock, onCancel }: DeaPa
         </div>
       </div>
 
-      <div style={{ display: 'flex', gap: spacing.sm }}>
+      <div style={{ display: 'flex', gap: spacing.sm, flexWrap: 'wrap' }}>
         <button
           type="button"
           aria-label="Analizar ritmo"
@@ -113,19 +139,22 @@ function PadPlacementGraphic() {
   return (
     <svg
       data-testid="dea-pad-graphic"
-      width="118"
-      height="92"
-      viewBox="0 0 140 110"
+      width="136"
+      height="106"
+      viewBox="0 0 170 132"
       aria-label="Colocación de parches"
       role="img"
       style={{ flexShrink: 0 }}
     >
-      <rect x="10" y="10" width="120" height="90" rx="8" fill={colors.screenBackground} stroke={colors.statusBar} strokeWidth="1" />
-      <ellipse cx="70" cy="55" rx="24" ry="38" fill={colors.therapyPanel} stroke={colors.textMuted} strokeWidth="1" />
-      <rect x="82" y="24" width="30" height="22" rx="4" fill={colors.textPrimary} fillOpacity={layout.opacityPadFill} stroke={colors.screenBackground} strokeWidth="1" />
-      <rect x="28" y="60" width="30" height="22" rx="4" fill={colors.spo2} fillOpacity={layout.opacityPadFill} stroke={colors.screenBackground} strokeWidth="1" />
-      <path d="M 97 46 C 110 60, 105 78, 86 84" fill="none" stroke={colors.textMuted} strokeWidth="1.5" />
-      <circle cx="97" cy="46" r="3" fill={colors.textMuted} />
+      <rect x="6" y="6" width="158" height="120" rx="10" fill={colors.screenBackground} stroke={colors.statusBar} strokeWidth="1.5" />
+      <ellipse cx="82" cy="68" rx="30" ry="48" fill={colors.therapyPanel} stroke={colors.textMuted} strokeWidth="1.2" />
+      <circle cx="82" cy="18" r="10" fill={colors.therapyPanel} stroke={colors.textMuted} strokeWidth="1" />
+      <rect x="102" y="28" width="38" height="28" rx="5" fill={colors.textPrimary} fillOpacity={layout.opacityPadFill} stroke={colors.screenBackground} strokeWidth="1" />
+      <rect x="28" y="76" width="38" height="28" rx="5" fill={colors.spo2} fillOpacity={layout.opacityPadFill} stroke={colors.screenBackground} strokeWidth="1" />
+      <path d="M 121 56 C 140 72, 132 96, 104 104" fill="none" stroke={colors.textMuted} strokeWidth="1.8" />
+      <circle cx="121" cy="56" r="3.5" fill={colors.textMuted} />
+      <text x="121" y="44" textAnchor="middle" fontSize="8" fill={colors.textPrimary} fontFamily={typography.fontFamily}>Apex</text>
+      <text x="47" y="120" textAnchor="middle" fontSize="8" fill={colors.textPrimary} fontFamily={typography.fontFamily}>Sternum</text>
     </svg>
   );
 }

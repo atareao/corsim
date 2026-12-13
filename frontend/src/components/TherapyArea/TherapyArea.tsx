@@ -102,8 +102,13 @@ export function TherapyArea({
       style={{
         display: 'flex',
         flexDirection: 'column',
-        flex: isPortrait ? '0 0 auto' : open ? '0 1 40%' : '0 0 auto',
+        flex: isPortrait
+          ? '0 0 auto'
+          : open
+            ? `0 0 ${responsive.therapyPanelFlexBasisLandscape}`
+            : '0 0 auto',
         minHeight: therapyMinHeight,
+        overflow: isPortrait ? 'visible' : open ? 'hidden' : 'visible',
       }}
     >
       <TherapyTabs

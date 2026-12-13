@@ -88,9 +88,9 @@ describe('PacerPanel (bloque 7.1)', () => {
     expect(onSetOutput).toHaveBeenCalledWith(200);
   });
 
-  it('banner "Electrodos ECG requeridos" visible sin estado del servidor si accessory!=Elect', () => {
+  it('banner "Aplique electrodos ECG" visible sin estado del servidor si accessory!=Elect', () => {
     render(<PacerPanel pacerState={null} accessory="Parche" />);
-    expect(screen.getByTestId('pacer-electrodes-warning')).toHaveTextContent('Electrodos ECG requeridos');
+    expect(screen.getByTestId('pacer-electrodes-warning')).toHaveTextContent('Aplique electrodos ECG');
   });
 
   it('respeta el booleano del servidor cuando hay estado (false oculta aunque accessory!=Elect)', () => {
@@ -131,10 +131,10 @@ describe('PacerPanel (bloque 7.1)', () => {
     expect(screen.getByTestId('pacer-output-value')).toHaveTextContent('30 mA');
   });
 
-  it('con pacerState null usa defaults Demanda 70/30', () => {
+  it('con pacerState null usa defaults Fijo 70/30', () => {
     render(<PacerPanel pacerState={null} accessory="Elect" />);
     expect(screen.getByTestId('pacer-rate-value')).toHaveTextContent('70 ppm');
     expect(screen.getByTestId('pacer-output-value')).toHaveTextContent('30 mA');
-    expect(screen.getByTestId('pacer-mode-demand')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('pacer-mode-fixed')).toHaveAttribute('aria-pressed', 'true');
   });
 });

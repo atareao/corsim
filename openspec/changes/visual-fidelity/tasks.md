@@ -21,10 +21,10 @@
 - [x] 3.3 Tests + capturas (comparar con `03-monitorizacion-base.png`).
 
 ## 4. P3 — Paneles DEA/Manual/Marcap
-- [ ] 4.1 DEA: diagrama torso/parches + prompt + energía/desc + barra de fármacos (panel azul inset).
-- [ ] 4.2 Manual: gauge CPM + ciclo 02:00 + energía (−/+/Carga) + impedancia + «Activar sinc.».
-- [ ] 4.3 Marcap: Modo fijo/demanda + Frec ppm (−/+) + Salida mA (−/+).
-- [ ] 4.4 Tests + capturas (comparar con `04/05/06`).
+- [x] 4.1 DEA: diagrama torso/parches + prompt + energía/desc + barra de fármacos (panel azul inset).
+- [x] 4.2 Manual: gauge CPM + ciclo 02:00 + energía (−/+/Carga) + impedancia + «Activar sinc.».
+- [x] 4.3 Marcap: Modo fijo/demanda + Frec ppm (−/+) + Salida mA (−/+).
+- [x] 4.4 Tests + capturas (comparar con `04/05/06`).
 
 ## 5. Cierre
 - [ ] 5.1 `docs/visual-fidelity.md`.

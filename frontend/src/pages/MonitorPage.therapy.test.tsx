@@ -337,7 +337,7 @@ describe('MonitorPage flujos terapia Fase 7 (bloque 8.2)', () => {
       manualState: null,
     }));
     await waitFor(() => expect(screen.getByTestId('pacer-panel')).toBeInTheDocument());
-    expect(screen.getByTestId('pacer-electrodes-warning')).toHaveTextContent('Electrodos ECG requeridos');
+    expect(screen.getByTestId('pacer-electrodes-warning')).toHaveTextContent('Aplique electrodos ECG');
 
     act(() => {
       lastFakeEventSource().emitWaveChunk({
