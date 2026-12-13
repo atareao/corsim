@@ -2,7 +2,7 @@
 
 Superficie de control del instructor para guiar la simulación en vivo y exportar el resumen del rescate.
 
-- **Issue:** [#19](https://github.com/atareao/corsim/issues/19) · **Plan:** `plans/PLAN-003.md` · **Change OpenSpec:** `openspec/changes/instructor-panel/` (archivado en `openspec/specs/instructor-panel/`).
+- **Issue:** [#19](https://github.com/atareao/corsim/issues/19) · **Plan:** `plans/PLAN-005.md` · **Change OpenSpec:** `openspec/changes/instructor-panel/` (archivado en `openspec/specs/instructor-panel/`).
 
 ## Qué es
 

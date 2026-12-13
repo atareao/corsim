@@ -10,7 +10,7 @@ The UI SHALL fill the entire viewport by default, keeping the D30 composition (a
 
 #### Scenario: Split layout
 - **WHEN** se monta la ruta `/`
-- **THEN** el chasis contiene un área de pantalla táctil y una columna de botonería física, con el cuerpo y el bezel alrededor (composición D30, ahora a pantalla completa)
+- **THEN** el chasis contiene un área de pantalla táctil (~75% en apaisado) y una columna de botonería física (~25%), con el cuerpo y el bezel alrededor (composición D30, ahora a pantalla completa)
 
 #### Scenario: Llena la pantalla en apaisado
 - **WHEN** el viewport es apaisado
@@ -133,11 +133,19 @@ The chassis SHALL show the bottom quick actions `Rest. alarma`, `Congelar`, `Reg
 - **THEN** las seis acciones rápidas son visibles y etiquetadas en español
 
 ### Requirement: Waveform placeholders
-The monitoring area SHALL reserve three labelled `<canvas>` regions for ECG, SpO2/Plet and Resp, with their numeric vitals placeholders, without drawing the traces yet.
+The monitoring area SHALL render three labelled `<canvas>` regions — ECG, SpO2/Plet and Resp — that draw the real real-time traces from the room wave buffer and show their numeric vitals.
 
 #### Scenario: Canvases reserved
 - **WHEN** el equipo está encendido en la vista base
 - **THEN** hay tres elementos `<canvas>` etiquetados `ECG`, `Plet`/`SpO2` y `Resp`
+
+#### Scenario: Canvases render traces
+- **WHEN** el equipo está encendido en la vista base y llegan muestras de onda por el stream
+- **THEN** los tres `<canvas>` de `ECG`, `Plet`/`SpO2` y `Resp` dibujan sus trazados en tiempo real (sin SVG)
+
+#### Scenario: Numeric vitals shown
+- **WHEN** el equipo está encendido
+- **THEN** cada canal muestra su numérico clínico junto a la etiqueta y la unidad
 
 ### Requirement: Realtime subscription
 The monitor SHALL subscribe to the room stream via `EventSource` at `GET /api/session/{id}/stream?role=monitor` and SHALL reduce the `state`, `wave`, `log` and `error` events into its UI state.

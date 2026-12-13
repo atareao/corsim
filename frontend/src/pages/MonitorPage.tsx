@@ -19,6 +19,7 @@ import { createSessionViaFetch, useCreateSession } from '../hooks/useCreateSessi
 import { useOrientation } from '../hooks/useOrientation';
 import { useTherapy } from '../hooks/useTherapy';
 import type { EventSourceFactory } from '../hooks/useRoomStream';
+import type { UPlotFactory } from '../hooks/useUplot';
 import type { TherapyMode as ServerTherapyMode } from '../generated/TherapyMode';
 
 export interface MonitorPageProps {
@@ -30,6 +31,8 @@ export interface MonitorPageProps {
   fetchFn?: FetchLike;
   /** Creación de sesión inyectable (tests); por defecto `POST /api/sessions`. */
   createSessionFn?: CreateSessionFn;
+  /** Factoría uPlot inyectable (tests); por defecto el uPlot real. */
+  uPlotFactory?: UPlotFactory;
 }
 
 /**
@@ -38,7 +41,7 @@ export interface MonitorPageProps {
  * muestra la barra de estado completa, la botonería física, las tres áreas
  * de trazado reservadas y el área inferior de terapia + acciones rápidas.
  */
-export function MonitorPage({ sessionId, eventSourceFactory, fetchFn, createSessionFn }: MonitorPageProps) {
+export function MonitorPage({ sessionId, eventSourceFactory, fetchFn, createSessionFn, uPlotFactory }: MonitorPageProps) {
   // Bootstrap: sin `sessionId` se crea la sesión (`POST /api/sessions`) una sola
   // vez; con la prop (tests) se usa directamente sin crear nada.
   // El rol/stream es siempre `monitor` (ver `RoomProvider`/`useCreateSession`).
@@ -79,7 +82,7 @@ export function MonitorPage({ sessionId, eventSourceFactory, fetchFn, createSess
       eventSourceFactory={eventSourceFactory}
       fetchFn={fetchFn}
     >
-      <MonitorScreen sessionId={effectiveSessionId} />
+      <MonitorScreen sessionId={effectiveSessionId} uPlotFactory={uPlotFactory} />
     </RoomProvider>
   );
 }
@@ -102,7 +105,7 @@ function serverModeFromUi(mode: UiTherapyMode): ServerTherapyMode {
  * chargeState de la sala, aplica feedback optimista transitorio de energía
  * (el estado del servidor manda al llegar) y despacha comandos.
  */
-function MonitorScreen({ sessionId }: { sessionId: string }) {
+function MonitorScreen({ sessionId, uPlotFactory }: { sessionId: string; uPlotFactory?: UPlotFactory }) {
   const { state, alarms: serverAlarms, alarmLimits } = useRoomState();
   const orientation = useOrientation();
   const isPortrait = orientation === 'portrait';
@@ -124,6 +127,7 @@ function MonitorScreen({ sessionId }: { sessionId: string }) {
   const energyJoules = optimisticEnergy ?? serverEnergy ?? 200;
   const accessory = state?.accessory ?? 'Elect';
   const chargeState = state?.chargeState ?? 'Idle';
+  const rhythm = state?.rhythm ?? 'Sinusal';
 
   // Banner de alarmas: prioridad a alarmas reales del servidor.
   const [dismissedAlertKey, setDismissedAlertKey] = useState<string | null>(null);
@@ -133,6 +137,19 @@ function MonitorScreen({ sessionId }: { sessionId: string }) {
   }, [alarmView.bannerMessage, alarmView.bannerSeverity]);
   const serverAlertKey = serverAlert ? `${serverAlert.critical ? 'c' : 'w'}:${serverAlert.message}` : null;
   const alert = serverAlert && serverAlertKey !== dismissedAlertKey ? serverAlert : null;
+  // Vitales desde el estado de la sala
+  const spo2Percent = state?.spo2Percent ?? null;
+  const respRpm = state?.respRpm ?? null;
+
+  // Ganancia y fuente según accesorio (fiel al dispositivo)
+  const gain = accessory === 'Elect' ? '1 mV' : 'x2';
+  const signalSource = accessory;
+
+  // Estado de encendido controlado aquí para propagar a Chassis y WaveformCanvas
+  const [poweredOn, setPoweredOn] = useState(false);
+  const handlePowerToggle = useCallback(() => {
+    setPoweredOn((on) => !on);
+  }, []);
 
   // Audio: tono de carga mientras el estado sea Charging; parar al salir.
   useEffect(() => {
@@ -243,6 +260,8 @@ function MonitorScreen({ sessionId }: { sessionId: string }) {
       onCharge={handleCharge}
       onShock={handleShock}
       shockDisabled={accessory === 'Palas'}
+      poweredOn={poweredOn}
+      onPowerToggle={handlePowerToggle}
     >
       <ConnectionIndicator />
       <div
@@ -281,6 +300,11 @@ function MonitorScreen({ sessionId }: { sessionId: string }) {
           pacerActive={pacerActive}
           alarmSeverity={hrAlarmSeverity}
           alarmLabel={hrAlarmLabel}
+          uPlotFactory={uPlotFactory}
+          rhythm={rhythm}
+          poweredOn={poweredOn}
+          gain={gain}
+          signalSource={signalSource}
           shrinkable={isPortrait}
         />
         <WaveformCanvas
@@ -291,6 +315,12 @@ function MonitorScreen({ sessionId }: { sessionId: string }) {
           numericLabel="SpO2"
           alarmSeverity={spo2AlarmSeverity}
           alarmLabel={spo2AlarmLabel}
+          uPlotFactory={uPlotFactory}
+          vitalValue={spo2Percent}
+          gain={gain}
+          signalSource={signalSource}
+          poweredOn={poweredOn}
+          rhythm={rhythm}
           shrinkable={isPortrait}
         />
         <WaveformCanvas
@@ -301,6 +331,12 @@ function MonitorScreen({ sessionId }: { sessionId: string }) {
           numericLabel="Resp"
           alarmSeverity={respAlarmSeverity}
           alarmLabel={respAlarmLabel}
+          uPlotFactory={uPlotFactory}
+          vitalValue={respRpm}
+          gain={gain}
+          signalSource={signalSource}
+          poweredOn={poweredOn}
+          rhythm={rhythm}
           shrinkable={isPortrait}
         />
       </div>
@@ -332,13 +368,17 @@ function MonitorScreen({ sessionId }: { sessionId: string }) {
   );
 }
 
-
 function EcgWaveRow(props: {
   hrPpm: number | undefined;
   manualSync: boolean;
   pacerActive: boolean;
   alarmSeverity: 'none' | 'warning' | 'critical';
   alarmLabel: string | null;
+  uPlotFactory?: UPlotFactory;
+  rhythm: NonNullable<ReturnType<typeof useRoomState>['state']>['rhythm'];
+  poweredOn: boolean;
+  gain: string;
+  signalSource: string;
   shrinkable?: boolean;
 }) {
   // Suscripción aislada: solo esta fila se re-renderiza a la frecuencia de ondas.
@@ -358,6 +398,13 @@ function EcgWaveRow(props: {
       pacerActive={props.pacerActive}
       alarmSeverity={props.alarmSeverity}
       alarmLabel={props.alarmLabel}
+      uPlotFactory={props.uPlotFactory}
+      waves={waves}
+      rhythm={props.rhythm}
+      poweredOn={props.poweredOn}
+      vitalValue={props.hrPpm ?? null}
+      gain={props.gain}
+      signalSource={props.signalSource}
       shrinkable={props.shrinkable}
     />
   );

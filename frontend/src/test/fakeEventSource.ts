@@ -21,6 +21,8 @@ export function makeFakeRoomState(overrides: Partial<RoomState> = {}): RoomState
     chargeState: 'Idle',
     timeTicks: 0n,
     hrPpm: 80,
+    spo2Percent: 98,
+    respRpm: 16,
     therapyMode: 'manual',
     deaState: null,
     manualState: { energyJ: 200, chargeState: 'idle', sync: false, impedanceOhm: 51 },

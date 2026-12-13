@@ -151,6 +151,7 @@ fn room_state(engine: &SimEngine, accessory: CoreAccessory) -> RoomState {
         CoreTherapyMode::None => (None, None, None),
     };
 
+    let vitals = engine.vitals();
     RoomState {
         rhythm: Rhythm::from(engine.rhythm()),
         accessory: Accessory::from(accessory),
@@ -159,12 +160,14 @@ fn room_state(engine: &SimEngine, accessory: CoreAccessory) -> RoomState {
         },
         charge_state: ChargeState::from(engine.charge_state()),
         time_ticks: engine.time_ticks(),
-        hr_ppm: engine.vitals().hr_ppm,
+        hr_ppm: vitals.hr_ppm,
         therapy_mode,
         dea_state,
         manual_state,
         pacer_state,
         alarm_limits,
+        spo2_percent: vitals.spo2_percent,
+        resp_rpm: vitals.resp_rpm,
     }
 }
 
@@ -248,6 +251,8 @@ fn spawn_room(pool: SqlitePool, session_id: String) -> RoomHandle {
                     let r_wave_marks = engine.r_wave_marks(TICK_SAMPLES);
                     let pacing_spikes = engine.pacing_spikes(TICK_SAMPLES);
 
+                    let pleth = engine.pleth_buffer(TICK_SAMPLES);
+                    let resp = engine.resp_buffer(TICK_SAMPLES);
                     engine.tick_n(TICK_SAMPLES as u64);
 
                     // Deferred synchronized shocks delivered on an R-wave
@@ -265,6 +270,8 @@ fn spawn_room(pool: SqlitePool, session_id: String) -> RoomHandle {
                     // Emit WaveChunk with R-wave marks and pacing spikes
                     let _ = tx.send(ServerEvent::WaveChunk {
                         ecg,
+                        pleth,
+                        resp,
                         start_tick,
                         sample_rate_hz: SAMPLE_RATE_HZ,
                         r_wave_marks,
@@ -1412,9 +1419,10 @@ mod tests {
             }),
             "TV heart rate must alarm high, got {alarms:?}"
         );
+        // TV has no pulse => SpO2 not measurable (0) raises a low alarm.
         assert!(alarms.contains(&Alarm::Spo2 {
             high: false,
-            value: 85
+            value: 0
         }));
 
         // Transition back to normal vitals: the alarm list must clear.
@@ -1777,5 +1785,98 @@ mod tests {
         .await;
         assert!(matches!(resp, ServerEvent::State { .. }), "got {resp:?}");
         assert!(engine.manual_state().sync);
+    }
+
+    #[tokio::test]
+    async fn wave_chunk_carries_ecg_pleth_resp_aligned() {
+        let state = test_state().await;
+        let sid = create_session_id(&state).await;
+        // Create room by sending a command
+        let _ = post_command(
+            &state,
+            &sid,
+            "monitor",
+            serde_json::json!({"type": "charge"}),
+        )
+        .await;
+        let handle = state
+            .rooms
+            .get(&store::SessionId::from(sid.as_str()))
+            .expect("room")
+            .clone();
+        let mut rx = handle.subscribe();
+
+        // Receive first WaveChunk
+        let mut wave_chunk = None;
+        for _ in 0..10 {
+            let ev = tokio::time::timeout(Duration::from_secs(2), rx.recv())
+                .await
+                .expect("timeout")
+                .expect("broadcast ok");
+            if let ServerEvent::WaveChunk {
+                ecg,
+                pleth,
+                resp,
+                start_tick,
+                sample_rate_hz,
+                ..
+            } = ev
+            {
+                wave_chunk = Some((ecg, pleth, resp, start_tick, sample_rate_hz));
+                break;
+            }
+        }
+        let (ecg, pleth, resp, start_tick, sample_rate_hz) =
+            wave_chunk.expect("should receive WaveChunk");
+        // All three signals present, same length
+        assert_eq!(ecg.len(), TICK_SAMPLES, "ecg len");
+        assert_eq!(pleth.len(), TICK_SAMPLES, "pleth len");
+        assert_eq!(resp.len(), TICK_SAMPLES, "resp len");
+        // Shared start_tick and sample_rate_hz
+        assert_eq!(sample_rate_hz, SAMPLE_RATE_HZ);
+        // start_tick should be >= 0 (engine starts at 0)
+        assert!(start_tick < 1000); // reasonable bound
+    }
+
+    #[tokio::test]
+    async fn state_broadcast_includes_spo2_and_resp_rpm() {
+        let state = test_state().await;
+        let sid = create_session_id(&state).await;
+        let _ = post_command(
+            &state,
+            &sid,
+            "monitor",
+            serde_json::json!({"type": "charge"}),
+        )
+        .await;
+        let handle = state
+            .rooms
+            .get(&store::SessionId::from(sid.as_str()))
+            .expect("room")
+            .clone();
+        let mut rx = handle.subscribe();
+
+        // Receive first State event
+        let mut room_state = None;
+        for _ in 0..10 {
+            let ev = tokio::time::timeout(Duration::from_secs(2), rx.recv())
+                .await
+                .expect("timeout")
+                .expect("broadcast ok");
+            if let ServerEvent::State { state: s } = ev {
+                room_state = Some(s);
+                break;
+            }
+        }
+        let s = room_state.expect("should receive State");
+        // Default rhythm is Sinusal -> spo2 90-100, resp_rpm > 0
+        assert!(
+            (90..=100).contains(&s.spo2_percent),
+            "spo2_percent in range, got {}",
+            s.spo2_percent
+        );
+        assert!(s.resp_rpm > 0, "resp_rpm positive, got {}", s.resp_rpm);
+        // hr_ppm should still be present
+        assert_eq!(s.hr_ppm, 75);
     }
 }

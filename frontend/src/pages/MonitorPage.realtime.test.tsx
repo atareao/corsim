@@ -6,6 +6,7 @@ import {
   lastFakeEventSource,
   resetFakeEventSources,
 } from '../test/fakeEventSource';
+import { makeMockUPlotFactory } from '../test/mockUPlot';
 import { MonitorPage } from './MonitorPage';
 
 describe('MonitorPage en tiempo real (8.4/8.7)', () => {
@@ -15,7 +16,8 @@ describe('MonitorPage en tiempo real (8.4/8.7)', () => {
   });
 
   it('cablea RoomProvider en modo monitor y refleja la conexión degradada en la UI', async () => {
-    render(<MonitorPage sessionId="s9" eventSourceFactory={fakeEventSourceFactory} />);
+    const { factory } = makeMockUPlotFactory();
+    render(<MonitorPage sessionId="s9" eventSourceFactory={fakeEventSourceFactory} uPlotFactory={factory} />);
 
     expect(lastFakeEventSource().url).toBe('/api/session/s9/stream?role=monitor');
 

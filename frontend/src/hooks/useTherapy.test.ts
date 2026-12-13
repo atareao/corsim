@@ -20,6 +20,8 @@ describe('useTherapy (bloque 4.1)', () => {
       chargeState: 'Idle',
       timeTicks: 0n,
       hrPpm: 80,
+      spo2Percent: 98,
+      respRpm: 16,
       therapyMode: 'none',
       deaState: null,
       manualState: null,

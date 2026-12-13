@@ -1,4 +1,4 @@
-# PLAN-003 — Fase 8: Panel de instructor (ritmo, accesorios, impedancia y resumen de rescate)
+# PLAN-005 — Fase 8: Panel de instructor (ritmo, accesorios, impedancia y resumen de rescate)
 
 > Issue: [#19](https://github.com/atareao/corsim/issues/19) · Épica: [#1](https://github.com/atareao/corsim/issues/1) · Change OpenSpec: `openspec/changes/instructor-panel/` · Rama: `feature/instructor-panel` · Base: `development`
 
