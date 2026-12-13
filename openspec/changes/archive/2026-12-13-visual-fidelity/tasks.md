@@ -29,4 +29,4 @@
 ## 5. Cierre
 - [x] 5.1 `docs/visual-fidelity.md`.
 - [x] 5.2 Puertas: `pnpm typecheck/lint/test/build` + `just check`.
-- [ ] 5.3 PR a `development` (gitflow); `openspec archive visual-fidelity`.
+- [x] 5.3 PR a `development` (gitflow); `openspec archive visual-fidelity`.
