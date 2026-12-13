@@ -109,122 +109,160 @@ export function Chassis({
           maxHeight: replicaMode ? responsive.replicaMaxHeight : undefined,
           display: 'flex',
           flexDirection: 'column',
-          backgroundColor: colors.bodyCharcoal,
+          backgroundColor: colors.bodyLight,
           borderRadius: radii.lg,
-          padding: spacing.md,
+          padding: responsive.chassisFramePadding,
           boxShadow: effects.chassisShadow,
           boxSizing: 'border-box',
         }}
       >
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'baseline',
-            justifyContent: 'space-between',
-            padding: `0 ${spacing.sm}px ${spacing.sm}px`,
-          }}
-        >
-          <span
-            style={{
-              fontSize: typography.fontSize.xl,
-              fontWeight: typography.fontWeight.bold,
-              letterSpacing: 1,
-              color: colors.textPrimary,
-              textTransform: 'lowercase',
-            }}
-          >
-            mindray
-          </span>
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: spacing.xs, fontSize: typography.fontSize.lg, fontWeight: typography.fontWeight.semibold, color: colors.textPrimary }}>
-            BeneHeart D30
-            <span style={{ backgroundColor: colors.badgeOrange, color: colors.screenOff, fontSize: typography.fontSize.xs, fontWeight: typography.fontWeight.bold, borderRadius: radii.sm, padding: `0 ${spacing.xs}px`, lineHeight: 1.4 }}>360</span>
-            {instructorHref ? (() => {
-              const instructorLabel = instructorSessionId
-                ? `Instructor, sesión ${instructorSessionId}`
-                : 'Instructor (abrir panel de instructor)';
-              const instructorLinkStyle = {
-                display: 'inline-flex',
-                alignItems: 'center',
-                minHeight: responsive.minTouchTarget,
-                marginLeft: spacing.sm,
-                padding: `${spacing.xs}px ${spacing.sm}px`,
-                borderRadius: radii.sm,
-                backgroundColor: colors.buttonFace,
-                color: colors.buttonText,
-                fontFamily: typography.fontFamily,
-                fontSize: typography.fontSize.xs,
-                fontWeight: typography.fontWeight.semibold,
-                textDecoration: 'none',
-                maxWidth: layout.instructorLinkMaxWidth,
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
-              } as const;
-              const instructorContent = (
-                <>
-                  Instructor
-                  {instructorSessionId ? (
-                    <span data-testid="instructor-session-id"> ({instructorSessionId})</span>
-                  ) : null}
-                </>
-              );
-              const commonProps = {
-                'aria-label': instructorLabel,
-                'data-testid': 'instructor-link',
-                'data-session-id': instructorSessionId,
-                title: instructorSessionId ? `Sesión ${instructorSessionId}` : undefined,
-                style: instructorLinkStyle,
-                children: instructorContent,
-              };
-              return inRouterContext ? (
-                <Link to={instructorHref} {...commonProps} />
-              ) : (
-                <a href={instructorHref} {...commonProps} />
-              );
-            })() : null}
-            <button
-              type="button"
-              aria-label="Modo réplica"
-              aria-pressed={replicaMode}
-              data-testid="replica-toggle"
-              onClick={() => setReplicaMode((on) => !on)}
-              style={{
-                minWidth: responsive.minTouchTarget,
-                minHeight: responsive.minTouchTarget,
-                touchAction: 'manipulation',
-                userSelect: 'none',
-                marginLeft: spacing.sm,
-                padding: `${spacing.xs}px ${spacing.sm}px`,
-                border: 'none',
-                borderRadius: radii.sm,
-                backgroundColor: colors.buttonFace,
-                color: colors.buttonText,
-                fontFamily: typography.fontFamily,
-                fontSize: typography.fontSize.xs,
-                fontWeight: typography.fontWeight.semibold,
-                cursor: 'pointer',
-              }}
-            >
-              Réplica
-            </button>
-            <FullscreenToggle />
-          </span>
-        </div>
-
         <div
           data-testid="chassis-bezel"
           style={{
             display: 'flex',
             flex: 1,
             minHeight: 0,
-            flexDirection: isPortrait ? 'column' : 'row',
-            alignItems: 'stretch',
+            flexDirection: 'column',
             backgroundColor: colors.bezel,
             borderRadius: radii.md,
-            padding: spacing.md,
-            gap: spacing.md,
+            padding: responsive.bezelPadding,
+            gap: spacing.sm,
+            boxSizing: 'border-box',
           }}
         >
+          <div
+            data-testid="chassis-brand"
+            style={{
+              display: 'flex',
+              alignItems: 'baseline',
+              justifyContent: 'space-between',
+              padding: `0 ${spacing.sm}px`,
+              color: colors.textPrimary,
+              minWidth: 0,
+            }}
+          >
+            <span
+              style={{
+                fontSize: typography.fontSize.xl,
+                fontWeight: typography.fontWeight.bold,
+                letterSpacing: layout.brandLetterSpacing,
+                color: colors.textPrimary,
+                textTransform: 'lowercase',
+              }}
+            >
+              mindray
+            </span>
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: spacing.xs,
+                fontSize: typography.fontSize.lg,
+                fontWeight: typography.fontWeight.semibold,
+                color: colors.textPrimary,
+                minWidth: 0,
+              }}
+            >
+              BeneHeart D30
+              <span
+                style={{
+                  backgroundColor: colors.badgeOrange,
+                  color: colors.screenOff,
+                  fontSize: typography.fontSize.xs,
+                  fontWeight: typography.fontWeight.bold,
+                  borderRadius: radii.sm,
+                  padding: `0 ${spacing.xs}px`,
+                  lineHeight: 1.4,
+                }}
+              >
+                360
+              </span>
+              {!replicaMode && instructorHref
+                ? (() => {
+                    const instructorLabel = instructorSessionId
+                      ? `Instructor, sesión ${instructorSessionId}`
+                      : 'Instructor (abrir panel de instructor)';
+                    const instructorLinkStyle = {
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      minHeight: responsive.minTouchTarget,
+                      marginLeft: spacing.sm,
+                      padding: `${spacing.xs}px ${spacing.sm}px`,
+                      borderRadius: radii.sm,
+                      backgroundColor: colors.buttonFace,
+                      color: colors.buttonText,
+                      fontFamily: typography.fontFamily,
+                      fontSize: typography.fontSize.xs,
+                      fontWeight: typography.fontWeight.semibold,
+                      textDecoration: 'none',
+                      maxWidth: layout.instructorLinkMaxWidth,
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    } as const;
+                    const instructorContent = (
+                      <>
+                        Instructor
+                        {instructorSessionId ? (
+                          <span data-testid="instructor-session-id"> ({instructorSessionId})</span>
+                        ) : null}
+                      </>
+                    );
+                    const commonProps = {
+                      'aria-label': instructorLabel,
+                      'data-testid': 'instructor-link',
+                      'data-session-id': instructorSessionId,
+                      title: instructorSessionId ? `Sesión ${instructorSessionId}` : undefined,
+                      style: instructorLinkStyle,
+                      children: instructorContent,
+                    };
+                    return inRouterContext ? (
+                      <Link to={instructorHref} {...commonProps} />
+                    ) : (
+                      <a href={instructorHref} {...commonProps} />
+                    );
+                  })()
+                : null}
+              <button
+                type="button"
+                aria-label="Modo réplica"
+                aria-pressed={replicaMode}
+                data-testid="replica-toggle"
+                onClick={() => setReplicaMode((on) => !on)}
+                style={{
+                  minWidth: responsive.minTouchTarget,
+                  minHeight: responsive.minTouchTarget,
+                  touchAction: 'manipulation',
+                  userSelect: 'none',
+                  marginLeft: spacing.sm,
+                  padding: `${spacing.xs}px ${spacing.sm}px`,
+                  border: 'none',
+                  borderRadius: radii.sm,
+                  backgroundColor: colors.buttonFace,
+                  color: colors.buttonText,
+                  fontFamily: typography.fontFamily,
+                  fontSize: typography.fontSize.xs,
+                  fontWeight: typography.fontWeight.semibold,
+                  cursor: 'pointer',
+                }}
+              >
+                Réplica
+              </button>
+              {!replicaMode ? <FullscreenToggle /> : null}
+            </span>
+          </div>
+
+          <div
+            data-testid="chassis-screen-row"
+            style={{
+              display: 'flex',
+              flex: 1,
+              minHeight: 0,
+              flexDirection: isPortrait ? 'column' : 'row',
+              alignItems: 'stretch',
+              gap: responsive.bezelGap,
+            }}
+          >
           <section
             data-testid="touchscreen"
             data-powered={poweredOn ? 'on' : 'off'}
@@ -240,7 +278,8 @@ export function Chassis({
               borderRadius: radii.md,
               overflow: 'hidden',
               backgroundColor: poweredOn ? colors.screenBackground : colors.screenOff,
-              border: `3px solid ${colors.bezel}`,
+              border: `${layout.screenBorderWidth}px solid ${colors.bezel}`,
+              boxSizing: 'border-box',
             }}
           >
             {poweredOn ? (
@@ -265,19 +304,22 @@ export function Chassis({
             onAedSelect={onAedSelect}
             shockDisabled={shockDisabled}
           />
-        </div>
+          </div>
 
-        <div
-          aria-hidden="true"
-          style={{
-            marginTop: spacing.sm,
-            height: layout.speakerStripHeight,
-            borderRadius: radii.sm,
-            backgroundColor: colors.chassisStrip,
-            backgroundImage: effects.chassisStripPattern,
-            backgroundSize: `${layout.speakerDotSpacing}px ${layout.speakerDotSpacing}px`,
-          }}
-        />
+          <div
+            data-testid="speaker-strip"
+            aria-hidden="true"
+            style={{
+              alignSelf: 'flex-end',
+              width: isPortrait ? responsive.fullViewportWidth : responsive.landscapePanelBasis,
+              height: layout.speakerStripHeight,
+              borderRadius: radii.sm,
+              backgroundColor: colors.chassisStrip,
+              backgroundImage: effects.chassisStripPattern,
+              backgroundSize: `${layout.speakerDotSpacing}px ${layout.speakerDotSpacing}px`,
+            }}
+          />
+        </div>
       </div>
     </div>
   );

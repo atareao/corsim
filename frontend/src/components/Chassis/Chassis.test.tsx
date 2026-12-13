@@ -1,7 +1,17 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { colors, responsive } from '../../theme/tokens';
 import { Chassis } from './Chassis';
+
+vi.mock('../../hooks/useFullscreen', () => ({
+  useFullscreen: () => ({ isFullscreen: false, supported: true, toggle: () => Promise.resolve() }),
+}));
+
+function hexToRgb(hex: string): string {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`;
+}
 
 interface MockMql {
   matches: boolean;
@@ -60,6 +70,10 @@ describe('Chassis', () => {
     expect(bezel).toContainElement(touchscreen);
     expect(bezel).toContainElement(physical);
 
+    // La marca va SOBRE el bisel oscuro, no en una barra dentro de la pantalla
+    expect(bezel).toContainElement(screen.getByText('mindray'));
+    expect(bezel).toContainElement(screen.getByText(/BeneHeart/));
+
     expect(touchscreen.style.flexBasis).toContain('79%');
     expect(physical.style.flexBasis).toContain('21%');
   });
@@ -86,7 +100,7 @@ describe('Chassis', () => {
 
     const body = screen.getByTestId('chassis-body');
     const frame = screen.getByTestId('chassis-frame');
-    const bezel = screen.getByTestId('chassis-bezel');
+    const screenRow = screen.getByTestId('chassis-screen-row');
 
     // altura completa de viewport, sin aspect-ratio fijo 4/3 ni maxWidth de réplica
     expect(body.style.height).toBe('100dvh');
@@ -95,8 +109,8 @@ describe('Chassis', () => {
     expect(frame.style.maxWidth).toBe('none');
     expect(frame.style.width).toBe('100%');
     expect(frame.style.height).toBe('100%');
-    // sin letterboxing: el body alinea stretch/normal
-    expect(bezel.style.flexDirection).toBe('row');
+    // sin letterboxing: la fila pantalla+botonería va en horizontal
+    expect(screenRow.style.flexDirection).toBe('row');
   });
 
   it('apaisado: pantalla izquierda + botonería derecha (data-orientation landscape)', () => {
@@ -104,13 +118,13 @@ describe('Chassis', () => {
     render(<Chassis />);
 
     const chassis = screen.getByTestId('chassis-frame');
-    const bezel = screen.getByTestId('chassis-bezel');
+    const screenRow = screen.getByTestId('chassis-screen-row');
     const touchscreen = screen.getByTestId('touchscreen');
     const physical = screen.getByTestId('physical-panel');
 
     expect(chassis).toHaveAttribute('data-orientation', 'landscape');
     expect(chassis).toHaveAttribute('data-replica', 'false');
-    expect(bezel.style.flexDirection).toBe('row');
+    expect(screenRow.style.flexDirection).toBe('row');
     expect(touchscreen.style.flexBasis).toContain('79%');
     expect(physical.style.flexBasis).toContain('21%');
     // orden: touchscreen antes que panel
@@ -124,12 +138,12 @@ describe('Chassis', () => {
     render(<Chassis />);
 
     const chassis = screen.getByTestId('chassis-frame');
-    const bezel = screen.getByTestId('chassis-bezel');
+    const screenRow = screen.getByTestId('chassis-screen-row');
     const touchscreen = screen.getByTestId('touchscreen');
     const physical = screen.getByTestId('physical-panel');
 
     expect(chassis).toHaveAttribute('data-orientation', 'portrait');
-    expect(bezel.style.flexDirection).toBe('column');
+    expect(screenRow.style.flexDirection).toBe('column');
     // pantalla arriba, botonería abajo
     expect(
       touchscreen.compareDocumentPosition(physical) & Node.DOCUMENT_POSITION_FOLLOWING,
@@ -160,5 +174,54 @@ describe('Chassis', () => {
     expect(frame).toHaveAttribute('data-replica', 'false');
     expect(frame.style.aspectRatio).toBe('');
     expect(frame.style.maxWidth).toBe('none');
+  });
+
+  it('carcasa gris claro con bisel oscuro: el frame usa el token de cuerpo claro', () => {
+    mockMatchMedia(false);
+    render(<Chassis />);
+
+    const frame = screen.getByTestId('chassis-frame');
+    const bezel = screen.getByTestId('chassis-bezel');
+
+    expect(frame.style.backgroundColor).toBe(hexToRgb(colors.bodyLight));
+    expect(bezel.style.backgroundColor).toBe(hexToRgb(colors.bezel));
+    // rejilla de altavoz bajo la columna de botones, dentro del bisel
+    expect(bezel).toContainElement(screen.getByTestId('speaker-strip'));
+  });
+
+  it('el bisel y el marco aplican los tokens geométricos responsive', () => {
+    mockMatchMedia(false);
+    render(<Chassis />);
+
+    const frame = screen.getByTestId('chassis-frame');
+    const bezel = screen.getByTestId('chassis-bezel');
+
+    expect(bezel.style.padding).toBe(responsive.bezelPadding);
+    expect(frame.style.padding).toBe(responsive.chassisFramePadding);
+  });
+
+  it('modo réplica oculta pill de instructor y fullscreen; al desactivar vuelven y la marca sigue en el bisel', () => {
+    mockMatchMedia(false);
+    render(<Chassis instructorHref="/instructor?session=s1" instructorSessionId="s1" />);
+
+    const bezel = screen.getByTestId('chassis-bezel');
+    const toggle = screen.getByRole('button', { name: 'Modo réplica' });
+
+    // fuera de réplica: afordancias de app accesibles
+    expect(screen.getByTestId('instructor-link')).toBeInTheDocument();
+    expect(screen.getByTestId('fullscreen-toggle')).toBeInTheDocument();
+
+    // en réplica: no existen en el equipo real -> fuera del DOM
+    fireEvent.click(toggle);
+    expect(screen.queryByTestId('instructor-link')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('fullscreen-toggle')).not.toBeInTheDocument();
+    // la marca sigue sobre el bisel
+    expect(bezel).toContainElement(screen.getByText('mindray'));
+    expect(bezel).toContainElement(screen.getByText(/BeneHeart/));
+
+    // al desactivar réplica vuelven las afordancias
+    fireEvent.click(toggle);
+    expect(screen.getByTestId('instructor-link')).toBeInTheDocument();
+    expect(screen.getByTestId('fullscreen-toggle')).toBeInTheDocument();
   });
 });

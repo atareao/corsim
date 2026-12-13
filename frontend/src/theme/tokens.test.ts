@@ -9,6 +9,7 @@ describe('tokens', () => {
     expect(colors.screenOff).toBe('#000000');
     expect(colors.therapyPanel).toBe('#12233a');
     expect(colors.bodyCharcoal).toBe('#23272e');
+    expect(colors.bodyLight).toBe('#c9ccd1');
     expect(colors.bezel).toBe('#14171c');
     expect(colors.physicalPanel).toBe('#1a1f27');
 
@@ -65,6 +66,11 @@ describe('tokens responsive (issue #17)', () => {
     expect(responsive.landscapePanelBasis).toBe('clamp(16%, 21%, 30%)');
     expect(responsive.therapyPanelMaxHeightPortrait).toContain('dvh');
     expect(responsive.therapyPanelMaxHeightLandscape).toBe('none');
+    // Geometría del bisel/carcasa (issue visual-fidelity P1): tokens, sin literales en JSX
+    expect(responsive.bezelPadding).toBe('clamp(6px, 1.2vmin, 14px)');
+    expect(responsive.chassisFramePadding).toBe('clamp(8px, 1.6vmin, 20px)');
+    expect(responsive.bezelGap).toContain('clamp');
+    expect(layout.screenBorderWidth).toBe(3);
     expect(layout.physicalButtonWidthPct).toBe('50%');
     expect(layout.energyPairWidthPct).toBe('68%');
     expect(layout.chargeButtonWidthPct).toBe('58%');
