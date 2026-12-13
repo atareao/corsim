@@ -235,6 +235,18 @@ export function WaveformCanvas({
   const alarmColor = alarmSeverity === 'critical' ? colors.alarmCritical : alarmSeverity === 'warning' ? colors.alarmYellow : color;
   const alarmPrefix = alarmSeverity === 'critical' ? '▲ ' : alarmSeverity === 'warning' ? '△ ' : '';
   const rowHeight = rowHeightFor(channel);
+  const portraitMinHeight =
+    channel === 'ecg'
+      ? layout.waveformPortraitRowMinHeightEcg
+      : channel === 'pleth'
+        ? layout.waveformPortraitRowMinHeightPleth
+        : layout.waveformPortraitRowMinHeightResp;
+  const portraitPlotMinHeight =
+    channel === 'ecg'
+      ? layout.waveformPortraitPlotMinHeightEcg
+      : channel === 'pleth'
+        ? layout.waveformPortraitPlotMinHeightPleth
+        : layout.waveformPortraitPlotMinHeightResp;
 
   return (
     <section
@@ -248,7 +260,7 @@ export function WaveformCanvas({
         display: 'flex',
         gap: spacing.md,
         padding: `${spacing.xs}px ${spacing.md}px`,
-        minHeight: shrinkable ? 0 : rowHeight + 28,
+        minHeight: shrinkable ? portraitMinHeight : rowHeight + 28,
       }}
     >
       <div style={{ flex: 1, minWidth: 0 }}>
@@ -283,7 +295,7 @@ export function WaveformCanvas({
             borderRadius: radii.sm,
           }}
         />
-        <div ref={hostRef} data-testid={`waveform-plot-${channel}`} style={{ width: '100%', minHeight: shrinkable ? 0 : rowHeight }} />
+        <div ref={hostRef} data-testid={`waveform-plot-${channel}`} style={{ width: '100%', minHeight: shrinkable ? portraitPlotMinHeight : rowHeight }} />
       </div>
       <div
         data-testid={`vital-numeric-${channel}`}

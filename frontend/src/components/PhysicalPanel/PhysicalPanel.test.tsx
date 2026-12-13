@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { layout, responsive } from '../../theme/tokens';
 import { PhysicalPanel } from './PhysicalPanel';
 
 describe('PhysicalPanel (bloque 5)', () => {
@@ -177,18 +178,50 @@ describe('PhysicalPanel responsive / touch (issue #17)', () => {
     expect(parseFloat(dial.style.minWidth || dial.style.width || '0')).toBeGreaterThanOrEqual(min);
   });
 
-  it('vertical (portrait): panel horizontal abajo, sin columna estrecha 28%', () => {
+  it('vertical (portrait): dock en rejilla compacta 2 columnas, controles no full-width', () => {
     render(<PhysicalPanel poweredOn onPowerToggle={vi.fn()} orientation="portrait" />);
     const panel = screen.getByTestId('physical-panel');
     expect(panel).toHaveAttribute('data-orientation', 'portrait');
-    expect(panel.style.flexDirection).toBe('row');
+    expect(panel.style.display).toBe('grid');
+    expect(panel.style.gridTemplateColumns).toContain('repeat(2');
+    expect(panel.style.maxHeight).toBe(responsive.portraitDockMaxHeight);
     expect(panel.style.flexBasis).not.toBe('28%');
+
+    for (const el of [
+      screen.getByRole('button', { name: 'Encender/Apagar' }),
+      screen.getByRole('button', { name: /charge/i }),
+      screen.getByRole('button', { name: /aed/i }),
+    ]) {
+      expect(el.style.width, el.getAttribute('aria-label') ?? '').not.toBe('100%');
+      expect(parseFloat(el.style.width)).toBeLessThan(100);
+      expect(parseFloat(el.style.minWidth)).toBeGreaterThanOrEqual(44);
+      expect(parseFloat(el.style.minHeight)).toBeGreaterThanOrEqual(44);
+    }
   });
 
-  it('apaisado (landscape): panel en columna a la derecha', () => {
+  it('apaisado (landscape): columna a la derecha, botones centrados y <100% del panel', () => {
     render(<PhysicalPanel poweredOn onPowerToggle={vi.fn()} orientation="landscape" />);
     const panel = screen.getByTestId('physical-panel');
     expect(panel).toHaveAttribute('data-orientation', 'landscape');
     expect(panel.style.flexDirection).toBe('column');
+    expect(panel.style.alignItems).toBe('center');
+
+    const power = screen.getByRole('button', { name: 'Encender/Apagar' });
+    expect(power.style.width).toBe(layout.physicalButtonWidthPct);
+    expect(power.style.width).not.toBe('100%');
+    expect(power.style.aspectRatio).toBe(layout.powerButtonAspectRatio);
+
+    const charge = screen.getByRole('button', { name: /charge/i });
+    expect(charge.style.width).toBe(layout.chargeButtonWidthPct);
+    const aed = screen.getByRole('button', { name: /aed/i });
+    expect(aed.style.width).toBe(layout.aedButtonWidthPct);
+
+    // par −/+ centrado: contenedor ~68% del panel, cada botón flex dentro
+    const minus = screen.getByRole('button', { name: /disminuir energía/i });
+    expect(minus.parentElement?.style.width).toBe(layout.energyPairWidthPct);
+
+    const dial = screen.getByTestId('nav-dial');
+    expect(dial.style.width).toBe(layout.dialWidthPct);
+    expect(dial.style.aspectRatio).toBe('1 / 1');
   });
 });

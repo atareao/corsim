@@ -112,6 +112,20 @@ export const layout = {
   dialSize: 72,
   dialCenterSize: 30,
   speakerDotSpacing: 6,
+  physicalButtonWidthPct: '50%',
+  powerButtonAspectRatio: '1 / 1',
+  energyPairWidthPct: '68%',
+  chargeButtonWidthPct: '58%',
+  aedButtonWidthPct: '58%',
+  dialWidthPct: '70%',
+  portraitControlWidthPct: '72%',
+  portraitDialSize: 56,
+  waveformPortraitRowMinHeightEcg: 84,
+  waveformPortraitRowMinHeightPleth: 60,
+  waveformPortraitRowMinHeightResp: 68,
+  waveformPortraitPlotMinHeightEcg: 56,
+  waveformPortraitPlotMinHeightPleth: 32,
+  waveformPortraitPlotMinHeightResp: 40,
 } as const;
 
 export const responsive = {
@@ -126,6 +140,8 @@ export const responsive = {
   landscapeTouchscreenBasis: 'clamp(70%, 79%, 84%)',
   landscapePanelBasis: 'clamp(16%, 21%, 30%)',
   portraitPanelMinHeight: 'clamp(96px, 18dvh, 180px)',
+  portraitDockColumns: 'repeat(2, minmax(0, 1fr))',
+  portraitDockMaxHeight: '208px',
   safeAreaTop: 'env(safe-area-inset-top, 0px)',
   safeAreaRight: 'env(safe-area-inset-right, 0px)',
   safeAreaBottom: 'env(safe-area-inset-bottom, 0px)',
@@ -134,7 +150,7 @@ export const responsive = {
   bezelGap: 'clamp(6px, 1vmin, 12px)',
   therapyPanelMaxHeightPortrait: 'min(52dvh, 420px)',
   therapyPanelMaxHeightLandscape: 'none',
-  waveformsMinHeight: '0px',
+  waveformsMinHeight: 'clamp(240px, 34dvh, 360px)',
   controlPaddingY: 'clamp(4px, 0.8vmin, 8px)',
   controlPaddingX: 'clamp(4px, 0.8vmin, 8px)',
 } as const;

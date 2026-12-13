@@ -39,7 +39,12 @@ Sustituye el encuadre **4:3 centrado con letterboxing** del chasis por un **layo
 - **Botonería física al 75%**: columna derecha `clamp(22%,28%,40%)` → `clamp(16%,21%,30%)`; `shockButtonSize` 88→66, `dialSize` 96→72 (mínimos táctiles ≥44 preservados).
 - **Vertical**: los trazados ceden altura (`waveforms-area` flexible, `minHeight:0`) para que el panel de terapia se vea **completo sin scroll interno** (cabecera + cuerpo + fármacos); red de seguridad `maxHeight: min(52dvh,420px)`.
 
+## Ajustes de tamaño (iteración 3)
+
+- **Botonería centrada, no full-width** (ref. `docs/referencia/05-modo-manual.png`): los botones ya NO van de borde a borde. `Power` cuadrado **50%** del panel, `−`/`+` dos cuadrados (**68%** el par), `Charge` y `AED` rectángulos **58%**, `Shock` círculo y `Dial` **70%** — todo centrado, como el D30 real. Mínimos táctiles ≥44 px intactos.
+- **Dock vertical en rejilla**: en vertical el panel físico pasa a **rejilla de 2 columnas** (`portraitDockColumns`, `portraitDockMaxHeight: 208px`), bajando de ~410 px a ~200 px de alto.
+- **Trazados verticales legibles**: con el dock compacto, ECG/Plet/Resp tienen **altura mínima por canal** (`layout.waveformPortraitRowMinHeight*`) y el área de trazados `min-height: clamp(240px,34dvh,360px)`; el panel de terapia (DEA/Manual/Marcap) se ve completo con DEA abierto a 820×1180.
+
 ## Follow-ups
 
-- En vertical los tres trazados quedan muy comprimidos (las etiquetas `Plet`/`Resp` se aprietan). Candidato: colapsar/priorizar canales o permitir scroll de trazados en vertical.
 - Instalación PWA / fullscreen real (siguiente).

@@ -14,7 +14,7 @@ Fases 1–6 mergeadas en `development`. Fase 7 (modos clínicos DEA/Manual/Marca
 - `frontend/` Vite+React 19+antd 6+TS 5.9.3. Chasis + trazados uPlot + paneles DEA/Manual/Pacer + alarmas reales. Rutas `/` y `/instructor` (placeholder).
 - `just check` verde; CI en `.github/workflows/ci.yml`. Detalle: `docs/ui-chassis.md`, `docs/waveforms-vitals.md`, `docs/therapy-modes.md`.
 - **Fidelidad visual D30** (iteración 2 tras revisión contra `docs/referencia/`) y **bootstrap de sesión** en el frontend (la vista `/` crea la sesión sola) ya aplicados en la rama/PR #16.
-- **Responsive full-screen** (`docs/responsive-layout.md`): chasis full-viewport por defecto (apaisado botonería derecha / vertical abajo), targets ≥44px, safe-area, `ResizeObserver` en uPlot y modo réplica opcional (off). Rama `feature/responsive-layout`.
+- **Responsive full-screen** (`docs/responsive-layout.md`): chasis full-viewport por defecto (apaisado botonería derecha / vertical abajo), targets ≥44px, safe-area, `ResizeObserver` en uPlot y modo réplica opcional (off). Botonera **centrada <100%** (Power 50%, −/+ 68%, Charge/AED 58%, dial 70%) y **dock vertical en rejilla** (2 col, ~200px) con trazados legibles. Rama `feature/responsive-layout`.
 
 ## Comandos
 - Backend (desde `backend/`): `cargo test --workspace`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo fmt --check`.

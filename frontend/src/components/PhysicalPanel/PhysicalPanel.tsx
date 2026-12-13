@@ -75,7 +75,6 @@ export function PhysicalPanel({
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'center',
-      width: '100%',
       minWidth: responsive.minTouchTarget,
       minHeight: responsive.minTouchTarget,
       touchAction: 'manipulation' as const,
@@ -98,27 +97,45 @@ export function PhysicalPanel({
       data-testid="physical-panel"
       data-orientation={orientation}
       aria-label="Botonera física"
-      style={{
-        flexBasis: isPortrait ? 'auto' : responsive.landscapePanelBasis,
-        flexGrow: 0,
-        flexShrink: 0,
-        minWidth: 0,
-        minHeight: isPortrait ? responsive.portraitPanelMinHeight : undefined,
-        width: isPortrait ? '100%' : undefined,
-        display: 'flex',
-        flexDirection: isPortrait ? 'row' : 'column',
-        flexWrap: isPortrait ? 'wrap' : 'nowrap',
-        gap: spacing.sm,
-        backgroundColor: colors.physicalPanel,
-        padding: spacing.md,
-        alignItems: 'center',
-        touchAction: 'manipulation',
-        userSelect: 'none',
-      }}
+      style={
+        isPortrait
+          ? {
+              flexBasis: 'auto',
+              flexGrow: 0,
+              flexShrink: 0,
+              minWidth: 0,
+              width: '100%',
+              maxHeight: responsive.portraitDockMaxHeight,
+              overflow: 'hidden',
+              display: 'grid',
+              gridTemplateColumns: responsive.portraitDockColumns,
+              gap: spacing.sm,
+              justifyItems: 'center',
+              alignItems: 'center',
+              backgroundColor: colors.physicalPanel,
+              padding: spacing.md,
+              touchAction: 'manipulation',
+              userSelect: 'none',
+            }
+          : {
+              flexBasis: responsive.landscapePanelBasis,
+              flexGrow: 0,
+              flexShrink: 0,
+              minWidth: 0,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: spacing.sm,
+              backgroundColor: colors.physicalPanel,
+              padding: spacing.md,
+              alignItems: 'center',
+              touchAction: 'manipulation',
+              userSelect: 'none',
+            }
+      }
     >
-      <PowerButton poweredOn={poweredOn} onToggle={onPowerToggle} />
+      <PowerButton poweredOn={poweredOn} onToggle={onPowerToggle} widthPct={isPortrait ? layout.portraitControlWidthPct : undefined} square={!isPortrait} />
 
-      <div style={{ display: 'flex', gap: spacing.sm, width: '100%' }}>
+      <div style={{ display: 'flex', gap: spacing.sm, width: isPortrait ? layout.portraitControlWidthPct : layout.energyPairWidthPct, justifyContent: 'center' }}>
         <button
           type="button"
           aria-label="Disminuir energía"
@@ -157,6 +174,7 @@ export function PhysicalPanel({
           backgroundColor: colors.charge,
           color: colors.chargeTextDark,
           boxShadow: charging ? `0 0 0 2px ${colors.charge}` : 'none',
+          width: isPortrait ? layout.portraitControlWidthPct : layout.chargeButtonWidthPct,
           padding: `${responsive.controlPaddingY} ${responsive.controlPaddingX}`,
           fontSize: typography.fontSize.base,
           fontWeight: typography.fontWeight.bold,
@@ -206,6 +224,7 @@ export function PhysicalPanel({
         onClick={onAedSelect}
         style={{
           ...buttonBase,
+          width: isPortrait ? layout.portraitControlWidthPct : layout.aedButtonWidthPct,
           backgroundColor: colors.buttonFace,
           border: `1px solid ${colors.textMuted}`,
           padding: `${responsive.controlPaddingY} ${responsive.controlPaddingX}`,
@@ -219,8 +238,9 @@ export function PhysicalPanel({
         aria-label="Dial de navegación"
         role="group"
         style={{
-          width: layout.dialSize,
-          height: layout.dialSize,
+          width: isPortrait ? layout.portraitDialSize : layout.dialWidthPct,
+          height: isPortrait ? layout.portraitDialSize : undefined,
+          aspectRatio: isPortrait ? undefined : '1 / 1',
           minWidth: responsive.minTouchTarget,
           minHeight: responsive.minTouchTarget,
           touchAction: 'manipulation',
@@ -232,7 +252,7 @@ export function PhysicalPanel({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          marginTop: spacing.sm,
+          marginTop: isPortrait ? 0 : spacing.sm,
         }}
       >
         <div
