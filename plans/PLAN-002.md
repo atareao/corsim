@@ -4,7 +4,7 @@
 
 ## Contexto
 
-- Fases 1–4 completadas y mergeadas en `development` (scaffold, `sim-core`, `store`, `server` SSE+POST). Ver `plans/PLAN-001.md`.
+- Fases 1–4 completadas y mergeadas en `development` (scaffold, `sim-core`, `store`, `server` SSE+POST). Ver `plans/PLAN-001-ARCHIVED.md`.
 - El frontend Vite + React 19 + antd 6 + TS 5.9.3 solo tiene páginas placeholder (`MonitorPage`, `InstructorPage`) y tokens base (`frontend/src/theme/tokens.ts`).
 - La Fase 5 (épica #1) es la **primera de las cuatro fases de UI** (5 chasis · 6 trazados+vitales · 7 modos DEA/Manual/Marcap · 8 panel instructor).
 - Fidelidad visual CRÍTICA: las fotos de `docs/referencia/01..07*.png` son el criterio de aceptación visual.

@@ -2,14 +2,17 @@
 
 ## What this repo is
 - Interactive web simulator of the Mindray BeneHeart D30 defibrillator monitor for CPR training (tactile/screen). Not a medical device; training use only.
-- **Scaffolded repo**: backend (Rust workspace: sim-core, protocol, store, server) y frontend (Vite+React+antd) ya existen y compilan. Falta el runner de tareas, la CI y la documentación.
+- **Proyecto completo**: backend (Rust workspace: sim-core, protocol, store, server) y frontend (Vite+React+antd); Fases 1–10 completadas. Runner de tareas (`just`), CI y documentación (`docs/`) hechos. Empaquetado en binario único (`just package`).
 - GitHub: https://github.com/atareao/corsim (público). Gitflow: ramas base `main` y `development`; features desde `development`. Issue de la épica: #1.
 
 ## Comandos
-- Backend (desde `backend/`): `cargo test`, `cargo clippy --all-targets -- -D warnings`, `cargo fmt --check`, `cargo build`.
+- Backend (desde `backend/`): `cargo test --workspace`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo fmt --check`, `cargo build`.
 - Frontend (desde `frontend/`): `pnpm install`, `pnpm dev`, `pnpm build`, `pnpm typecheck`, `pnpm lint`, `pnpm test`.
 - En la raíz: `just check` (todo), `just --list`.
-Nota: `just` disponible; CI en `.github/workflows/ci.yml`.
+- **Binario único** (raíz): `just package` (build SPA + binario release con assets embebidos), `just package-smoke` (empaqueta y verifica `GET /` sin `STATIC_DIR`). Ejecutar: `CORSIM_DB=<ruta> PORT=3000 ./backend/target/release/server`.
+- Variables: `PORT` (3000), `CORSIM_DB` (`corsim.db`), `STATIC_DIR` (opcional; override de los assets embebidos).
+
+Nota: `just` disponible; CI en `.github/workflows/ci.yml` (jobs `backend`, `frontend`, `package`).
 
 ## Source of truth (product requirements)
 - `docs/ayuda de gemini ia DF.docx` — primary PRD (functional spec, Spanish). Read this before implementing any feature.

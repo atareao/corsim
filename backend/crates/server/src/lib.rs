@@ -3,13 +3,20 @@
 //! Exposes REST + SSE endpoints. The server is authoritative: clients send
 //! commands and render the streamed state.
 
+pub mod assets;
+
+#[cfg(feature = "embed")]
+pub use assets::EmbeddedAssets;
+pub use assets::{resolve_assets, Asset, AssetSource, DiskAssets, MemoryAssets};
+
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
 use axum::{
-    extract::{Path, Query, State},
-    http::StatusCode,
+    body::Body,
+    extract::{Path, Query, Request, State},
+    http::{header, StatusCode},
     response::{
         sse::{Event, KeepAlive, Sse},
         IntoResponse, Response,
@@ -32,7 +39,6 @@ use sim_core::{
 use store::{SessionId, SqlitePool};
 use tokio::sync::{broadcast, mpsc, oneshot};
 use tokio_stream::wrappers::BroadcastStream;
-use tower_http::services::{ServeDir, ServeFile};
 
 const TICK_MS: u64 = 40;
 const TICK_SAMPLES: usize = 4; // 4 samples per 40ms at 100 Hz
@@ -722,28 +728,44 @@ pub struct ErrorBody {
 
 /// Builds the application router with state and static SPA serving.
 pub fn app(state: AppState) -> Router {
-    app_with_static(state, static_dir())
-}
-
-fn static_dir() -> PathBuf {
-    std::env::var("STATIC_DIR")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| PathBuf::from("frontend/dist"))
+    app_with_assets(state, resolve_assets())
 }
 
 /// Builds the router, serving static files from `static_dir` with SPA fallback.
 pub fn app_with_static(state: AppState, static_dir: PathBuf) -> Router {
-    let index = static_dir.join("index.html");
-    let serve_dir = ServeDir::new(&static_dir).fallback(ServeFile::new(index));
+    app_with_assets(state, Arc::new(DiskAssets::new(static_dir)))
+}
 
+/// Builds the router, serving static assets from the given source with SPA fallback.
+pub fn app_with_assets(state: AppState, assets: Arc<dyn AssetSource>) -> Router {
+    let fallback_assets = Arc::clone(&assets);
     Router::new()
         .route("/health", get(health))
         .route("/api/sessions", post(create_session))
         .route("/api/session/{id}/stream", get(stream_session))
         .route("/api/session/{id}/command", post(post_command))
         .route("/api/sessions/{id}/summary", get(get_summary))
-        .fallback_service(serve_dir)
+        .fallback(move |req: Request| async move { serve_spa_asset(fallback_assets, req) })
         .with_state(state)
+}
+
+fn serve_spa_asset(assets: Arc<dyn AssetSource>, req: Request) -> Response {
+    let path = req.uri().path().trim_start_matches('/');
+    let asset = if path.is_empty() {
+        assets.index()
+    } else {
+        assets.get(path).or_else(|| assets.index())
+    };
+
+    match asset {
+        Some(asset) => (
+            StatusCode::OK,
+            [(header::CONTENT_TYPE, asset.mime)],
+            Body::from(asset.bytes),
+        )
+            .into_response(),
+        None => (StatusCode::NOT_FOUND, "not found").into_response(),
+    }
 }
 
 /// Liveness probe.
@@ -925,6 +947,59 @@ mod tests {
             .await
             .expect("response");
         assert_eq!(response.status(), StatusCode::OK);
+        let body = body_string(response).await;
+        assert!(body.contains("corsim"), "body: {body}");
+    }
+
+    fn memory_assets() -> Arc<dyn AssetSource> {
+        Arc::new(MemoryAssets::new(std::collections::HashMap::from([
+            ("index.html".to_string(), b"<h1>corsim</h1>".to_vec()),
+            ("assets/app.js".to_string(), b"console.log(1)".to_vec()),
+        ])))
+    }
+
+    #[tokio::test]
+    async fn spa_memory_existing_resource_serves_bytes_and_mime() {
+        let state = test_state().await;
+        let response = app_with_assets(state, memory_assets())
+            .oneshot(
+                Request::builder()
+                    .uri("/assets/app.js")
+                    .body(Body::empty())
+                    .expect("request"),
+            )
+            .await
+            .expect("response");
+        assert_eq!(response.status(), StatusCode::OK);
+        let content_type = response
+            .headers()
+            .get("content-type")
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or("");
+        assert_eq!(content_type, "text/javascript");
+        let body = body_string(response).await;
+        assert_eq!(body, "console.log(1)");
+    }
+
+    #[tokio::test]
+    async fn spa_memory_unknown_route_serves_index_html() {
+        let state = test_state().await;
+        let response = app_with_assets(state, memory_assets())
+            .oneshot(
+                Request::builder()
+                    .uri("/instructor")
+                    .body(Body::empty())
+                    .expect("request"),
+            )
+            .await
+            .expect("response");
+        assert_eq!(response.status(), StatusCode::OK);
+        let content_type = response
+            .headers()
+            .get("content-type")
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or("");
+        assert_eq!(content_type, "text/html");
         let body = body_string(response).await;
         assert!(body.contains("corsim"), "body: {body}");
     }

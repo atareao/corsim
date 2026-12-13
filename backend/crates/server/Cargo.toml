@@ -10,7 +10,9 @@ anyhow.workspace = true
 axum.workspace = true
 dashmap.workspace = true
 futures.workspace = true
+mime_guess.workspace = true
 protocol.workspace = true
+rust-embed = { workspace = true, optional = true }
 serde.workspace = true
 serde_json.workspace = true
 sim-core.workspace = true
@@ -21,6 +23,9 @@ tower-http.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
 uuid.workspace = true
+
+[features]
+embed = ["dep:rust-embed"]
 
 [dev-dependencies]
 tower = { version = "0.5.3", features = ["util"] }
