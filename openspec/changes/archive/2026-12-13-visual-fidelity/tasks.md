@@ -27,6 +27,6 @@
 - [x] 4.4 Tests + capturas (comparar con `04/05/06`).
 
 ## 5. Cierre
-- [ ] 5.1 `docs/visual-fidelity.md`.
-- [ ] 5.2 Puertas: `pnpm typecheck/lint/test/build` + `just check`.
+- [x] 5.1 `docs/visual-fidelity.md`.
+- [x] 5.2 Puertas: `pnpm typecheck/lint/test/build` + `just check`.
 - [ ] 5.3 PR a `development` (gitflow); `openspec archive visual-fidelity`.
