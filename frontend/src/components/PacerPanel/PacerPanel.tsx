@@ -2,6 +2,7 @@ import type { PacerStateView } from '../../generated/PacerStateView';
 import type { Accessory } from '../../generated/Accessory';
 import { colors, layout, radii, spacing, typography } from '../../theme/tokens';
 import type { CSSProperties } from 'react';
+import { useOptionalSendCommand } from '../../hooks/useRoom';
 
 export interface PacerPanelProps {
   /** Estado actual del pacer. */
@@ -20,6 +21,8 @@ export interface PacerPanelProps {
   onBlockScreen?: () => void;
   /** Callback "Rest. alarma" */
   onResetAlarm?: () => void;
+  /** Callback "Menú principal" (opcional; si no, envía LogEvent MainMenu). */
+  onMainMenu?: () => void;
 }
 
 export const PACER_RATE_MIN = 40;
@@ -43,12 +46,14 @@ export function PacerPanel({
   onSetEnabled,
   onBlockScreen,
   onResetAlarm,
+  onMainMenu,
 }: PacerPanelProps) {
   const mode = pacerState?.mode ?? 'Fijo';
   const ratePpm = pacerState?.ratePpm ?? PACER_RATE_DEFAULT;
   const outputMa = pacerState?.outputMa ?? PACER_OUTPUT_DEFAULT;
   const enabled = pacerState?.enabled ?? false;
   const ecgWarning = pacerState ? pacerState.ecgElectrodesWarning : accessory !== 'Elect';
+  const sendCommand = useOptionalSendCommand();
 
   const btnStyle: CSSProperties = {
     backgroundColor: colors.therapyPanel,
@@ -84,6 +89,16 @@ export function PacerPanel({
   const handleOutputUp = () => {
     const next = clamp(outputMa + 5, PACER_OUTPUT_MIN, PACER_OUTPUT_MAX);
     onSetOutput?.(next);
+  };
+
+  const handleMainMenu = () => {
+    if (onMainMenu) {
+      onMainMenu();
+      return;
+    }
+    if (sendCommand) {
+      void sendCommand({ type: 'logEvent', kind: 'MainMenu' }).catch(() => undefined);
+    }
   };
 
 
@@ -174,7 +189,7 @@ export function PacerPanel({
         <button type="button" aria-label="Rest. alarma" onClick={onResetAlarm} style={btnStyle}>
           Rest. alarma
         </button>
-        <button type="button" aria-label="Menú principal" style={btnStyle}>
+        <button type="button" aria-label="Menú principal" onClick={handleMainMenu} style={btnStyle}>
           Menú principal
         </button>
       </div>

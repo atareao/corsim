@@ -139,6 +139,18 @@ export const layout = {
   instructorLinkMaxWidth: 260,
   pacerValueMinWidth: 80,
   deaSliderWidth: 120,
+  vitalLabelWidth: 72,
+  vitalLabelGap: 2,
+  alarmLimitsWidth: 18,
+  alarmLimitMarkWidth: 14,
+  alarmLimitsPaddingY: 2,
+  tickFontSize: 8,
+  therapyContentMinHeight: '100%',
+  stepperMinSize: 44,
+  manualEnergyValueMinWidth: 96,
+  deaPadGraphicWidth: 136,
+  deaPadGraphicHeight: 106,
+  deaPadLabelFontSize: 8,
 } as const;
 
 export const responsive = {

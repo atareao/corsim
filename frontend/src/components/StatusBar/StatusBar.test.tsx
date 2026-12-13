@@ -70,8 +70,7 @@ describe('StatusBar (bloque 4)', () => {
     expect(neutral).toHaveAttribute('data-alert', 'neutral');
     expect(neutral).not.toHaveTextContent('Monitorización');
     expect(neutral).toHaveStyle({ backgroundColor: colors.bannerInfoBg });
-    expect(screen.getByTestId('alert-mute-icon')).toBeInTheDocument();
-    // Temporizador de reanimación destacado (pastilla oscura, tipografía display).
+    expect(screen.queryByTestId('alert-mute-icon')).not.toBeInTheDocument();
     expect(screen.getByTestId('resuscitation-timer')).toHaveStyle({
       backgroundColor: colors.screenOff,
       fontSize: '32px',

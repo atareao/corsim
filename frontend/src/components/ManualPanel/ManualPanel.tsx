@@ -3,7 +3,7 @@ import type { CSSProperties } from 'react';
 import type { ManualStateView } from '../../generated/ManualStateView';
 import type { Accessory } from '../../generated/Accessory';
 import { colors, layout, radii, spacing, typography } from '../../theme/tokens';
-import { ENERGY_STEPS } from '../PhysicalPanel/energySteps';
+import { ENERGY_VALUES, stepEnergy } from './energyLadder';
 
 export interface ManualPanelProps {
   /** Estado manual actual. */
@@ -24,28 +24,11 @@ export interface ManualPanelProps {
   onShock?: () => void;
 }
 
-export const ENERGY_VALUES: readonly number[] = ENERGY_STEPS;
-
 function formatTime(totalSeconds: number): string {
   const clamped = Math.max(0, Math.floor(totalSeconds));
   const mm = Math.floor(clamped / 60);
   const ss = clamped % 60;
   return `${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
-}
-
-function stepEnergy(current: number, direction: -1 | 1): number {
-  const idx = ENERGY_VALUES.indexOf(current);
-  if (idx < 0) {
-    // snap to nearest
-    const nextIdx = direction === 1
-      ? ENERGY_VALUES.findIndex((v) => v > current)
-      : [...ENERGY_VALUES].reverse().findIndex((v) => v < current);
-    if (direction === 1) return ENERGY_VALUES[nextIdx === -1 ? ENERGY_VALUES.length - 1 : nextIdx];
-    const rev = [...ENERGY_VALUES].reverse();
-    return rev[nextIdx === -1 ? rev.length - 1 : nextIdx];
-  }
-  const next = idx + direction;
-  return ENERGY_VALUES[Math.min(ENERGY_VALUES.length - 1, Math.max(0, next))];
 }
 
 /** Panel Manual: gauge CPM, timer 2:00, selector energía, impedancia, Sync, Charge/Shock, regla palas. */
@@ -99,7 +82,7 @@ export function ManualPanel({
               >
                 −
               </button>
-              <span data-testid="therapy-energy" style={{ minWidth: 96, textAlign: 'center' }}>
+              <span data-testid="therapy-energy" style={{ minWidth: layout.manualEnergyValueMinWidth, textAlign: 'center' }}>
                 <span
                   data-testid="manual-energy-value"
                   style={{
@@ -256,8 +239,8 @@ function stepBtnStyle(): CSSProperties {
     color: colors.buttonText,
     border: `1px solid ${colors.controlBorder}`,
     borderRadius: radii.sm,
-    minWidth: 36,
-    minHeight: 36,
+    minWidth: layout.stepperMinSize,
+    minHeight: layout.stepperMinSize,
     padding: `${spacing.xs}px ${spacing.sm}px`,
     fontFamily: typography.fontFamily,
     fontSize: typography.fontSize.lg,

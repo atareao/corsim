@@ -33,9 +33,11 @@ export function AlertBanner({ message, critical = false, neutralMessage }: Alert
         gap: spacing.xs,
       }}
     >
-      <span aria-hidden="true" data-testid="alert-mute-icon">
-        {'🔕'}
-      </span>
+      {text ? (
+        <span aria-hidden="true" data-testid="alert-mute-icon">
+          {'🔕'}
+        </span>
+      ) : null}
       {text ? <span data-testid="alert-banner-text">{text}</span> : null}
     </span>
   );

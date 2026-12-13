@@ -192,20 +192,20 @@ describe('VitalNumber (bloque 6: numéricos clínicos)', () => {
         expect(container).toHaveAttribute('aria-live', 'assertive');
       });
 
-      it('incluye texto de alarma para lectores de pantalla cuando hay alarma', () => {
+      it('incluye texto de alarma en una sola live region cuando hay alarma', () => {
         render(<VitalNumber channel="hr" value={130} />);
 
-        const srText = screen.getByText('Alarma: HR 130 ppm, fuera de rango');
-        expect(srText).toBeInTheDocument();
-        expect(srText).toHaveAttribute('aria-live', 'assertive');
+        const container = screen.getByTestId('vital-hr');
+        expect(container).toHaveAttribute('aria-live', 'assertive');
+        expect(screen.getByText('Alarma: HR 130 ppm, fuera de rango')).toBeInTheDocument();
       });
 
-      it('anuncia valor normal para lectores de pantalla', () => {
+      it('usa aria-live polite y no anuncia alarma en valor normal', () => {
         render(<VitalNumber channel="hr" value={80} />);
 
-        const srText = screen.getByText('HR 80 ppm');
-        expect(srText).toBeInTheDocument();
-        expect(srText).toHaveAttribute('aria-live', 'polite');
+        const container = screen.getByTestId('vital-hr');
+        expect(container).toHaveAttribute('aria-live', 'polite');
+        expect(screen.queryByText(/fuera de rango/)).not.toBeInTheDocument();
       });
     });
   });

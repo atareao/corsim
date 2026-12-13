@@ -9,6 +9,7 @@ import { colors, responsive, spacing, typography } from '../theme/tokens';
 import { SignalSource } from '../components/StatusBar/SignalSource';
 import { TherapyArea } from '../components/TherapyArea/TherapyArea';
 import { WaveformCanvas } from '../components/WaveformCanvas/WaveformCanvas';
+import type { AlarmSeverity } from '../components/WaveformCanvas/WaveformCanvas';
 import type { TherapyMode as UiTherapyMode } from '../components/TherapyTabs/therapyModes';
 import { useRoomState, useSendCommand, useWaves } from '../hooks/useRoom';
 import { useAlarms } from '../hooks/useAlarms';
@@ -21,6 +22,7 @@ import { useTherapy } from '../hooks/useTherapy';
 import type { EventSourceFactory } from '../hooks/useRoomStream';
 import type { UPlotFactory } from '../hooks/useUplot';
 import type { TherapyMode as ServerTherapyMode } from '../generated/TherapyMode';
+import type { AlarmLimits } from '../generated/AlarmLimits';
 
 export interface MonitorPageProps {
   /** Sesión SSE. Si se omite, se crea una sesión nueva en el backend (bootstrap). */
@@ -241,9 +243,9 @@ function MonitorScreen({ sessionId, uPlotFactory }: { sessionId: string; uPlotFa
   }, [cprActive]);
   const cpm = cprActive ? 110 : 0;
 
-  const hrAlarmSeverity = alarmSeverityForChannel(alarmView.alarmsByChannel, 'hr');
-  const spo2AlarmSeverity = alarmSeverityForChannel(alarmView.alarmsByChannel, 'spo2');
-  const respAlarmSeverity = alarmSeverityForChannel(alarmView.alarmsByChannel, 'resp');
+  const hrAlarmSeverity = alarmSeverityForChannel(alarmView.alarmsByChannel, 'hr', alarmView.limits);
+  const spo2AlarmSeverity = alarmSeverityForChannel(alarmView.alarmsByChannel, 'spo2', alarmView.limits);
+  const respAlarmSeverity = alarmSeverityForChannel(alarmView.alarmsByChannel, 'resp', alarmView.limits);
   const hrAlarmLabel = alarmLabelForChannel(alarmView.alarmsByChannel, 'hr');
   const spo2AlarmLabel = alarmLabelForChannel(alarmView.alarmsByChannel, 'spo2');
   const respAlarmLabel = alarmLabelForChannel(alarmView.alarmsByChannel, 'resp');
@@ -418,12 +420,15 @@ function EcgWaveRow(props: {
 
 type ChannelName = 'hr' | 'spo2' | 'resp';
 
-function alarmSeverityForChannel(channels: AlarmsByChannel, channel: ChannelName): 'none' | 'warning' | 'critical' {
+function alarmSeverityForChannel(channels: AlarmsByChannel, channel: ChannelName, limits: AlarmLimits | null): AlarmSeverity {
   const list = channels[channel];
   if (!list || list.length === 0) return 'none';
-  // Criticidad: si llegó como alarma activa del servidor y el hook la marca,
-  // la representamos como crítica (rojo) para el indicador de canal.
-  return 'critical';
+  const anyCritical = list.some((a) => {
+    if ('hr' in a) return limits ? a.hr.value > limits.hr[0] || a.hr.value < limits.hr[1] : a.hr.high;
+    if ('spo2' in a) return limits ? a.spo2.value > limits.spo2[0] || a.spo2.value < limits.spo2[1] : a.spo2.high;
+    return limits ? a.resp.value > limits.resp[0] || a.resp.value < limits.resp[1] : a.resp.high;
+  });
+  return anyCritical ? 'critical' : 'warning';
 }
 
 function alarmLabelForChannel(channels: AlarmsByChannel, channel: ChannelName): string | null {

@@ -139,8 +139,8 @@ function PadPlacementGraphic() {
   return (
     <svg
       data-testid="dea-pad-graphic"
-      width="136"
-      height="106"
+      width={layout.deaPadGraphicWidth}
+      height={layout.deaPadGraphicHeight}
       viewBox="0 0 170 132"
       aria-label="Colocación de parches"
       role="img"
@@ -153,8 +153,8 @@ function PadPlacementGraphic() {
       <rect x="28" y="76" width="38" height="28" rx="5" fill={colors.spo2} fillOpacity={layout.opacityPadFill} stroke={colors.screenBackground} strokeWidth="1" />
       <path d="M 121 56 C 140 72, 132 96, 104 104" fill="none" stroke={colors.textMuted} strokeWidth="1.8" />
       <circle cx="121" cy="56" r="3.5" fill={colors.textMuted} />
-      <text x="121" y="44" textAnchor="middle" fontSize="8" fill={colors.textPrimary} fontFamily={typography.fontFamily}>Apex</text>
-      <text x="47" y="120" textAnchor="middle" fontSize="8" fill={colors.textPrimary} fontFamily={typography.fontFamily}>Sternum</text>
+      <text x="121" y="44" textAnchor="middle" fontSize={layout.deaPadLabelFontSize} fill={colors.textPrimary} fontFamily={typography.fontFamily}>Apex</text>
+      <text x="47" y="120" textAnchor="middle" fontSize={layout.deaPadLabelFontSize} fill={colors.textPrimary} fontFamily={typography.fontFamily}>Sternum</text>
     </svg>
   );
 }

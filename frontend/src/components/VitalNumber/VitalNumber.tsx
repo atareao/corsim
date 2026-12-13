@@ -147,23 +147,23 @@ export function VitalNumber({ channel, value, gain, signalSource }: VitalNumberP
       </span>
 
       {/* Anuncio para lectores de pantalla */}
-      <span
-        style={{
-          position: 'absolute',
-          width: '1px',
-          height: '1px',
-          padding: 0,
-          margin: '-1px',
-          overflow: 'hidden',
-          clip: 'rect(0, 0, 0, 0)',
-          whiteSpace: 'nowrap',
-          border: 0,
-        }}
-        aria-live={isAlarm ? 'assertive' : 'polite'}
-        aria-atomic="true"
-      >
-        {alarmText}
-      </span>
+      {isAlarm ? (
+        <span
+          style={{
+            position: 'absolute',
+            width: '1px',
+            height: '1px',
+            padding: 0,
+            margin: '-1px',
+            overflow: 'hidden',
+            clip: 'rect(0, 0, 0, 0)',
+            whiteSpace: 'nowrap',
+            border: 0,
+          }}
+        >
+          {alarmText}
+        </span>
+      ) : null}
     </div>
   );
 }
