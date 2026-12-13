@@ -7,7 +7,7 @@ import manifestRaw from '../../public/manifest.webmanifest?raw';
 describe('PWA manifest (app-shell)', () => {
   it('index.html enlaza el manifest, theme-color e iconos', () => {
     expect(indexHtml).toContain('<link rel="manifest" href="/manifest.webmanifest">');
-    expect(indexHtml).toMatch(/<meta[^>]*name="theme-color"[^>]*content="#0a1420"/);
+    expect(indexHtml).toMatch(/<meta[^>]*name="theme-color"[^>]*content="#05080d"/);
     expect(indexHtml).toContain('<link rel="icon" type="image/svg+xml" href="/icon.svg">');
     expect(indexHtml).toContain('<link rel="apple-touch-icon" href="/apple-touch-icon.png">');
   });
@@ -19,8 +19,8 @@ describe('PWA manifest (app-shell)', () => {
     expect(manifest.start_url).toBe('/');
     expect(manifest.scope).toBe('/');
     expect(manifest.display).toBe('standalone');
-    expect(manifest.background_color).toBe('#0a1420');
-    expect(manifest.theme_color).toBe('#0a1420');
+    expect(manifest.background_color).toBe('#05080d');
+    expect(manifest.theme_color).toBe('#05080d');
     const icons = manifest.icons as Array<Record<string, string>>;
     expect(Array.isArray(icons)).toBe(true);
     const svgIcon = icons.find((i) => i.type === 'image/svg+xml');

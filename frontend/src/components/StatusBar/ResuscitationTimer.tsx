@@ -1,5 +1,5 @@
 import { useResuscitationTimer } from '../../hooks/useResuscitationTimer';
-import { colors, typography } from '../../theme/tokens';
+import { colors, radii, spacing, typography } from '../../theme/tokens';
 
 export interface ResuscitationTimerProps {
   /** Si el equipo está encendido, el temporizador cuenta. */
@@ -17,9 +17,14 @@ export function ResuscitationTimer({ poweredOn }: ResuscitationTimerProps) {
       data-testid="resuscitation-timer"
       style={{
         color: colors.statusBarText,
-        fontSize: typography.fontSize.xl,
+        backgroundColor: colors.screenOff,
+        fontFamily: typography.fontFamily,
+        fontSize: typography.fontSize.display,
         fontWeight: typography.fontWeight.bold,
         fontVariantNumeric: 'tabular-nums',
+        borderRadius: radii.sm,
+        padding: `${spacing.xs}px ${spacing.sm}px`,
+        lineHeight: 1,
       }}
     >
       {formatted}

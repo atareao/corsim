@@ -23,8 +23,8 @@ const ALARM_LIMITS: Record<VitalChannel, { low: number; high: number }> = {
 /** Etiquetas por canal según terminología del equipo. */
 const CHANNEL_LABELS: Record<VitalChannel, string> = {
   hr: 'HR',
-  spo2: 'SpO2',
-  resp: 'Resp',
+  spo2: 'Plet',
+  resp: 'Resp Autom II',
 };
 
 /** Unidades por canal. */

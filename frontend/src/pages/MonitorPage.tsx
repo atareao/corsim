@@ -318,7 +318,7 @@ function MonitorScreen({ sessionId, uPlotFactory }: { sessionId: string; uPlotFa
           label="Plet"
           unit="%"
           limits="100/90"
-          numericLabel="SpO2"
+          numericLabel="Plet"
           alarmSeverity={spo2AlarmSeverity}
           alarmLabel={spo2AlarmLabel}
           uPlotFactory={uPlotFactory}
@@ -331,10 +331,10 @@ function MonitorScreen({ sessionId, uPlotFactory }: { sessionId: string; uPlotFa
         />
         <WaveformCanvas
           channel="resp"
-          label="Resp"
+          label="Resp Autom II"
           unit="rpm"
           limits="30/8"
-          numericLabel="Resp"
+          numericLabel="Resp Autom II"
           alarmSeverity={respAlarmSeverity}
           alarmLabel={respAlarmLabel}
           uPlotFactory={uPlotFactory}

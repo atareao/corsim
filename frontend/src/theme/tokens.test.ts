@@ -5,7 +5,8 @@ import { colors, layout, radii, responsive, spacing, tokens, typography } from '
 describe('tokens', () => {
   it('exporta la paleta completa del chasis', () => {
     // Pantalla / cuerpo
-    expect(colors.screenBackground).toBe('#0a1420');
+    // P2 (visual-fidelity): fondo casi negro neutro.
+    expect(colors.screenBackground).toBe('#05080d');
     expect(colors.screenOff).toBe('#000000');
     expect(colors.therapyPanel).toBe('#12233a');
     expect(colors.bodyCharcoal).toBe('#23272e');

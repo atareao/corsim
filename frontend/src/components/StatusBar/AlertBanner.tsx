@@ -6,7 +6,7 @@ export interface AlertBannerProps {
   neutralMessage?: string;
 }
 
-export function AlertBanner({ message, critical = false, neutralMessage = 'Monitorización' }: AlertBannerProps) {
+export function AlertBanner({ message, critical = false, neutralMessage }: AlertBannerProps) {
   const isCritical = critical && Boolean(message);
   const text = isCritical ? (message as string) : neutralMessage;
   return (
@@ -19,7 +19,7 @@ export function AlertBanner({ message, critical = false, neutralMessage = 'Monit
       style={{
         flex: '1 1 auto',
         textAlign: 'center',
-        backgroundColor: isCritical ? colors.bannerCriticalBg : 'transparent',
+        backgroundColor: isCritical ? colors.bannerCriticalBg : colors.bannerInfoBg,
         color: colors.statusBarText,
         fontFamily: typography.fontFamily,
         fontSize: typography.fontSize.sm,
@@ -27,9 +27,16 @@ export function AlertBanner({ message, critical = false, neutralMessage = 'Monit
         borderRadius: radii.sm,
         padding: `${spacing.xs}px ${spacing.sm}px`,
         minWidth: 0,
+        display: 'inline-flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: spacing.xs,
       }}
     >
-      {text}
+      <span aria-hidden="true" data-testid="alert-mute-icon">
+        {'🔕'}
+      </span>
+      {text ? <span data-testid="alert-banner-text">{text}</span> : null}
     </span>
   );
 }

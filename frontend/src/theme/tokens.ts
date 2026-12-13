@@ -2,7 +2,7 @@
  * Design tokens — ÚNICO módulo compartido de estilo del frontend.
  */
 export const colors = {
-  screenBackground: '#0a1420',
+  screenBackground: '#05080d',
   screenOff: '#000000',
   therapyPanel: '#12233a',
   screenPanel: '#12233a',

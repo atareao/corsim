@@ -73,10 +73,10 @@ describe('VitalNumber (bloque 6: numéricos clínicos)', () => {
       expect(valueEl).toHaveStyle({ color: colors.alarmCritical });
     });
 
-    it('muestra etiqueta "SpO2" y unidad "%"', () => {
+    it('muestra etiqueta "Plet" y unidad "%"', () => {
       render(<VitalNumber channel="spo2" value={98} />);
 
-      expect(screen.getByTestId('vital-spo2-label')).toHaveTextContent('SpO2');
+      expect(screen.getByTestId('vital-spo2-label')).toHaveTextContent('Plet');
       expect(screen.getByTestId('vital-spo2-unit')).toHaveTextContent('%');
     });
 
@@ -117,10 +117,10 @@ describe('VitalNumber (bloque 6: numéricos clínicos)', () => {
       expect(valueEl).toHaveStyle({ color: colors.alarmCritical });
     });
 
-    it('muestra etiqueta "Resp" y unidad "rpm"', () => {
+    it('muestra etiqueta "Resp Autom II" y unidad "rpm"', () => {
       render(<VitalNumber channel="resp" value={16} />);
 
-      expect(screen.getByTestId('vital-resp-label')).toHaveTextContent('Resp');
+      expect(screen.getByTestId('vital-resp-label')).toHaveTextContent('Resp Autom II');
       expect(screen.getByTestId('vital-resp-unit')).toHaveTextContent('rpm');
     });
 
