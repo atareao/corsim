@@ -42,6 +42,8 @@ interface WaveformCanvasProps {
   createPlot?: PlotFactory;
   /** Fábrica de `ResizeObserver` inyectable para tests; por defecto, el nativo. */
   resizeObserverFactory?: ResizeObserverFactory;
+  /** Vertical: la fila puede encogerse (`min-height:0`) para ceder altura a la terapia. */
+  shrinkable?: boolean;
   /** Severidad de alarma del canal (indicador visual + texto). */
   alarmSeverity?: 'none' | 'warning' | 'critical';
   /** Etiqueta accesible de la alarma (se muestra junto al numérico). */
@@ -106,6 +108,7 @@ export function WaveformCanvas({
   pacerActive = false,
   createPlot,
   resizeObserverFactory,
+  shrinkable = false,
   alarmSeverity = 'none',
   alarmLabel = null,
   limits,
@@ -245,7 +248,7 @@ export function WaveformCanvas({
         display: 'flex',
         gap: spacing.md,
         padding: `${spacing.xs}px ${spacing.md}px`,
-        minHeight: rowHeight + 28,
+        minHeight: shrinkable ? 0 : rowHeight + 28,
       }}
     >
       <div style={{ flex: 1, minWidth: 0 }}>
@@ -280,7 +283,7 @@ export function WaveformCanvas({
             borderRadius: radii.sm,
           }}
         />
-        <div ref={hostRef} data-testid={`waveform-plot-${channel}`} style={{ width: '100%', minHeight: rowHeight }} />
+        <div ref={hostRef} data-testid={`waveform-plot-${channel}`} style={{ width: '100%', minHeight: shrinkable ? 0 : rowHeight }} />
       </div>
       <div
         data-testid={`vital-numeric-${channel}`}

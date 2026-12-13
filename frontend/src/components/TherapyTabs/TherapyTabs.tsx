@@ -4,7 +4,8 @@ import type { Accessory } from '../../generated/Accessory';
 import type { DeaStateView } from '../../generated/DeaStateView';
 import type { ManualStateView } from '../../generated/ManualStateView';
 import type { PacerStateView } from '../../generated/PacerStateView';
-import { colors, effects, radii, spacing, typography } from '../../theme/tokens';
+import type { Orientation } from '../../hooks/useOrientation';
+import { colors, effects, radii, responsive, spacing, typography } from '../../theme/tokens';
 import { DeaPanel } from '../DeaPanel/DeaPanel';
 import { ManualPanel } from '../ManualPanel/ManualPanel';
 import { PacerPanel } from '../PacerPanel/PacerPanel';
@@ -50,6 +51,8 @@ export interface TherapyTabsProps {
   onSetPacerEnabled?: (enabled: boolean) => void;
   onPacerBlockScreen?: () => void;
   onPacerResetAlarm?: () => void;
+  /** Orientación del chasis: en vertical el panel crece a contenido sin scroll interno. */
+  orientation?: Orientation;
 }
 
 /** Área inferior de terapia con pestañas DEA/Manual/Marcap y paneles funcionales. */
@@ -79,7 +82,9 @@ export function TherapyTabs({
   onSetPacerEnabled,
   onPacerBlockScreen,
   onPacerResetAlarm,
+  orientation = 'landscape',
 }: TherapyTabsProps) {
+  const isPortrait = orientation === 'portrait';
   if (!open) {
     return null;
   }
@@ -94,9 +99,10 @@ export function TherapyTabs({
         padding: spacing.md,
         color: colors.textPrimary,
         fontFamily: typography.fontFamily,
-        flex: '1 1 auto',
+        flex: isPortrait ? '0 0 auto' : '1 1 auto',
         minHeight: 0,
-        overflow: 'auto',
+        maxHeight: isPortrait ? responsive.therapyPanelMaxHeightPortrait : responsive.therapyPanelMaxHeightLandscape,
+        overflow: isPortrait ? 'visible' : 'auto',
         display: 'flex',
         flexDirection: 'column',
       }}
@@ -163,7 +169,7 @@ export function TherapyTabs({
         role="tabpanel"
         id={`therapy-panel-content-${mode.toLowerCase()}`}
         aria-labelledby={`therapy-tab-${mode.toLowerCase()}`}
-        style={{ marginTop: spacing.md, flex: '1 1 auto', minHeight: 0, overflow: 'auto' }}
+        style={{ marginTop: spacing.md, flex: isPortrait ? '0 0 auto' : '1 1 auto', minHeight: 0, overflow: isPortrait ? 'visible' : 'auto' }}
       >
         {children ?? (
           <TherapyPanelContent
@@ -217,6 +223,8 @@ function TherapyPanelContent(props: {
   onSetPacerEnabled?: (enabled: boolean) => void;
   onPacerBlockScreen?: () => void;
   onPacerResetAlarm?: () => void;
+  /** Orientación del chasis: en vertical el panel crece a contenido sin scroll interno. */
+  orientation?: Orientation;
 }) {
   if (props.mode === 'DEA') {
     return (

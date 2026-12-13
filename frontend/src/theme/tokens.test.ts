@@ -60,8 +60,11 @@ describe('tokens responsive (issue #17)', () => {
     expect(responsive.minTouchTargetCss).toBe('44px');
     expect(responsive.fullViewportHeight).toBe('100dvh');
     expect(responsive.replicaAspectRatio).toBe('4 / 3');
-    expect(responsive.landscapeTouchscreenBasis).toContain('72%');
-    expect(responsive.landscapePanelBasis).toContain('28%');
+    expect(responsive.landscapeTouchscreenBasis).toContain('79%');
+    expect(responsive.landscapePanelBasis).toContain('21%');
+    expect(responsive.landscapePanelBasis).toBe('clamp(16%, 21%, 30%)');
+    expect(responsive.therapyPanelMaxHeightPortrait).toContain('dvh');
+    expect(responsive.therapyPanelMaxHeightLandscape).toBe('none');
     expect(responsive.safeAreaTop).toContain('env(safe-area-inset-top');
     expect(responsive.safeAreaBottom).toContain('env(safe-area-inset-bottom');
     expect(tokens.responsive).toBe(responsive);

@@ -34,7 +34,12 @@ Sustituye el encuadre **4:3 centrado con letterboxing** del chasis por un **layo
 - Orientación resuelta con hook `matchMedia` + atributos (estilos inline), no `@media` duplicadas en CSS.
 - Réplica como **toggle opcional**, no por defecto.
 
+## Ajustes de tamaño (iteración 2)
+
+- **Botonería física al 75%**: columna derecha `clamp(22%,28%,40%)` → `clamp(16%,21%,30%)`; `shockButtonSize` 88→66, `dialSize` 96→72 (mínimos táctiles ≥44 preservados).
+- **Vertical**: los trazados ceden altura (`waveforms-area` flexible, `minHeight:0`) para que el panel de terapia se vea **completo sin scroll interno** (cabecera + cuerpo + fármacos); red de seguridad `maxHeight: min(52dvh,420px)`.
+
 ## Follow-ups
 
-- En vertical el panel de terapia (DEA/Manual/Marcap) queda comprimido; la fila de fármacos se desplaza dentro del panel. Convendría repartir la altura (p. ej. altura fija del dock de terapia en portrait) para verlo entero sin scroll.
+- En vertical los tres trazados quedan muy comprimidos (las etiquetas `Plet`/`Resp` se aprietan). Candidato: colapsar/priorizar canales o permitir scroll de trazados en vertical.
 - Instalación PWA / fullscreen real (siguiente).

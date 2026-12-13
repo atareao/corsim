@@ -107,8 +107,10 @@ export const layout = {
   vitalNumericWidth: 92,
   vitalValueFontSize: 28,
   vitalLimitsFontSize: 10,
-  shockButtonSize: 88,
-  dialSize: 96,
+  shockButtonSize: 66,
+  shockIconFontSize: 27,
+  dialSize: 72,
+  dialCenterSize: 30,
   speakerDotSpacing: 6,
 } as const;
 
@@ -121,8 +123,8 @@ export const responsive = {
   replicaAspectRatio: '4 / 3',
   replicaMaxWidth: '1100px',
   replicaMaxHeight: '92dvh',
-  landscapeTouchscreenBasis: 'clamp(60%, 72%, 78%)',
-  landscapePanelBasis: 'clamp(22%, 28%, 40%)',
+  landscapeTouchscreenBasis: 'clamp(70%, 79%, 84%)',
+  landscapePanelBasis: 'clamp(16%, 21%, 30%)',
   portraitPanelMinHeight: 'clamp(96px, 18dvh, 180px)',
   safeAreaTop: 'env(safe-area-inset-top, 0px)',
   safeAreaRight: 'env(safe-area-inset-right, 0px)',
@@ -130,6 +132,11 @@ export const responsive = {
   safeAreaLeft: 'env(safe-area-inset-left, 0px)',
   chassisPadding: 'clamp(4px, 1.2vmin, 24px)',
   bezelGap: 'clamp(6px, 1vmin, 12px)',
+  therapyPanelMaxHeightPortrait: 'min(52dvh, 420px)',
+  therapyPanelMaxHeightLandscape: 'none',
+  waveformsMinHeight: '0px',
+  controlPaddingY: 'clamp(4px, 0.8vmin, 8px)',
+  controlPaddingX: 'clamp(4px, 0.8vmin, 8px)',
 } as const;
 
 export type LayoutTokens = typeof layout;

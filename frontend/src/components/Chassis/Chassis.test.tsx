@@ -60,8 +60,8 @@ describe('Chassis', () => {
     expect(bezel).toContainElement(touchscreen);
     expect(bezel).toContainElement(physical);
 
-    expect(touchscreen.style.flexBasis).toContain('72%');
-    expect(physical.style.flexBasis).toContain('28%');
+    expect(touchscreen.style.flexBasis).toContain('79%');
+    expect(physical.style.flexBasis).toContain('21%');
   });
 
   it('arranca apagado y Power enciende/apaga la monitorización', () => {
@@ -111,8 +111,8 @@ describe('Chassis', () => {
     expect(chassis).toHaveAttribute('data-orientation', 'landscape');
     expect(chassis).toHaveAttribute('data-replica', 'false');
     expect(bezel.style.flexDirection).toBe('row');
-    expect(touchscreen.style.flexBasis).toContain('72%');
-    expect(physical.style.flexBasis).toContain('28%');
+    expect(touchscreen.style.flexBasis).toContain('79%');
+    expect(physical.style.flexBasis).toContain('21%');
     // orden: touchscreen antes que panel
     expect(
       touchscreen.compareDocumentPosition(physical) & Node.DOCUMENT_POSITION_FOLLOWING,

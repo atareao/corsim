@@ -80,7 +80,7 @@ export function PhysicalPanel({
       minHeight: responsive.minTouchTarget,
       touchAction: 'manipulation' as const,
       userSelect: 'none' as const,
-      padding: `${spacing.sm}px ${spacing.xs}px`,
+      padding: `${responsive.controlPaddingY} ${responsive.controlPaddingX}`,
       border: 'none',
       borderRadius: radii.md,
       backgroundColor: colors.buttonFace,
@@ -124,7 +124,7 @@ export function PhysicalPanel({
           aria-label="Disminuir energía"
           data-testid="energy-minus"
           onClick={() => changeEnergy(-1)}
-          style={{ ...buttonBase, flex: 1, padding: `${spacing.xs}px 0`, fontSize: typography.fontSize.lg }}
+          style={{ ...buttonBase, flex: 1, padding: `${responsive.controlPaddingY} 0`, fontSize: typography.fontSize.lg }}
         >
           −
         </button>
@@ -133,7 +133,7 @@ export function PhysicalPanel({
           aria-label="Aumentar energía"
           data-testid="energy-plus"
           onClick={() => changeEnergy(1)}
-          style={{ ...buttonBase, flex: 1, padding: `${spacing.xs}px 0`, fontSize: typography.fontSize.lg }}
+          style={{ ...buttonBase, flex: 1, padding: `${responsive.controlPaddingY} 0`, fontSize: typography.fontSize.lg }}
         >
           +
         </button>
@@ -157,7 +157,7 @@ export function PhysicalPanel({
           backgroundColor: colors.charge,
           color: colors.chargeTextDark,
           boxShadow: charging ? `0 0 0 2px ${colors.charge}` : 'none',
-          padding: `${spacing.md}px ${spacing.sm}px`,
+          padding: `${responsive.controlPaddingY} ${responsive.controlPaddingX}`,
           fontSize: typography.fontSize.base,
           fontWeight: typography.fontWeight.bold,
           borderRadius: radii.md,
@@ -191,7 +191,7 @@ export function PhysicalPanel({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          fontSize: 36,
+          fontSize: layout.shockIconFontSize,
           lineHeight: 1,
           boxShadow: armed ? `0 0 12px ${colors.shock}` : effects.buttonShadow,
         }}
@@ -208,7 +208,7 @@ export function PhysicalPanel({
           ...buttonBase,
           backgroundColor: colors.buttonFace,
           border: `1px solid ${colors.textMuted}`,
-          padding: `${spacing.sm}px ${spacing.md}px`,
+          padding: `${responsive.controlPaddingY} ${responsive.controlPaddingX}`,
         }}
       >
         AED
@@ -237,8 +237,8 @@ export function PhysicalPanel({
       >
         <div
           style={{
-            width: 40,
-            height: 40,
+            width: layout.dialCenterSize,
+            height: layout.dialCenterSize,
             borderRadius: '50%',
             border: `2px solid ${colors.buttonText}`,
             backgroundColor: colors.buttonFace,

@@ -22,7 +22,7 @@ export function PowerButton({ poweredOn, onToggle }: PowerButtonProps) {
         minHeight: responsive.minTouchTarget,
         touchAction: 'manipulation',
         userSelect: 'none',
-        padding: `${spacing.md}px ${spacing.sm}px`,
+        padding: `${responsive.controlPaddingY} ${responsive.controlPaddingX}`,
         border: 'none',
         borderRadius: radii.md,
         backgroundColor: colors.buttonFace,
