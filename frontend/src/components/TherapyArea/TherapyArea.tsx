@@ -1,5 +1,9 @@
 import { useState } from 'react';
 
+import type { Accessory } from '../../generated/Accessory';
+import type { DeaStateView } from '../../generated/DeaStateView';
+import type { ManualStateView } from '../../generated/ManualStateView';
+import type { PacerStateView } from '../../generated/PacerStateView';
 import { useOptionalRoomState } from '../../hooks/useRoom';
 import { QuickActions } from '../QuickActions/QuickActions';
 import { TherapyTabs } from '../TherapyTabs/TherapyTabs';
@@ -13,6 +17,29 @@ export interface TherapyAreaProps {
   onRescueRecord?: () => void;
   onPrint?: () => void;
   onMainMenu?: () => void;
+  /** Modo controlado (opcional). Si se omite, estado local. */
+  mode?: TherapyMode;
+  onModeChange?: (mode: TherapyMode) => void;
+  deaState?: DeaStateView | null;
+  manualState?: ManualStateView | null;
+  pacerState?: PacerStateView | null;
+  accessory?: Accessory;
+  /** CPM de RCP (feedback). */
+  cpm?: number;
+  /** Segundos restantes del ciclo RCP 2:00. */
+  cycleSecondsRemaining?: number;
+  onStartAnalysis?: () => void;
+  onDeaShock?: () => void;
+  onDeaCancel?: () => void;
+  onSetManualEnergy?: (joules: number) => void;
+  onSetManualSync?: (sync: boolean) => void;
+  onManualCharge?: () => void;
+  onManualShock?: () => void;
+  onSetPacerMode?: (mode: 'Fijo' | 'Demanda') => void;
+  onSetPacerRate?: (ratePpm: number) => void;
+  onSetPacerOutput?: (outputMa: number) => void;
+  onSetPacerEnabled?: (enabled: boolean) => void;
+  onPacerBlockScreen?: () => void;
 }
 
 /**
@@ -27,21 +54,65 @@ export function TherapyArea({
   onRescueRecord,
   onPrint,
   onMainMenu,
+  mode: controlledMode,
+  onModeChange,
+  deaState = null,
+  manualState = null,
+  pacerState = null,
+  accessory,
+  cpm,
+  cycleSecondsRemaining,
+  onStartAnalysis,
+  onDeaShock,
+  onDeaCancel,
+  onSetManualEnergy,
+  onSetManualSync,
+  onManualCharge,
+  onManualShock,
+  onSetPacerMode,
+  onSetPacerRate,
+  onSetPacerOutput,
+  onSetPacerEnabled,
+  onPacerBlockScreen,
 }: TherapyAreaProps) {
-  const [mode, setMode] = useState<TherapyMode>('Manual');
-  const [open, setOpen] = useState(true);
+  const [localMode, setLocalMode] = useState<TherapyMode>('DEA');
+  const [open, setOpen] = useState(false);
   const room = useOptionalRoomState();
 
+  const mode = controlledMode ?? localMode;
+  const setMode = onModeChange ?? setLocalMode;
   const energy = energyJoules ?? room?.state?.energy.joules ?? 200;
+  const effectiveManualState: ManualStateView | null =
+    manualState ?? { energyJ: energy, chargeState: 'idle', sync: false, impedanceOhm: 51 };
+  const source = accessory ?? room?.state?.accessory ?? 'Elect';
 
   return (
-    <div data-testid="therapy-area">
+    <div data-testid="therapy-area" style={{ display: 'flex', flexDirection: 'column', flex: '1 1 auto', minHeight: 0 }}>
       <TherapyTabs
         open={open}
         mode={mode}
         onModeChange={setMode}
         onClose={() => setOpen(false)}
         energyJoules={energy}
+        deaState={deaState}
+        manualState={effectiveManualState}
+        pacerState={pacerState}
+        accessory={source}
+        cpm={cpm}
+        cycleSecondsRemaining={cycleSecondsRemaining}
+        onStartAnalysis={onStartAnalysis}
+        onDeaShock={onDeaShock}
+        onDeaCancel={onDeaCancel}
+        onSetManualEnergy={onSetManualEnergy}
+        onSetManualSync={onSetManualSync}
+        onManualCharge={onManualCharge}
+        onManualShock={onManualShock}
+        onSetPacerMode={onSetPacerMode}
+        onSetPacerRate={onSetPacerRate}
+        onSetPacerOutput={onSetPacerOutput}
+        onSetPacerEnabled={onSetPacerEnabled}
+        onPacerBlockScreen={onPacerBlockScreen}
+        onPacerResetAlarm={onSilenceAlarm}
       />
       <QuickActions
         onResetAlarm={onSilenceAlarm}

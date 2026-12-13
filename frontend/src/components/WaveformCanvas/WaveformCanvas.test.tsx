@@ -1,5 +1,5 @@
 import { act, cleanup, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { RoomProvider } from '../RoomProvider/RoomProvider';
 import {
@@ -10,6 +10,7 @@ import {
 import { lastSetData, makeMockUPlotFactory } from '../../test/mockUPlot';
 import { colors } from '../../theme/tokens';
 import { WAVEFORM_WINDOW_SECONDS, WaveformCanvas } from './WaveformCanvas';
+import type { OverlayTargetLike, PlotFactory } from './waveformUtils';
 
 describe('WaveformCanvas', () => {
   afterEach(() => cleanup());
@@ -65,6 +66,8 @@ describe('WaveformCanvas', () => {
       resp: [0.7, 0.8, 0.9],
       startTick: 0,
       sampleRateHz: 100,
+      rWaveMarks: [],
+      pacingSpikes: [],
     };
     const { container } = render(
       <WaveformCanvas channel="ecg" label="ECG" unit="ppm" waves={waves} uPlotFactory={factory} />,
@@ -88,6 +91,8 @@ describe('WaveformCanvas', () => {
       resp: [-0.2, 0.2],
       startTick: 0,
       sampleRateHz: 100,
+      rWaveMarks: [],
+      pacingSpikes: [],
     };
     render(
       <WaveformCanvas channel="pleth" label="Plet" unit="%" waves={waves} uPlotFactory={factory} />,
@@ -114,7 +119,7 @@ describe('WaveformCanvas', () => {
         channel="ecg"
         label="ECG"
         unit="ppm"
-        waves={{ ecg, pleth: ecg, resp: ecg, startTick: 0, sampleRateHz: 100 }}
+        waves={{ ecg, pleth: ecg, resp: ecg, startTick: 0, sampleRateHz: 100, rWaveMarks: [], pacingSpikes: [] }}
         uPlotFactory={factory}
       />,
     );
@@ -135,6 +140,8 @@ describe('WaveformCanvas', () => {
       resp: [0.1, 0.2],
       startTick: 0,
       sampleRateHz: 100,
+      rWaveMarks: [],
+      pacingSpikes: [],
     };
     render(
       <WaveformCanvas
@@ -163,7 +170,7 @@ describe('WaveformCanvas', () => {
 
   it('al apagar (poweredOn=false) deja de alimentar y limpia el trazado', () => {
     const { factory, instances } = makeMockUPlotFactory();
-    const waves = { ecg: [1, 2], pleth: [3, 4], resp: [5, 6], startTick: 0, sampleRateHz: 100 };
+    const waves = { ecg: [1, 2], pleth: [3, 4], resp: [5, 6], startTick: 0, sampleRateHz: 100, rWaveMarks: [], pacingSpikes: [] };
     const { rerender } = render(
       <WaveformCanvas channel="ecg" label="ECG" unit="ppm" waves={waves} uPlotFactory={factory} />,
     );
@@ -206,5 +213,144 @@ describe('WaveformCanvas', () => {
     expect(lastSetData(instances[0])?.[1]).toEqual([0.3, 0.4]);
     expect(container.querySelector('svg')).toBeNull();
     resetFakeEventSources();
+  });
+});
+
+describe('WaveformCanvas overlay R-wave/pacing (bloque 6.2/7.2)', () => {
+  afterEach(() => cleanup());
+
+  function makeTarget() {
+    const ctx = {
+      strokeStyle: '',
+      lineWidth: 0,
+      beginPath: vi.fn(),
+      moveTo: vi.fn(),
+      lineTo: vi.fn(),
+      stroke: vi.fn(),
+    };
+    const target: OverlayTargetLike = {
+      ctx,
+      bbox: { left: 0, top: 10, width: 100, height: 50 },
+    };
+    return { ctx, target };
+  }
+
+  function makeFactory() {
+    let captured: { drawHook: (u: OverlayTargetLike) => void } | null = null;
+    const destroy = vi.fn();
+    const setData = vi.fn();
+    const createPlot: PlotFactory = (_el, opts) => {
+      captured = opts;
+      return { destroy, setData };
+    };
+    return {
+      createPlot,
+      destroy,
+      setData,
+      hook: () => {
+        if (!captured) throw new Error('factory no capturada');
+        return captured.drawHook;
+      },
+    };
+  }
+
+  it('dibuja marcas R verticales cuando Sync activo', () => {
+    const { createPlot, hook } = makeFactory();
+    render(
+      <WaveformCanvas
+        channel="ecg"
+        label="ECG"
+        unit="ppm"
+        samples={[0, 1, 0, 1, 0]}
+        rWaveMarks={[false, true, false, false, true]}
+        syncEnabled
+        createPlot={createPlot}
+      />,
+    );
+    expect(screen.getByTestId('waveform-row-ecg')).toHaveAttribute('data-rwave-count', '2');
+
+    const { ctx, target } = makeTarget();
+    hook()(target);
+    expect(ctx.stroke).toHaveBeenCalledTimes(2);
+    expect(ctx.strokeStyle).toBe(colors.ecg);
+    expect(ctx.moveTo).toHaveBeenCalledWith(25, 10);
+    expect(ctx.lineTo).toHaveBeenCalledWith(25, 60);
+  });
+
+  it('sin Sync no dibuja marcas R aunque lleguen marks', () => {
+    const { createPlot, hook } = makeFactory();
+    render(
+      <WaveformCanvas
+        channel="ecg"
+        label="ECG"
+        unit="ppm"
+        samples={[0, 1, 0]}
+        rWaveMarks={[false, true, false]}
+        createPlot={createPlot}
+      />,
+    );
+    expect(screen.getByTestId('waveform-row-ecg')).toHaveAttribute('data-rwave-count', '0');
+    const { ctx, target } = makeTarget();
+    hook()(target);
+    expect(ctx.stroke).not.toHaveBeenCalled();
+  });
+
+  it('dibuja pacing spikes cuando el pacer está activo', () => {
+    const { createPlot, hook } = makeFactory();
+    render(
+      <WaveformCanvas
+        channel="ecg"
+        label="ECG"
+        unit="ppm"
+        samples={[0, 1, 0, 1, 0]}
+        pacingSpikes={[0, 5, 0, 3, 0]}
+        pacerActive
+        createPlot={createPlot}
+      />,
+    );
+    expect(screen.getByTestId('waveform-row-ecg')).toHaveAttribute('data-pacing-count', '2');
+
+    const { ctx, target } = makeTarget();
+    hook()(target);
+    expect(ctx.stroke).toHaveBeenCalledTimes(2);
+    expect(ctx.strokeStyle).toBe(colors.alarmYellow);
+  });
+
+  it('destruye el gráfico al desmontar', () => {
+    const { createPlot, destroy } = makeFactory();
+    const { unmount } = render(
+      <WaveformCanvas channel="ecg" label="ECG" unit="ppm" samples={[0, 1]} createPlot={createPlot} />,
+    );
+    unmount();
+    expect(destroy).toHaveBeenCalledTimes(1);
+  });
+
+  it('actualiza con setData sin recrear el plot por chunk', () => {
+    const createSpy = vi.fn<PlotFactory>();
+    const setData = vi.fn();
+    const destroy = vi.fn();
+    const createPlot: PlotFactory = (el, opts) => {
+      createSpy(el, opts);
+      return { destroy, setData };
+    };
+    const { rerender } = render(
+      <WaveformCanvas channel="ecg" label="ECG" unit="ppm" samples={[0, 1, 0]} createPlot={createPlot} />,
+    );
+    expect(createSpy).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <WaveformCanvas channel="ecg" label="ECG" unit="ppm" samples={[0, 1, 0, 1]} createPlot={createPlot} />,
+    );
+    // sin recrear: fábrica 1 vez, setData 1 vez con los nuevos datos
+    expect(createSpy).toHaveBeenCalledTimes(1);
+    expect(setData).toHaveBeenCalledTimes(1);
+    const data = setData.mock.calls[0][0] as [number[], number[]];
+    expect(data[1]).toEqual([0, 1, 0, 1]);
+
+    rerender(
+      <WaveformCanvas channel="ecg" label="ECG" unit="ppm" samples={[0, 1, 0, 1, 0]} createPlot={createPlot} />,
+    );
+    expect(createSpy).toHaveBeenCalledTimes(1);
+    expect(setData).toHaveBeenCalledTimes(2);
   });
 });

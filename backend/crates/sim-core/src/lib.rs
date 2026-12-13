@@ -9,6 +9,8 @@ use std::f64::consts::PI;
 pub const TICK_SECS: f64 = 0.01;
 /// Heart-rate alarm limits: (high, low) in ppm.
 pub const HR_LIMITS: (u16, u16) = (120, 50);
+/// SpO2 alarm limits: (high, low) in percent.
+pub const SPO2_LIMITS: (u16, u16) = (100, 90);
 /// Respiration alarm limits: (high, low) in rpm.
 pub const RESP_LIMITS: (u16, u16) = (30, 8);
 /// Minimum manual defibrillation energy in joules.
@@ -23,6 +25,51 @@ pub const DEFAULT_PACER_OUTPUT_MA: u16 = 30;
 pub const DEFAULT_ENERGY_J: u16 = 200;
 /// Default charge time in seconds (deterministic).
 pub const CHARGE_SECS: f64 = 3.0;
+
+/// Alarm limits returned as a single source of truth.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AlarmLimits {
+    /// Heart rate limits (high, low) in ppm.
+    pub hr: (u16, u16),
+    /// SpO2 limits (high, low) in percent.
+    pub spo2: (u16, u16),
+    /// Respiration limits (high, low) in rpm.
+    pub resp: (u16, u16),
+}
+
+impl Default for AlarmLimits {
+    fn default() -> Self {
+        Self {
+            hr: HR_LIMITS,
+            spo2: SPO2_LIMITS,
+            resp: RESP_LIMITS,
+        }
+    }
+}
+
+/// Patient vitals derived deterministically from the current rhythm.
+///
+/// This is the single source of truth for HR / SpO2 / Resp consumed by the
+/// realtime server (alarm evaluation and `hr_ppm` in the room state).
+/// `0` means "not measurable" for SpO2 (e.g. asystole), which alarms critical.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Vitals {
+    /// Heart rate in ppm (0 = no measurable rate).
+    pub hr_ppm: u16,
+    /// Peripheral oxygen saturation in percent (0 = not measurable).
+    pub spo2_percent: u16,
+    /// Respiration rate in rpm (0 = no measurable respiration).
+    pub resp_rpm: u16,
+}
+
+/// Single source of truth for R-wave alignment with the ECG phase.
+///
+/// `ecg_sample_at` renders Sinusal at 75 bpm (80-tick cycle at 100 Hz) with
+/// the R peak at phase 0.47, i.e. rounded cycle tick 38. R-wave marks and
+/// synchronized-shock delivery must use this exact predicate.
+pub(crate) fn is_r_wave_tick(tick: u64, rhythm: Rhythm) -> bool {
+    rhythm == Rhythm::Sinusal && tick % 80 == 38
+}
 
 /// Cardiac rhythm that the simulator can present on the monitor.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -199,15 +246,11 @@ pub struct ShockOutcome {
     pub rhythm: Rhythm,
     /// Energy delivered in joules.
     pub energy_j: u16,
-}
-
-/// Clinical vitals snapshot.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Vitals {
-    /// Peripheral oxygen saturation in percent (0 = not measurable).
-    pub spo2_percent: u16,
-    /// Respiratory rate in breaths per minute.
-    pub resp_rpm: u16,
+    /// Whether the shock was actually delivered at request time.
+    ///
+    /// `false` for a synchronized cardioversion request that is armed and
+    /// pending delivery on the next R-wave (see `take_delivered_shock`).
+    pub delivered: bool,
 }
 
 /// Errors that prevent a shock or configuration change.
@@ -232,6 +275,20 @@ fn clamp_sample(value: f64) -> f64 {
     value.clamp(-2.0, 2.0)
 }
 
+/// Therapy mode active in the simulation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum TherapyMode {
+    #[default]
+    /// No therapy mode active (monitoring only).
+    None,
+    /// DEA (AED) mode.
+    Dea,
+    /// Manual defibrillation mode.
+    Manual,
+    /// Transcutaneous pacer mode.
+    Pacer,
+}
+
 /// Deterministic simulation engine.
 ///
 /// All progression happens through explicit ticks; no real time or randomness.
@@ -246,6 +303,18 @@ pub struct SimEngine {
     pacer_mode: PacerMode,
     pacer_settings: PacerSettings,
     pacer_enabled: bool,
+    /// Active therapy mode.
+    therapy_mode: TherapyMode,
+    /// DEA engine.
+    dea_engine: therapy::dea::DeaEngine,
+    /// Manual defibrillation engine.
+    manual_engine: therapy::manual::ManualEngine,
+    /// Pacer engine.
+    pacer_engine: therapy::pacer::PacerEngine,
+    /// Audio event engine.
+    audio_engine: therapy::audio::AudioEngine,
+    /// Current accessory source.
+    accessory: Accessory,
 }
 
 impl Default for SimEngine {
@@ -268,6 +337,12 @@ impl SimEngine {
             pacer_mode: PacerMode::Demanda,
             pacer_settings: PacerSettings::default(),
             pacer_enabled: false,
+            therapy_mode: TherapyMode::None,
+            dea_engine: therapy::dea::DeaEngine::new(),
+            manual_engine: therapy::manual::ManualEngine::new(),
+            pacer_engine: therapy::pacer::PacerEngine::new(),
+            audio_engine: therapy::audio::AudioEngine::new(),
+            accessory: Accessory::Elect,
         }
     }
 
@@ -320,11 +395,40 @@ impl SimEngine {
     /// Advances the simulation by one fixed tick.
     pub fn tick(&mut self) {
         self.time_ticks = self.time_ticks.saturating_add(1);
+
+        // Update base charge state (for backward compat)
         if self.charge_state == ChargeState::Charging {
             self.charge_elapsed_ticks = self.charge_elapsed_ticks.saturating_add(1);
             if self.charge_elapsed_ticks >= self.charge_total_ticks {
                 self.charge_state = ChargeState::Charged;
             }
+        }
+
+        // Tick therapy engines based on active mode
+        match self.therapy_mode {
+            TherapyMode::Dea => {
+                self.dea_engine.tick(self.rhythm);
+                // Emit charge tone during charging
+                if matches!(self.dea_engine.state(), therapy::dea::DeaState::Charging) {
+                    self.audio_engine.emit_charge_tone();
+                }
+            }
+            TherapyMode::Manual => {
+                self.manual_engine.tick(self.rhythm);
+                // Emit charge tone during charging
+                if matches!(
+                    self.manual_engine.state().charge_state,
+                    therapy::manual::ManualChargeState::Charging
+                ) {
+                    self.audio_engine.emit_charge_tone();
+                }
+            }
+            TherapyMode::Pacer => {
+                if self.pacer_engine.tick(self.rhythm) {
+                    // Pacer spike generated - could emit audio if needed
+                }
+            }
+            TherapyMode::None => {}
         }
     }
 
@@ -370,6 +474,7 @@ impl SimEngine {
         Ok(ShockOutcome {
             rhythm: self.rhythm,
             energy_j,
+            delivered: true,
         })
     }
 
@@ -437,6 +542,250 @@ impl SimEngine {
         }
     }
 
+    /// Returns the alarm limits as a single source of truth.
+    #[must_use]
+    pub fn alarm_limits(&self) -> AlarmLimits {
+        AlarmLimits::default()
+    }
+
+    /// Current patient vitals (single source of truth for the server).
+    ///
+    /// HR is the rhythm nominal rate; SpO2/Resp follow perfusion
+    /// (`Rhythm::has_pulse`): only Sinusal is measurable, every other
+    /// rhythm reports 0 (not measurable), matching the flat pleth/resp
+    /// waveform buffers.
+    #[must_use]
+    pub fn vitals(&self) -> Vitals {
+        let hr_ppm = self.rhythm.nominal_rate_ppm();
+        if self.rhythm.has_pulse() {
+            Vitals {
+                hr_ppm,
+                spo2_percent: 97,
+                resp_rpm: self.rhythm.resp_rpm(),
+            }
+        } else {
+            Vitals {
+                hr_ppm,
+                spo2_percent: 0,
+                resp_rpm: 0,
+            }
+        }
+    }
+
+    /// Current therapy mode.
+    #[must_use]
+    pub fn therapy_mode(&self) -> TherapyMode {
+        self.therapy_mode
+    }
+
+    /// Sets the active therapy mode.
+    pub fn set_therapy_mode(&mut self, mode: TherapyMode) {
+        self.therapy_mode = mode;
+        match mode {
+            TherapyMode::Dea => {
+                self.dea_engine = therapy::dea::DeaEngine::new();
+                self.dea_engine.on_accessory_change(self.accessory);
+            }
+            TherapyMode::Manual => {
+                self.manual_engine = therapy::manual::ManualEngine::new();
+                self.manual_engine.set_energy(self.energy_j).ok();
+                // Align the manual engine to the absolute engine clock so
+                // R-wave marks/delivery match the ECG phase (ecg_sample_at).
+                self.manual_engine.sync_time_ticks(self.time_ticks);
+            }
+            TherapyMode::Pacer => {
+                self.pacer_engine = therapy::pacer::PacerEngine::new();
+                self.pacer_engine.set_accessory(self.accessory);
+            }
+            TherapyMode::None => {}
+        }
+    }
+
+    /// Current DEA state (only valid in DEA mode).
+    #[must_use]
+    pub fn dea_state(&self) -> therapy::dea::DeaState {
+        self.dea_engine.state()
+    }
+
+    /// Number of shocks delivered by the DEA engine in this session.
+    #[must_use]
+    pub fn dea_shock_count(&self) -> u16 {
+        self.dea_engine.shock_count()
+    }
+
+    /// Cancels the DEA sequence (state becomes `Cancelled`).
+    pub fn dea_cancel(&mut self) {
+        if self.therapy_mode == TherapyMode::Dea {
+            self.dea_engine.cancel();
+        }
+    }
+
+    /// Current manual state (only valid in Manual mode).
+    #[must_use]
+    pub fn manual_state(&self) -> therapy::manual::ManualState {
+        self.manual_engine.state()
+    }
+
+    /// Current pacer state (only valid in Pacer mode).
+    #[must_use]
+    pub fn pacer_state(&self) -> therapy::pacer::PacerState {
+        self.pacer_engine.state()
+    }
+
+    /// Current accessory source.
+    #[must_use]
+    pub fn accessory(&self) -> Accessory {
+        self.accessory
+    }
+
+    /// Sets the accessory source.
+    pub fn set_accessory(&mut self, accessory: Accessory) {
+        self.accessory = accessory;
+        match self.therapy_mode {
+            TherapyMode::Dea => self.dea_engine.on_accessory_change(accessory),
+            TherapyMode::Pacer => self.pacer_engine.set_accessory(accessory),
+            _ => {}
+        }
+    }
+
+    /// Starts DEA analysis.
+    pub fn dea_start_analysis(&mut self) {
+        if self.therapy_mode == TherapyMode::Dea {
+            self.dea_engine.start_analysis(self.rhythm);
+        }
+    }
+
+    /// Starts charging in the active therapy mode.
+    pub fn start_charge_therapy(&mut self) {
+        match self.therapy_mode {
+            TherapyMode::Dea => {
+                self.dea_engine.start_charge();
+            }
+            TherapyMode::Manual => {
+                self.manual_engine.start_charge();
+            }
+            TherapyMode::Pacer => {}
+            TherapyMode::None => {}
+        }
+    }
+
+    /// Requests a shock in the active therapy mode.
+    pub fn request_shock_therapy(
+        &mut self,
+        request: ShockRequest,
+    ) -> Result<ShockOutcome, ShockError> {
+        match self.therapy_mode {
+            TherapyMode::Dea => {
+                let outcome = self.dea_engine.deliver_shock(request)?;
+                // DEA shock always converts shockable rhythm to Sinusal
+                if self.rhythm.is_shockable() {
+                    self.rhythm = Rhythm::Sinusal;
+                }
+                self.audio_engine.emit_shock_delivered();
+                // Don't reset immediately - let DEA engine stay in Delivered state
+                // until next analysis or mode change
+                self.charge_state = ChargeState::Idle;
+                self.charge_elapsed_ticks = 0;
+                Ok(outcome)
+            }
+            TherapyMode::Manual => {
+                let outcome = self.manual_engine.request_shock(request)?;
+                // A synced request only arms a pending shock: neither the
+                // ShockDelivered beep nor any reset may happen until the
+                // deferred delivery on the next R-wave (take_delivered_shock).
+                if outcome.delivered {
+                    self.audio_engine.emit_shock_delivered();
+                    self.manual_engine.reset_after_shock();
+                    self.charge_state = ChargeState::Idle;
+                    self.charge_elapsed_ticks = 0;
+                }
+                Ok(outcome)
+            }
+            _ => Err(ShockError::NotCharged),
+        }
+    }
+
+    /// Takes a deferred synchronized shock delivered on an R-wave, if any.
+    ///
+    /// Taking the outcome emits the `ShockDelivered` audio marker and resets
+    /// the legacy charge state.
+    pub fn take_delivered_shock(&mut self) -> Option<ShockOutcome> {
+        let outcome = self.manual_engine.take_delivered_shock()?;
+        self.audio_engine.emit_shock_delivered();
+        self.charge_state = ChargeState::Idle;
+        self.charge_elapsed_ticks = 0;
+        Some(outcome)
+    }
+
+    /// Sets manual energy (validated against ENERGY_LADDER).
+    pub fn set_manual_energy(
+        &mut self,
+        energy_j: u16,
+    ) -> Result<(), therapy::manual::EnergyOutOfRange> {
+        self.manual_engine.set_energy(energy_j)?;
+        self.energy_j = energy_j; // Keep base energy in sync
+        Ok(())
+    }
+
+    /// Sets manual sync mode.
+    pub fn set_manual_sync(&mut self, sync: bool) {
+        self.manual_engine.set_sync(sync);
+    }
+
+    /// Sets pacer mode.
+    pub fn set_pacer_mode_therapy(&mut self, mode: therapy::pacer::PacerMode) {
+        self.pacer_engine.set_mode(mode);
+    }
+
+    /// Sets pacer rate.
+    pub fn set_pacer_rate(&mut self, rate_ppm: u16) -> Result<(), therapy::pacer::RateOutOfRange> {
+        self.pacer_engine.set_rate(rate_ppm)
+    }
+
+    /// Sets pacer output.
+    pub fn set_pacer_output(
+        &mut self,
+        output_ma: u16,
+    ) -> Result<(), therapy::pacer::OutputOutOfRange> {
+        self.pacer_engine.set_output(output_ma)
+    }
+
+    /// Enables or disables pacer.
+    pub fn set_pacer_enabled_therapy(&mut self, enabled: bool) {
+        self.pacer_engine.set_enabled(enabled);
+    }
+
+    /// Drains pending audio events.
+    #[must_use]
+    pub fn drain_audio_events(&mut self) -> Vec<therapy::audio::AudioEvent> {
+        self.audio_engine.drain_events()
+    }
+
+    /// Gets R-wave marks for ECG buffer (Manual mode with sync).
+    ///
+    /// Marks start at the current absolute `time_ticks`, using the same
+    /// phase base as `ecg_sample_at`, so they align with the real R peaks.
+    #[must_use]
+    pub fn r_wave_marks(&self, samples: usize) -> Vec<bool> {
+        if self.therapy_mode == TherapyMode::Manual && self.manual_engine.state().sync {
+            (0..samples)
+                .map(|i| is_r_wave_tick(self.time_ticks.saturating_add(i as u64), self.rhythm))
+                .collect()
+        } else {
+            vec![false; samples]
+        }
+    }
+
+    /// Gets pacing spikes for ECG buffer overlay (Pacer mode).
+    #[must_use]
+    pub fn pacing_spikes(&self, samples: usize) -> Vec<f64> {
+        if self.therapy_mode == TherapyMode::Pacer {
+            self.pacer_engine.pacing_spikes(samples, self.rhythm)
+        } else {
+            vec![0.0; samples]
+        }
+    }
+
     /// Generates an ECG buffer of `samples` starting at the current time.
     ///
     /// The buffer is a pure function of the current engine state and does not
@@ -478,23 +827,6 @@ impl SimEngine {
             out.push(self.resp_sample_at(t));
         }
         out
-    }
-
-    /// Returns a snapshot of clinical vitals consistent with the current rhythm.
-    /// Perfusion is determined by `Rhythm::has_pulse()` — only Sinusal perfuses.
-    #[must_use]
-    pub fn vitals(&self) -> Vitals {
-        if self.rhythm.has_pulse() {
-            Vitals {
-                spo2_percent: 97,
-                resp_rpm: self.rhythm.resp_rpm(),
-            }
-        } else {
-            Vitals {
-                spo2_percent: 0,
-                resp_rpm: 0,
-            }
-        }
     }
 
     fn ecg_sample_at(&self, t: f64) -> f64 {
@@ -582,12 +914,30 @@ fn gaussian(x: f64, mean: f64, sigma: f64) -> f64 {
     (-0.5 * d * d).exp()
 }
 
+/// Therapy mode implementations (DEA, Manual, Pacer, Audio).
+pub mod therapy {
+    pub mod audio;
+    pub mod dea;
+    pub mod manual;
+    pub mod pacer;
+}
+
+// Re-export therapy types for convenience
+pub use therapy::audio::{AudioEngine, AudioEvent};
+pub use therapy::dea::{DeaEngine, DeaState};
+pub use therapy::manual::{ManualEngine, ManualState, ENERGY_LADDER};
+pub use therapy::pacer::{PacerEngine, PacerMode as TherapyPacerMode, PacerState};
+
 #[cfg(test)]
 mod tests {
+    use super::therapy::audio::AudioEvent;
+    use super::therapy::dea::DeaState;
+    use super::therapy::manual::{ManualChargeState, ENERGY_LADDER};
+    use super::therapy::pacer::{PacerEngine as TherapyPacerEngine, PacerMode as TherapyPacerMode};
     use super::{
-        Accessory, ChargeState, EnergyOutOfRange, PacerMode, PacerSettings, Rhythm, ShockError,
-        ShockRequest, SimEngine, CHARGE_SECS, DEFAULT_PACER_OUTPUT_MA, DEFAULT_PACER_RATE_PPM,
-        HR_LIMITS, RESP_LIMITS, TICK_SECS,
+        Accessory, AlarmLimits, ChargeState, EnergyOutOfRange, PacerMode, PacerSettings, Rhythm,
+        ShockError, ShockRequest, SimEngine, TherapyMode, CHARGE_SECS, DEFAULT_PACER_OUTPUT_MA,
+        DEFAULT_PACER_RATE_PPM, HR_LIMITS, RESP_LIMITS, TICK_SECS,
     };
 
     fn approx_eq(a: f64, b: f64, eps: f64) -> bool {
@@ -866,6 +1216,365 @@ mod tests {
     fn alarm_limits_match_domain_constants() {
         assert_eq!(HR_LIMITS, (120, 50));
         assert_eq!(RESP_LIMITS, (30, 8));
+    }
+
+    #[test]
+    fn alarm_limits_includes_spo2() {
+        let eng = SimEngine::new();
+        let limits = eng.alarm_limits();
+        assert_eq!(limits.hr, (120, 50));
+        assert_eq!(limits.spo2, (100, 90));
+        assert_eq!(limits.resp, (30, 8));
+    }
+
+    #[test]
+    fn therapy_mode_defaults_to_none() {
+        let eng = SimEngine::new();
+        assert_eq!(eng.therapy_mode(), TherapyMode::None);
+    }
+
+    #[test]
+    fn set_therapy_mode_dea_initializes_engine() {
+        let mut eng = SimEngine::new();
+        eng.set_accessory(Accessory::Parche);
+        eng.set_therapy_mode(TherapyMode::Dea);
+        assert_eq!(eng.therapy_mode(), TherapyMode::Dea);
+        assert_eq!(eng.dea_state(), DeaState::PadsConnect);
+    }
+
+    #[test]
+    fn set_therapy_mode_manual_initializes_engine() {
+        let mut eng = SimEngine::new();
+        eng.set_therapy_mode(TherapyMode::Manual);
+        assert_eq!(eng.therapy_mode(), TherapyMode::Manual);
+        assert_eq!(eng.manual_state().energy_j, 200);
+        assert_eq!(eng.manual_state().charge_state, ManualChargeState::Idle);
+    }
+
+    #[test]
+    fn set_therapy_mode_pacer_initializes_engine() {
+        let mut eng = SimEngine::new();
+        eng.set_therapy_mode(TherapyMode::Pacer);
+        assert_eq!(eng.therapy_mode(), TherapyMode::Pacer);
+        assert_eq!(eng.pacer_state().mode, TherapyPacerMode::Demanda);
+        assert_eq!(eng.pacer_state().rate_ppm, 70);
+        assert_eq!(eng.pacer_state().output_ma, 30);
+    }
+
+    #[test]
+    fn dea_flow_analyze_shock() {
+        let mut eng = SimEngine::new();
+        eng.set_accessory(Accessory::Parche);
+        eng.set_rhythm(Rhythm::Fv);
+        eng.set_therapy_mode(TherapyMode::Dea);
+
+        // Start analysis
+        eng.dea_start_analysis();
+
+        // Tick through analysis (80 ticks)
+        for _ in 0..80 {
+            eng.tick();
+        }
+        assert_eq!(eng.dea_state(), DeaState::ShockAdvised);
+
+        // Tick through charging (300 ticks to armed)
+        for _ in 0..301 {
+            eng.tick();
+        }
+        assert_eq!(eng.dea_state(), DeaState::Armed);
+
+        // Deliver shock
+        let outcome = eng
+            .request_shock_therapy(ShockRequest::front(Accessory::Parche))
+            .expect("shock should deliver");
+        assert_eq!(outcome.energy_j, 200);
+        assert_eq!(eng.rhythm(), Rhythm::Sinusal);
+        assert_eq!(eng.dea_state(), DeaState::Delivered);
+    }
+
+    #[test]
+    fn dea_no_shock_on_asystole() {
+        let mut eng = SimEngine::new();
+        eng.set_accessory(Accessory::Parche);
+        eng.set_rhythm(Rhythm::Asistolia);
+        eng.set_therapy_mode(TherapyMode::Dea);
+
+        eng.dea_start_analysis();
+
+        for _ in 0..80 {
+            eng.tick();
+        }
+        assert_eq!(eng.dea_state(), DeaState::NoShockAdvised);
+    }
+
+    #[test]
+    fn manual_charge_shock_cycle() {
+        let mut eng = SimEngine::new();
+        eng.set_therapy_mode(TherapyMode::Manual);
+        eng.set_manual_energy(200).unwrap();
+
+        eng.start_charge_therapy();
+        assert_eq!(eng.manual_state().charge_state, ManualChargeState::Charging);
+
+        for _ in 0..301 {
+            eng.tick();
+        }
+        assert_eq!(eng.manual_state().charge_state, ManualChargeState::Armed);
+
+        let outcome = eng
+            .request_shock_therapy(ShockRequest::front(Accessory::Parche))
+            .expect("shock should deliver");
+        assert_eq!(outcome.energy_j, 200);
+        assert_eq!(eng.manual_state().charge_state, ManualChargeState::Idle);
+    }
+
+    #[test]
+    fn manual_sync_marks_r_waves() {
+        let mut eng = SimEngine::new();
+        eng.set_therapy_mode(TherapyMode::Manual);
+        eng.set_manual_sync(true);
+
+        for _ in 0..100 {
+            eng.tick();
+        }
+
+        // Marks align with the absolute engine tick: after 100 ticks the
+        // buffer starts at tick 100, so R-waves (tick % 80 == 38) land at
+        // offsets 18, 98, 178 and coincide with local ECG maxima.
+        let marks = eng.r_wave_marks(200);
+        assert_eq!(marks.iter().filter(|&&m| m).count(), 3);
+        assert!(marks[18], "R-wave at offset 18 (abs tick 118)");
+        assert!(marks[98], "R-wave at offset 98 (abs tick 198)");
+        assert!(marks[178], "R-wave at offset 178 (abs tick 278)");
+
+        let ecg = eng.ecg_buffer(200);
+        for (i, &mark) in marks.iter().enumerate() {
+            if mark {
+                let prev = ecg[i - 1];
+                let next = ecg[i + 1];
+                assert!(
+                    ecg[i] > prev && ecg[i] >= next,
+                    "mark at {i} must align with the real R peak (prev={prev}, peak={}, next={next})",
+                    ecg[i]
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn manual_sync_shock_waits_for_r_wave() {
+        let mut eng = SimEngine::new();
+        eng.set_therapy_mode(TherapyMode::Manual);
+        eng.set_manual_energy(200).unwrap();
+        eng.set_manual_sync(true);
+
+        eng.start_charge_therapy();
+        for _ in 0..301 {
+            eng.tick();
+        }
+        assert_eq!(eng.manual_state().charge_state, ManualChargeState::Armed);
+        let _ = eng.drain_audio_events();
+
+        // Request shock: accepted and pending, but NOT delivered yet.
+        let outcome = eng
+            .request_shock_therapy(ShockRequest::front(Accessory::Parche))
+            .expect("shock request accepted");
+        assert!(!outcome.delivered, "no delivery may be reported on request");
+        assert_eq!(eng.manual_state().charge_state, ManualChargeState::Armed);
+        assert!(eng.manual_state().pending_synced_shock);
+        assert!(eng.take_delivered_shock().is_none());
+        let events = eng.drain_audio_events();
+        assert!(
+            !events.contains(&AudioEvent::ShockDelivered),
+            "no ShockDelivered beep before the R-wave"
+        );
+
+        // Delivery happens deterministically on the next R-wave (<= 80 ticks).
+        let mut delivered = None;
+        for _ in 0..80 {
+            eng.tick();
+            if let Some(outcome) = eng.take_delivered_shock() {
+                delivered = Some(outcome);
+                break;
+            }
+        }
+        let delivered = delivered.expect("synced shock delivered on next R-wave");
+        assert!(delivered.delivered);
+        assert_eq!(delivered.energy_j, 200);
+        assert_eq!(eng.manual_state().charge_state, ManualChargeState::Idle);
+        assert!(!eng.manual_state().pending_synced_shock);
+        let events = eng.drain_audio_events();
+        assert!(events.contains(&AudioEvent::ShockDelivered));
+    }
+
+    #[test]
+    fn vitals_come_from_engine_rhythm() {
+        let mut eng = SimEngine::new();
+        let vitals = eng.vitals();
+        assert_eq!(
+            (vitals.hr_ppm, vitals.spo2_percent, vitals.resp_rpm),
+            (75, 97, 14)
+        );
+
+        eng.set_rhythm(Rhythm::Tv);
+        let vitals = eng.vitals();
+        // TV has no pulse: HR is measurable, SpO2/Resp are not (0).
+        assert_eq!(
+            (vitals.hr_ppm, vitals.spo2_percent, vitals.resp_rpm),
+            (180, 0, 0)
+        );
+
+        eng.set_rhythm(Rhythm::Asistolia);
+        let vitals = eng.vitals();
+        assert_eq!(vitals.hr_ppm, 0);
+        assert_eq!(
+            vitals.spo2_percent, 0,
+            "asystole SpO2 is not measurable (0)"
+        );
+        assert_eq!(vitals.resp_rpm, 0);
+    }
+
+    #[test]
+    fn alarm_limits_default_matches_engine() {
+        let eng = SimEngine::new();
+        assert_eq!(eng.alarm_limits(), AlarmLimits::default());
+    }
+
+    #[test]
+    fn dea_shock_count_and_cancel_are_exposed() {
+        let mut eng = SimEngine::new();
+        eng.set_accessory(Accessory::Parche);
+        eng.set_rhythm(Rhythm::Fv);
+        eng.set_therapy_mode(TherapyMode::Dea);
+        eng.dea_start_analysis();
+        eng.tick_n(381);
+        assert_eq!(eng.dea_state(), DeaState::Armed);
+
+        eng.request_shock_therapy(ShockRequest::front(Accessory::Parche))
+            .expect("shock should deliver");
+        assert_eq!(eng.dea_shock_count(), 1);
+
+        eng.dea_cancel();
+        assert_eq!(eng.dea_state(), DeaState::Cancelled);
+        assert_eq!(eng.dea_shock_count(), 1, "counter survives cancel");
+    }
+
+    #[test]
+    fn pacer_demand_mode_in_sim_engine() {
+        let mut eng = SimEngine::new();
+        eng.set_therapy_mode(TherapyMode::Pacer);
+        eng.set_pacer_enabled_therapy(true);
+        eng.set_pacer_mode_therapy(TherapyPacerMode::Demanda);
+        eng.set_pacer_rate(70).unwrap();
+        eng.set_pacer_output(50).unwrap(); // Above capture threshold
+
+        // Advance to pace tick
+        let interval = TherapyPacerEngine::rate_to_ticks(70);
+        for _ in 0..interval {
+            eng.tick();
+        }
+
+        // Sinusal 75 > 70 = no pace
+        eng.set_rhythm(Rhythm::Sinusal);
+        assert!(!eng.pacer_engine.tick(Rhythm::Sinusal));
+
+        // PEA 60 < 70 = pace
+        eng.set_rhythm(Rhythm::Pea);
+        for _ in 0..interval {
+            eng.tick();
+        }
+        assert!(eng.pacer_engine.tick(Rhythm::Pea));
+    }
+
+    #[test]
+    fn pacer_spikes_in_ecg_buffer() {
+        let mut eng = SimEngine::new();
+        eng.set_therapy_mode(TherapyMode::Pacer);
+        eng.set_pacer_enabled_therapy(true);
+        eng.set_pacer_mode_therapy(TherapyPacerMode::Fijo);
+        eng.set_pacer_rate(70).unwrap();
+        eng.set_pacer_output(50).unwrap();
+
+        // Advance to just before spike
+        let interval = TherapyPacerEngine::rate_to_ticks(70);
+        for _ in 0..interval - 1 {
+            eng.tick();
+        }
+
+        let spikes = eng.pacing_spikes(200);
+        assert!(spikes.iter().any(|&s| s > 0.0), "should have pacing spikes");
+    }
+
+    #[test]
+    fn audio_events_charge_tone_during_charging() {
+        let mut eng = SimEngine::new();
+        eng.set_therapy_mode(TherapyMode::Manual);
+        eng.set_manual_energy(200).unwrap();
+
+        eng.start_charge_therapy();
+        // Tick during charging
+        for _ in 0..10 {
+            eng.tick();
+        }
+
+        let events = eng.drain_audio_events();
+        assert!(events.iter().all(|e| *e == AudioEvent::ChargeTone));
+        assert_eq!(events.len(), 10);
+    }
+
+    #[test]
+    fn audio_events_shock_delivered() {
+        let mut eng = SimEngine::new();
+        eng.set_therapy_mode(TherapyMode::Manual);
+        eng.set_manual_energy(200).unwrap();
+
+        eng.start_charge_therapy();
+        for _ in 0..301 {
+            eng.tick();
+        }
+
+        eng.request_shock_therapy(ShockRequest::front(Accessory::Parche))
+            .unwrap();
+
+        let events = eng.drain_audio_events();
+        assert!(events.contains(&AudioEvent::ShockDelivered));
+    }
+
+    #[test]
+    fn manual_energy_ladder_validation() {
+        let mut eng = SimEngine::new();
+        eng.set_therapy_mode(TherapyMode::Manual);
+
+        // Valid energies from ladder
+        for &e in ENERGY_LADDER {
+            assert!(
+                eng.set_manual_energy(e).is_ok(),
+                "energy {e} should be valid"
+            );
+            assert_eq!(eng.manual_state().energy_j, e);
+        }
+
+        // Invalid energies
+        assert!(eng.set_manual_energy(1).is_err());
+        assert!(eng.set_manual_energy(4).is_err());
+        assert!(eng.set_manual_energy(15).is_err());
+        assert!(eng.set_manual_energy(400).is_err());
+    }
+
+    #[test]
+    fn pacer_ecg_electrodes_warning_in_sim() {
+        let mut eng = SimEngine::new();
+        eng.set_therapy_mode(TherapyMode::Pacer);
+        eng.set_pacer_enabled_therapy(true);
+
+        eng.set_accessory(Accessory::Elect);
+        assert!(!eng.pacer_state().ecg_electrodes_warning);
+
+        eng.set_accessory(Accessory::Parche);
+        assert!(eng.pacer_state().ecg_electrodes_warning);
+
+        eng.set_accessory(Accessory::Palas);
+        assert!(eng.pacer_state().ecg_electrodes_warning);
     }
 
     #[test]

@@ -7,6 +7,48 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+fn is_false(value: &bool) -> bool {
+    !*value
+}
+
+/// Therapy mode active in the simulation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS, Default)]
+#[ts(export, export_to = "../../../frontend/src/generated/")]
+#[serde(rename_all = "camelCase")]
+pub enum TherapyMode {
+    /// No therapy mode active (monitoring only).
+    #[default]
+    None,
+    /// DEA (AED) mode.
+    Dea,
+    /// Manual defibrillation mode.
+    Manual,
+    /// Transcutaneous pacer mode.
+    Pacer,
+}
+
+impl From<sim_core::TherapyMode> for TherapyMode {
+    fn from(core: sim_core::TherapyMode) -> Self {
+        match core {
+            sim_core::TherapyMode::None => Self::None,
+            sim_core::TherapyMode::Dea => Self::Dea,
+            sim_core::TherapyMode::Manual => Self::Manual,
+            sim_core::TherapyMode::Pacer => Self::Pacer,
+        }
+    }
+}
+
+impl From<TherapyMode> for sim_core::TherapyMode {
+    fn from(wire: TherapyMode) -> Self {
+        match wire {
+            TherapyMode::None => sim_core::TherapyMode::None,
+            TherapyMode::Dea => sim_core::TherapyMode::Dea,
+            TherapyMode::Manual => sim_core::TherapyMode::Manual,
+            TherapyMode::Pacer => sim_core::TherapyMode::Pacer,
+        }
+    }
+}
+
 /// Patient profile as shown in the monitor top status bar.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export, export_to = "../../../frontend/src/generated/")]
@@ -256,6 +298,212 @@ impl SyncMode {
     }
 }
 
+/// DEA (AED) state view for the frontend.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../../../frontend/src/generated/")]
+#[serde(rename_all = "camelCase")]
+pub struct DeaStateView {
+    /// Current DEA state.
+    pub state: DeaState,
+    /// Number of shocks delivered in this session.
+    pub shock_count: u16,
+    /// Whether the current rhythm is shockable.
+    pub is_shockable: bool,
+}
+
+impl From<sim_core::therapy::dea::DeaState> for DeaStateView {
+    fn from(core: sim_core::therapy::dea::DeaState) -> Self {
+        Self {
+            state: DeaState::from(core),
+            shock_count: 0, // Not available in core state alone
+            is_shockable: matches!(
+                core,
+                sim_core::therapy::dea::DeaState::ShockAdvised
+                    | sim_core::therapy::dea::DeaState::Charging
+                    | sim_core::therapy::dea::DeaState::Armed
+            ),
+        }
+    }
+}
+
+/// DEA state enum for protocol.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../../../frontend/src/generated/")]
+#[serde(rename_all = "camelCase")]
+pub enum DeaState {
+    Idle,
+    PadsConnect,
+    Analyzing,
+    ShockAdvised,
+    NoShockAdvised,
+    Charging,
+    Armed,
+    Delivered,
+    Cancelled,
+}
+
+impl From<sim_core::therapy::dea::DeaState> for DeaState {
+    fn from(core: sim_core::therapy::dea::DeaState) -> Self {
+        match core {
+            sim_core::therapy::dea::DeaState::Idle => Self::Idle,
+            sim_core::therapy::dea::DeaState::PadsConnect => Self::PadsConnect,
+            sim_core::therapy::dea::DeaState::Analyzing => Self::Analyzing,
+            sim_core::therapy::dea::DeaState::ShockAdvised => Self::ShockAdvised,
+            sim_core::therapy::dea::DeaState::NoShockAdvised => Self::NoShockAdvised,
+            sim_core::therapy::dea::DeaState::Charging => Self::Charging,
+            sim_core::therapy::dea::DeaState::Armed => Self::Armed,
+            sim_core::therapy::dea::DeaState::Delivered => Self::Delivered,
+            sim_core::therapy::dea::DeaState::Cancelled => Self::Cancelled,
+        }
+    }
+}
+
+/// Manual defibrillation state view for the frontend.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../../../frontend/src/generated/")]
+#[serde(rename_all = "camelCase")]
+pub struct ManualStateView {
+    /// Selected energy in joules.
+    pub energy_j: u16,
+    /// Charge state.
+    pub charge_state: ManualChargeState,
+    /// Whether synchronized cardioversion is enabled.
+    pub sync: bool,
+    /// Patient impedance in ohms.
+    pub impedance_ohm: u16,
+    /// A synchronized shock is pending delivery on the next R-wave.
+    #[serde(default, skip_serializing_if = "is_false")]
+    #[ts(type = "boolean | undefined")]
+    pub pending_synced_shock: bool,
+}
+
+/// Manual charge state for protocol.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../../../frontend/src/generated/")]
+#[serde(rename_all = "camelCase")]
+pub enum ManualChargeState {
+    Idle,
+    Charging,
+    Charged,
+    Armed,
+}
+
+impl From<sim_core::therapy::manual::ManualChargeState> for ManualChargeState {
+    fn from(core: sim_core::therapy::manual::ManualChargeState) -> Self {
+        match core {
+            sim_core::therapy::manual::ManualChargeState::Idle => Self::Idle,
+            sim_core::therapy::manual::ManualChargeState::Charging => Self::Charging,
+            sim_core::therapy::manual::ManualChargeState::Charged => Self::Charged,
+            sim_core::therapy::manual::ManualChargeState::Armed => Self::Armed,
+        }
+    }
+}
+
+/// Pacer state view for the frontend.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../../../frontend/src/generated/")]
+#[serde(rename_all = "camelCase")]
+pub struct PacerStateView {
+    /// Current pacer mode.
+    pub mode: PacerMode,
+    /// Programmed rate in ppm.
+    pub rate_ppm: u16,
+    /// Programmed output in mA.
+    pub output_ma: u16,
+    /// Whether pacer is enabled.
+    pub enabled: bool,
+    /// Whether capture is achieved (output > threshold).
+    pub capture: bool,
+    /// Whether ECG electrodes warning is active.
+    pub ecg_electrodes_warning: bool,
+}
+
+/// Alarm limits as a single source of truth.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../../../frontend/src/generated/")]
+#[serde(rename_all = "camelCase")]
+pub struct AlarmLimits {
+    /// Heart rate limits (high, low).
+    pub hr: (u16, u16),
+    /// SpO2 limits (high, low).
+    pub spo2: (u16, u16),
+    /// Respiration rate limits (high, low).
+    pub resp: (u16, u16),
+}
+
+impl Default for AlarmLimits {
+    fn default() -> Self {
+        Self {
+            hr: (120, 50),
+            spo2: (100, 90),
+            resp: (30, 8),
+        }
+    }
+}
+
+impl From<sim_core::AlarmLimits> for AlarmLimits {
+    fn from(core: sim_core::AlarmLimits) -> Self {
+        Self {
+            hr: core.hr,
+            spo2: core.spo2,
+            resp: core.resp,
+        }
+    }
+}
+
+/// Individual alarm for a vital sign.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../../../frontend/src/generated/")]
+#[serde(rename_all = "camelCase")]
+pub enum Alarm {
+    /// Heart rate alarm.
+    Hr { high: bool, value: u16 },
+    /// SpO2 alarm.
+    Spo2 { high: bool, value: u16 },
+    /// Respiration rate alarm.
+    Resp { high: bool, value: u16 },
+}
+
+/// Standard D30 energy ladder in joules.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../../../frontend/src/generated/")]
+pub struct EnergyLadder {
+    /// Energy values in joules.
+    pub values: [u16; 13],
+}
+
+impl EnergyLadder {
+    /// Returns the standard D30 energy ladder.
+    #[must_use]
+    pub const fn standard() -> Self {
+        // Single source of truth: sim-core's ENERGY_LADDER (const-indexed so
+        // any divergence is a compile error, not a silent mismatch).
+        Self {
+            values: [
+                sim_core::ENERGY_LADDER[0],
+                sim_core::ENERGY_LADDER[1],
+                sim_core::ENERGY_LADDER[2],
+                sim_core::ENERGY_LADDER[3],
+                sim_core::ENERGY_LADDER[4],
+                sim_core::ENERGY_LADDER[5],
+                sim_core::ENERGY_LADDER[6],
+                sim_core::ENERGY_LADDER[7],
+                sim_core::ENERGY_LADDER[8],
+                sim_core::ENERGY_LADDER[9],
+                sim_core::ENERGY_LADDER[10],
+                sim_core::ENERGY_LADDER[11],
+                sim_core::ENERGY_LADDER[12],
+            ],
+        }
+    }
+}
+
+impl Default for EnergyLadder {
+    fn default() -> Self {
+        Self::standard()
+    }
+}
+
 /// Connected client role on the wire (`monitor` / `instructor`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export, export_to = "../../../frontend/src/generated/")]
@@ -292,8 +540,16 @@ pub enum ClientCommand {
         accessory: Accessory,
     },
     /// Start charging to the selected energy.
+    ///
+    /// Routing: in `Manual` mode only from `Idle`; in `Dea` mode only from
+    /// `ShockAdvised`; in `None` mode the legacy charge cycle is conserved
+    /// (only from `Idle`). Invalid transitions are rejected with an `Error`.
     Charge,
     /// Deliver a shock according to the engine rules.
+    ///
+    /// Routing: in `Manual`/`Dea` modes only from `Armed` (a synced Manual
+    /// shock stays pending until the next R-wave); in `None` mode the legacy
+    /// charge cycle is conserved (only from legacy `Charged`).
     Shock {
         /// Active therapy source.
         source: Accessory,
@@ -312,6 +568,45 @@ pub enum ClientCommand {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[ts(type = "unknown | null")]
         payload: Option<serde_json::Value>,
+    },
+    /// Set the active therapy mode.
+    SetTherapyMode {
+        /// Therapy mode to activate.
+        mode: TherapyMode,
+    },
+    /// Start DEA analysis (DEA mode only, instructor only).
+    DeaStartAnalysis,
+    /// Cancel the DEA sequence (instructor only).
+    DeaCancel,
+    /// Set manual energy (validated against energy ladder).
+    SetManualEnergy {
+        /// Requested energy in joules.
+        joules: u16,
+    },
+    /// Set manual synchronized cardioversion mode.
+    SetManualSync {
+        /// Whether sync mode is enabled.
+        sync: bool,
+    },
+    /// Set pacer mode (Fixed/Demand).
+    SetPacerMode {
+        /// Pacer mode.
+        mode: PacerMode,
+    },
+    /// Set pacer rate in ppm.
+    SetPacerRate {
+        /// Pacing rate in ppm (40-170).
+        rate_ppm: u16,
+    },
+    /// Set pacer output in mA.
+    SetPacerOutput {
+        /// Pacing output in mA (0-200).
+        output_ma: u16,
+    },
+    /// Enable or disable pacer.
+    SetPacerEnabled {
+        /// Whether pacer is enabled.
+        enabled: bool,
     },
 }
 
@@ -332,6 +627,19 @@ pub struct RoomState {
     pub time_ticks: u64,
     /// Nominal heart rate in ppm for the current rhythm.
     pub hr_ppm: u16,
+    /// Active therapy mode.
+    pub therapy_mode: TherapyMode,
+    /// DEA state (only valid in DEA mode).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub dea_state: Option<DeaStateView>,
+    /// Manual state (only valid in Manual mode).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub manual_state: Option<ManualStateView>,
+    /// Pacer state (only valid in Pacer mode).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pacer_state: Option<PacerStateView>,
+    /// Alarm limits (single source of truth).
+    pub alarm_limits: AlarmLimits,
     /// Peripheral oxygen saturation in percent (0 = not measurable).
     pub spo2_percent: u16,
     /// Respiratory rate in breaths per minute.
@@ -381,6 +689,14 @@ pub enum ServerEvent {
         start_tick: u64,
         /// Sample rate in Hz.
         sample_rate_hz: u16,
+        /// R-wave marks for synchronized cardioversion (Manual mode with sync).
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        #[ts(type = "boolean[] | undefined")]
+        r_wave_marks: Vec<bool>,
+        /// Pacing spikes for transcutaneous pacer overlay (Pacer mode).
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        #[ts(type = "number[] | undefined")]
+        pacing_spikes: Vec<f64>,
     },
     /// A log event was persisted.
     LogAppended {
@@ -392,10 +708,20 @@ pub enum ServerEvent {
         /// Human readable error message.
         message: String,
     },
+    /// Alarm limits broadcast (single source of truth).
+    AlarmLimits {
+        /// Current alarm limits.
+        limits: AlarmLimits,
+    },
+    /// Active alarms for the current vitals.
+    Alarms {
+        /// Active alarms.
+        alarms: Vec<Alarm>,
+    },
 }
 
 impl ServerEvent {
-    /// SSE `event:` name for this message (`state`/`wave`/`log`/`error`).
+    /// SSE `event:` name for this message.
     #[must_use]
     pub const fn event_name(&self) -> &'static str {
         match self {
@@ -403,6 +729,8 @@ impl ServerEvent {
             Self::WaveChunk { .. } => "wave",
             Self::LogAppended { .. } => "log",
             Self::Error { .. } => "error",
+            Self::AlarmLimits { .. } => "alarmLimits",
+            Self::Alarms { .. } => "alarms",
         }
     }
 }
@@ -410,8 +738,10 @@ impl ServerEvent {
 #[cfg(test)]
 mod tests {
     use super::{
-        Accessory, ChargeState, ClientCommand, Energy, LogEntry, PacerMode, PacerSettings,
-        PatientProfile, Rhythm, Role, RoomState, ServerEvent, SyncMode,
+        Accessory, Alarm, AlarmLimits, ChargeState, ClientCommand, DeaState, DeaStateView, Energy,
+        EnergyLadder, LogEntry, ManualChargeState, ManualStateView, PacerMode, PacerSettings,
+        PacerStateView, PatientProfile, Rhythm, Role, RoomState, ServerEvent, SyncMode,
+        TherapyMode,
     };
     use ts_rs::{Config, TS};
 
@@ -573,6 +903,11 @@ mod tests {
                 charge_state: ChargeState::Idle,
                 time_ticks: 42,
                 hr_ppm: 75,
+                therapy_mode: TherapyMode::None,
+                dea_state: None,
+                manual_state: None,
+                pacer_state: None,
+                alarm_limits: AlarmLimits::default(),
                 spo2_percent: 97,
                 resp_rpm: 14,
             },
@@ -583,6 +918,8 @@ mod tests {
             resp: vec![0.01, 0.02, 0.03],
             start_tick: 40,
             sample_rate_hz: 100,
+            r_wave_marks: vec![],
+            pacing_spikes: vec![],
         };
         let log = ServerEvent::LogAppended {
             entry: LogEntry {
@@ -625,6 +962,176 @@ mod tests {
     }
 
     #[test]
+    fn therapy_mode_roundtrips_with_sim_core() {
+        for core in [
+            sim_core::TherapyMode::None,
+            sim_core::TherapyMode::Dea,
+            sim_core::TherapyMode::Manual,
+            sim_core::TherapyMode::Pacer,
+        ] {
+            let wire = TherapyMode::from(core);
+            assert_eq!(sim_core::TherapyMode::from(wire), core);
+        }
+    }
+
+    #[test]
+    fn dea_state_roundtrips_with_sim_core() {
+        for core in [
+            sim_core::therapy::dea::DeaState::Idle,
+            sim_core::therapy::dea::DeaState::PadsConnect,
+            sim_core::therapy::dea::DeaState::Analyzing,
+            sim_core::therapy::dea::DeaState::ShockAdvised,
+            sim_core::therapy::dea::DeaState::NoShockAdvised,
+            sim_core::therapy::dea::DeaState::Charging,
+            sim_core::therapy::dea::DeaState::Armed,
+            sim_core::therapy::dea::DeaState::Delivered,
+            sim_core::therapy::dea::DeaState::Cancelled,
+        ] {
+            let wire = DeaState::from(core);
+            assert_eq!(wire as u8, core as u8);
+        }
+    }
+
+    #[test]
+    fn manual_charge_state_roundtrips_with_sim_core() {
+        for core in [
+            sim_core::therapy::manual::ManualChargeState::Idle,
+            sim_core::therapy::manual::ManualChargeState::Charging,
+            sim_core::therapy::manual::ManualChargeState::Charged,
+            sim_core::therapy::manual::ManualChargeState::Armed,
+        ] {
+            let wire = ManualChargeState::from(core);
+            assert_eq!(wire as u8, core as u8);
+        }
+    }
+
+    #[test]
+    fn alarm_limits_defaults_match_constants() {
+        let limits = AlarmLimits::default();
+        assert_eq!(limits.hr, (120, 50));
+        assert_eq!(limits.spo2, (100, 90));
+        assert_eq!(limits.resp, (30, 8));
+    }
+
+    #[test]
+    fn alarm_limits_roundtrips_with_sim_core() {
+        let core = sim_core::AlarmLimits::default();
+        let wire = AlarmLimits::from(core);
+        assert_eq!(wire.hr, (120, 50));
+        assert_eq!(wire.spo2, (100, 90));
+        assert_eq!(wire.resp, (30, 8));
+    }
+
+    #[test]
+    fn energy_ladder_standard_values() {
+        let ladder = EnergyLadder::standard();
+        assert_eq!(ladder.values.len(), 13);
+        assert_eq!(ladder.values[0], 2);
+        assert_eq!(ladder.values[12], 360);
+    }
+
+    #[test]
+    fn energy_ladder_matches_sim_core_single_source() {
+        let ladder = EnergyLadder::standard();
+        assert_eq!(
+            ladder.values.as_slice(),
+            sim_core::ENERGY_LADDER,
+            "protocol ladder must derive from the sim-core ENERGY_LADDER"
+        );
+    }
+
+    #[test]
+    fn client_command_roundtrips_new_variants() {
+        let cmds = vec![
+            ClientCommand::SetTherapyMode {
+                mode: TherapyMode::Dea,
+            },
+            ClientCommand::DeaStartAnalysis,
+            ClientCommand::DeaCancel,
+            ClientCommand::SetManualEnergy { joules: 200 },
+            ClientCommand::SetManualSync { sync: true },
+            ClientCommand::SetPacerMode {
+                mode: PacerMode::Demanda,
+            },
+            ClientCommand::SetPacerRate { rate_ppm: 70 },
+            ClientCommand::SetPacerOutput { output_ma: 50 },
+            ClientCommand::SetPacerEnabled { enabled: true },
+        ];
+        for cmd in cmds {
+            let json = serde_json::to_string(&cmd).expect("serialize command");
+            let back: ClientCommand = serde_json::from_str(&json).expect("deserialize command");
+            assert_eq!(back, cmd, "roundtrip for {json}");
+        }
+    }
+
+    #[test]
+    fn server_event_new_variants_roundtrip() {
+        let alarm_limits = ServerEvent::AlarmLimits {
+            limits: AlarmLimits::default(),
+        };
+        let alarms = ServerEvent::Alarms {
+            alarms: vec![
+                Alarm::Hr {
+                    high: true,
+                    value: 130,
+                },
+                Alarm::Spo2 {
+                    high: false,
+                    value: 85,
+                },
+                Alarm::Resp {
+                    high: true,
+                    value: 35,
+                },
+            ],
+        };
+        for ev in [alarm_limits, alarms] {
+            let json = serde_json::to_string(&ev).expect("serialize event");
+            let back: ServerEvent = serde_json::from_str(&json).expect("deserialize event");
+            assert_eq!(back, ev, "roundtrip for {json}");
+        }
+    }
+
+    #[test]
+    fn server_event_event_names() {
+        assert_eq!(
+            ServerEvent::AlarmLimits {
+                limits: AlarmLimits::default()
+            }
+            .event_name(),
+            "alarmLimits"
+        );
+        assert_eq!(
+            ServerEvent::Alarms {
+                alarms: vec![Alarm::Hr {
+                    high: true,
+                    value: 130
+                }]
+            }
+            .event_name(),
+            "alarms"
+        );
+    }
+
+    #[test]
+    fn wave_chunk_with_r_wave_marks_and_pacing_spikes() {
+        let wave = ServerEvent::WaveChunk {
+            ecg: vec![0.1, -0.2, 0.3],
+            pleth: vec![0.5, 0.6, 0.7],
+            resp: vec![0.01, 0.02, 0.03],
+            start_tick: 40,
+            sample_rate_hz: 100,
+            r_wave_marks: vec![false, true, false],
+            pacing_spikes: vec![0.0, 1.5, 0.0],
+        };
+        let json = serde_json::to_string(&wave).expect("serialize wave");
+        let back: ServerEvent = serde_json::from_str(&json).expect("deserialize wave");
+        assert_eq!(back, wave);
+        assert!(json.contains("\"rWaveMarks\""));
+        assert!(json.contains("\"pacingSpikes\""));
+    }
+
+    #[test]
     fn wave_chunk_and_room_state_roundtrip_with_pleth_resp_vitals() {
         // WaveChunk con pleth y resp
         let wave = ServerEvent::WaveChunk {
@@ -633,6 +1140,8 @@ mod tests {
             resp: vec![0.01, 0.02, 0.03],
             start_tick: 40,
             sample_rate_hz: 100,
+            r_wave_marks: vec![],
+            pacing_spikes: vec![],
         };
         let wave_json = serde_json::to_string(&wave).expect("serialize wave");
         let wave_back: ServerEvent = serde_json::from_str(&wave_json).expect("deserialize wave");
@@ -651,6 +1160,11 @@ mod tests {
                 hr_ppm: 75,
                 spo2_percent: 97,
                 resp_rpm: 14,
+                therapy_mode: TherapyMode::None,
+                dea_state: None,
+                manual_state: None,
+                pacer_state: None,
+                alarm_limits: AlarmLimits::default(),
             },
         };
         let state_json = serde_json::to_string(&state).expect("serialize state");
@@ -681,5 +1195,15 @@ mod tests {
         ServerEvent::export(&cfg).expect("export ServerEvent TS bindings");
         RoomState::export(&cfg).expect("export RoomState TS bindings");
         LogEntry::export(&cfg).expect("export LogEntry TS bindings");
+        // New Phase 7 types
+        TherapyMode::export(&cfg).expect("export TherapyMode TS bindings");
+        DeaState::export(&cfg).expect("export DeaState TS bindings");
+        DeaStateView::export(&cfg).expect("export DeaStateView TS bindings");
+        ManualChargeState::export(&cfg).expect("export ManualChargeState TS bindings");
+        ManualStateView::export(&cfg).expect("export ManualStateView TS bindings");
+        PacerStateView::export(&cfg).expect("export PacerStateView TS bindings");
+        AlarmLimits::export(&cfg).expect("export AlarmLimits TS bindings");
+        Alarm::export(&cfg).expect("export Alarm TS bindings");
+        EnergyLadder::export(&cfg).expect("export EnergyLadder TS bindings");
     }
 }

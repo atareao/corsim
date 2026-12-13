@@ -52,3 +52,38 @@ describe('TherapyTabs (bloque 6)', () => {
     expect(screen.queryByRole('tabpanel')).not.toBeInTheDocument();
   });
 });
+
+describe('TherapyTabs paneles funcionales (bloque 5.3/6/7)', () => {
+  afterEach(() => cleanup());
+
+  const therapyProps = {
+    deaState: { state: 'padsConnect' as const, shockCount: 0, isShockable: false },
+    manualState: { energyJ: 200, chargeState: 'idle' as const, sync: false, impedanceOhm: 51 },
+    pacerState: {
+      mode: 'Demanda' as const,
+      ratePpm: 70,
+      outputMa: 30,
+      enabled: false,
+      capture: false,
+      ecgElectrodesWarning: false,
+    },
+    accessory: 'Elect' as const,
+  };
+
+  it('cambio de pestaña muestra el panel correcto (DEA/Manual/Marcap)', () => {
+    const { rerender } = render(
+      <TherapyTabs open mode="DEA" onModeChange={vi.fn()} onClose={vi.fn()} {...therapyProps} />,
+    );
+    expect(screen.getByTestId('dea-panel')).toBeInTheDocument();
+    expect(screen.getByTestId('rcp-event-bar')).toBeInTheDocument();
+    expect(screen.queryByTestId('manual-panel')).not.toBeInTheDocument();
+
+    rerender(<TherapyTabs open mode="Manual" onModeChange={vi.fn()} onClose={vi.fn()} {...therapyProps} />);
+    expect(screen.getByTestId('manual-panel')).toBeInTheDocument();
+    expect(screen.queryByTestId('dea-panel')).not.toBeInTheDocument();
+
+    rerender(<TherapyTabs open mode="Marcap" onModeChange={vi.fn()} onClose={vi.fn()} {...therapyProps} />);
+    expect(screen.getByTestId('pacer-panel')).toBeInTheDocument();
+    expect(screen.queryByTestId('manual-panel')).not.toBeInTheDocument();
+  });
+});

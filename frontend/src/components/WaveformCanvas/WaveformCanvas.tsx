@@ -1,18 +1,34 @@
-import { useMemo, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+
+import uPlot from 'uplot';
+import 'uplot/dist/uPlot.min.css';
 
 import type { Rhythm } from '../../generated/Rhythm';
 import { useOptionalWaveStore } from '../../hooks/useRoom';
 import type { WaveBuffer, WaveStore } from '../../hooks/useRoomStream';
-import type { UPlotFactory } from '../../hooks/useUplot';
+import type { UPlotAlignedData, UPlotFactory } from '../../hooks/useUplot';
 import { useUplot } from '../../hooks/useUplot';
-import { colors, radii, spacing, typography } from '../../theme/tokens';
+import { colors, layout, radii, spacing, typography } from '../../theme/tokens';
 import { VitalNumber } from '../VitalNumber/VitalNumber';
 import {
-  CHANNEL_LABELS,
   CHANNEL_COLORS,
+  CHANNEL_LABELS,
   CHANNEL_TO_VITAL,
+  CHANNEL_UNITS,
 } from './waveformChannels';
-import { buildWaveformAlignedData } from './waveformUtils';
+import type {
+  OverlayContextLike,
+  OverlayTargetLike,
+  PlotFactory,
+  PlotHandleLike,
+} from './waveformUtils';
+import {
+  buildUPlotOptions,
+  buildWaveformAlignedData,
+  countPacingSpikes,
+  countRWaveMarks,
+  drawOverlayMarkers,
+} from './waveformUtils';
 
 export type WaveformChannel = 'ecg' | 'pleth' | 'resp';
 
@@ -27,6 +43,26 @@ export interface WaveformCanvasProps {
   unit?: string;
   /** Valor mostrado cuando aún no hay numérico clínico (bloque 6 lo sustituye). */
   placeholder?: string;
+  /** Muestras de la ventana visible inyectadas (modo terapia directo). */
+  samples?: number[];
+  /** Marcas de onda R alineadas con `samples` (Sync). */
+  rWaveMarks?: boolean[];
+  /** Spikes de pacing alineados con `samples` (marcapasos). */
+  pacingSpikes?: number[];
+  /** Muestra marcas R solo si Sync está activo. */
+  syncEnabled?: boolean;
+  /** Muestra spikes solo si el pacing está activo. */
+  pacerActive?: boolean;
+  /** Fábrica de gráfico inyectable para tests (mock uPlot, modo terapia directo). */
+  createPlot?: PlotFactory;
+  /** Severidad de alarma del canal (indicador visual + texto). */
+  alarmSeverity?: 'none' | 'warning' | 'critical';
+  /** Etiqueta accesible de la alarma (se muestra junto al numérico). */
+  alarmLabel?: string | null;
+  /** Límites de alarma diminutos bajo el numérico (p. ej. `120/50`). */
+  limits?: string;
+  /** Etiqueta del canal junto al numérico (p. ej. `SpO2` para Plet). */
+  numericLabel?: string;
   /** Buffer de ondas inyectado (tests). Si se omite, se lee del store de la sala. */
   waves?: WaveBuffer;
   /** Ritmo actual: `Asistolia` fuerza línea base plana en ECG/Plet. */
@@ -45,12 +81,280 @@ export interface WaveformCanvasProps {
   signalSource?: string;
 }
 
-const EMPTY_WAVES: WaveBuffer = { ecg: [], pleth: [], resp: [], startTick: 0, sampleRateHz: 100 };
+const EMPTY_WAVES: WaveBuffer = {
+  ecg: [],
+  pleth: [],
+  resp: [],
+  startTick: 0,
+  sampleRateHz: 100,
+  rWaveMarks: [],
+  pacingSpikes: [],
+};
+
+const throwingUPlotFactory: UPlotFactory = () => {
+  throw new Error('Canvas 2D no disponible');
+};
+
+function has2dContext(): boolean {
+  try {
+    return typeof document !== 'undefined' && document.createElement('canvas').getContext('2d') != null;
+  } catch {
+    return false;
+  }
+}
 
 const EMPTY_WAVE_STORE: WaveStore = {
   getSnapshot: () => EMPTY_WAVES,
   subscribe: () => () => undefined,
 };
+
+function rowHeightFor(channel: WaveformChannel): number {
+  return channel === 'ecg'
+    ? layout.waveformRowHeightEcg
+    : channel === 'pleth'
+      ? layout.waveformRowHeightPleth
+      : layout.waveformRowHeightResp;
+}
+
+const defaultCreatePlot: PlotFactory = (el, opts) => {
+  const plot = new uPlot(
+    buildUPlotOptions(
+      el.clientWidth || layout.waveformWidth,
+      opts.height ?? layout.waveformHeight,
+      opts.stroke,
+      opts.drawHook,
+    ),
+    opts.data,
+    el,
+  );
+  return {
+    destroy: () => plot.destroy(),
+    setData: (data) => {
+      plot.setData(data as uPlot.AlignedData);
+    },
+  };
+};
+
+/**
+ * Trazado en `<canvas>` (uPlot, nunca SVG). Crea el plot una vez y actualiza
+ * datos con `setData` en los chunks siguientes (sin recrear por frame).
+ * Con fábrica inyectada (tests) usa la misma estrategia si expone `setData`,
+ * y si no, cae a recreación compatible.
+ */
+function TherapyWaveformCanvas({
+  channel,
+  label,
+  unit,
+  placeholder = '--',
+  samples,
+  rWaveMarks,
+  pacingSpikes,
+  syncEnabled = false,
+  pacerActive = false,
+  createPlot,
+  alarmSeverity = 'none',
+  alarmLabel = null,
+  limits,
+  numericLabel,
+}: WaveformCanvasProps) {
+  const color = CHANNEL_COLORS[channel];
+  const resolvedLabel = label ?? CHANNEL_LABELS[channel];
+  const resolvedUnit = unit ?? CHANNEL_UNITS[channel];
+  const hostRef = useRef<HTMLDivElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const plotRef = useRef<PlotHandleLike | null>(null);
+  const lastLenRef = useRef(0);
+
+  const showR = syncEnabled && countRWaveMarks(rWaveMarks) > 0;
+  const showPacing = pacerActive && countPacingSpikes(pacingSpikes) > 0;
+  const sampleCount = samples?.length ?? 0;
+
+  // Overlay refs para que el hook draw lea siempre el estado actual sin
+  // recrear el plot. Se sincroniza en efecto (nunca durante el render).
+  const overlayRef = useRef({ sampleCount, rWaveMarks, pacingSpikes, showR, showPacing });
+  useEffect(() => {
+    overlayRef.current = { sampleCount, rWaveMarks, pacingSpikes, showR, showPacing };
+  }, [sampleCount, rWaveMarks, pacingSpikes, showR, showPacing]);
+
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host || sampleCount === 0 || !samples) return;
+
+    const drawHook = (u: OverlayTargetLike) => {
+      const o = overlayRef.current;
+      drawOverlayMarkers(u, {
+        sampleCount: o.sampleCount,
+        rWaveMarks: o.rWaveMarks,
+        pacingSpikes: o.pacingSpikes,
+        showRWaveMarks: o.showR,
+        showPacingSpikes: o.showPacing,
+      });
+    };
+
+    // En jsdom no hay contexto 2D: solo creamos gráfico si hay fábrica
+    // inyectada (tests) o un canvas real utilizable (navegador).
+    let probeOk = false;
+    if (!createPlot) {
+      try {
+        probeOk = canvasRef.current?.getContext('2d') != null;
+      } catch {
+        probeOk = false;
+      }
+      if (!probeOk) return;
+    }
+
+    const factory = createPlot ?? defaultCreatePlot;
+    const xs = samples.map((_, i) => i);
+    const data: [number[], number[]] = [xs, samples];
+
+    // Actualización en caliente si el plot ya existe y soporta setData.
+    const existing = plotRef.current;
+    if (existing?.setData) {
+      existing.setData(data);
+      lastLenRef.current = sampleCount;
+      return;
+    }
+
+    // Si no hay setData (mock simple) y ya existe un plot, lo recreamos solo
+    // cuando no hay fábrica inyectada; con fábrica inyectada recreamos para
+    // mantener compatibilidad con tests que esperan invocación por render.
+    if (existing && !createPlot) {
+      // sin setData ni factory: destruir y recrear
+      existing.destroy();
+      plotRef.current = null;
+    } else if (existing && createPlot) {
+      // compatibilidad: el mock no soporta setData -> recrear
+      existing.destroy();
+      plotRef.current = null;
+    }
+
+    try {
+      plotRef.current = factory(host, { data, drawHook, stroke: color, height: rowHeightFor(channel) });
+      lastLenRef.current = sampleCount;
+    } catch {
+      // Fallback: dibujo directo del overlay sobre el <canvas> placeholder.
+      const canvas = canvasRef.current;
+      const ctx = canvas?.getContext('2d');
+      if (canvas && ctx) {
+        drawOverlayMarkers(
+          { ctx: ctx as unknown as OverlayContextLike, bbox: { left: 0, top: 0, width: canvas.width, height: canvas.height } },
+          { sampleCount, rWaveMarks, pacingSpikes, showRWaveMarks: showR, showPacingSpikes: showPacing },
+        );
+      }
+    }
+    return () => {
+      // No destruimos en cada update; solo al desmontar. La limpieza real
+      // ocurre en el efecto de desmontaje abajo.
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [samples, rWaveMarks, pacingSpikes, syncEnabled, pacerActive, createPlot, channel]);
+
+  // Destruir el plot solo al desmontar.
+  useEffect(() => {
+    return () => {
+      plotRef.current?.destroy();
+      plotRef.current = null;
+    };
+  }, []);
+
+  const alarmColor = alarmSeverity === 'critical' ? colors.alarmCritical : alarmSeverity === 'warning' ? colors.alarmYellow : color;
+  const alarmPrefix = alarmSeverity === 'critical' ? '▲ ' : alarmSeverity === 'warning' ? '△ ' : '';
+  const rowHeight = rowHeightFor(channel);
+
+  return (
+    <section
+      data-testid={`waveform-row-${channel}`}
+      data-rwave-count={showR ? countRWaveMarks(rWaveMarks) : 0}
+      data-pacing-count={showPacing ? countPacingSpikes(pacingSpikes) : 0}
+      data-sync={syncEnabled ? 'true' : 'false'}
+      data-pacer-active={pacerActive ? 'true' : 'false'}
+      data-alarm={alarmSeverity}
+      style={{
+        display: 'flex',
+        gap: spacing.md,
+        padding: `${spacing.xs}px ${spacing.md}px`,
+        minHeight: rowHeight + 28,
+      }}
+    >
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'baseline',
+            gap: spacing.sm,
+            color,
+            fontFamily: typography.fontFamily,
+          }}
+        >
+          <span style={{ fontSize: typography.fontSize.sm, fontWeight: typography.fontWeight.bold }}>{resolvedLabel}</span>
+          {channel === 'ecg' ? (
+            <span style={{ fontSize: typography.fontSize.xs, fontWeight: typography.fontWeight.medium }}>1 mV</span>
+          ) : null}
+          {channel === 'resp' ? (
+            <span style={{ fontSize: typography.fontSize.xs, fontWeight: typography.fontWeight.medium }}>Resp Autom II</span>
+          ) : null}
+        </div>
+        <canvas
+          ref={canvasRef}
+          data-testid={`waveform-${channel}`}
+          aria-label={resolvedLabel}
+          width={layout.waveformWidth}
+          height={layout.waveformCanvasHeight}
+          style={{
+            display: sampleCount === 0 ? 'block' : 'none',
+            width: '100%',
+            height: rowHeight,
+            backgroundColor: colors.screenBackground,
+            borderRadius: radii.sm,
+          }}
+        />
+        <div ref={hostRef} data-testid={`waveform-plot-${channel}`} />
+      </div>
+      <div
+        data-testid={`vital-numeric-${channel}`}
+        style={{
+          width: layout.vitalNumericWidth,
+          flexShrink: 0,
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'flex-end',
+          justifyContent: 'center',
+          color,
+          fontFamily: typography.fontFamily,
+          textAlign: 'right',
+        }}
+      >
+        {numericLabel ? (
+          <span style={{ fontSize: typography.fontSize.xs, fontWeight: typography.fontWeight.semibold, color }}>
+            {numericLabel}
+          </span>
+        ) : null}
+        {alarmSeverity !== 'none' && alarmLabel ? (
+          <span
+            data-testid={`vital-alarm-${channel}`}
+            aria-label={`Alarma ${resolvedLabel}: ${alarmLabel}`}
+            style={{ color: alarmColor, fontSize: typography.fontSize.xs, fontWeight: typography.fontWeight.bold }}
+          >
+            {alarmPrefix}{alarmLabel}
+          </span>
+        ) : null}
+        <span>
+          <span
+            data-testid={`vital-value-${channel}`}
+            data-alarm={alarmSeverity}
+            style={{ fontSize: placeholder === '--' ? typography.fontSize.xl : layout.vitalValueFontSize, fontWeight: typography.fontWeight.bold, color: alarmSeverity !== 'none' ? alarmColor : color, letterSpacing: 1 }}
+          >
+            {placeholder}
+          </span>{' '}
+          <span style={{ fontSize: typography.fontSize.xs }}>{resolvedUnit}</span>
+        </span>
+        {limits ? (
+          <span style={{ fontSize: layout.vitalLimitsFontSize, color, opacity: layout.opacitySoft }}>{limits}</span>
+        ) : null}
+      </div>
+    </section>
+  );
+}
 
 /**
  * Trazado real de un canal: dibuja con uPlot (canvas, nunca SVG) las muestras
@@ -60,11 +364,21 @@ const EMPTY_WAVE_STORE: WaveStore = {
  * canvas propio de uPlot.
  *
  * Incluye el numérico vital (HR/SpO2/Resp) con estado de alarma según límites
- * clínicos, ganancia y fuente de señal fieles al dispositivo.
+ * clínicos, ganancia y fuente de señal fieles al dispositivo, más los
+ * indicadores de terapia (Sync/pacing/alarmas por canal) cuando llegan.
  */
-export function WaveformCanvas({
+function RealWaveformCanvas({
   channel,
   label,
+  samples,
+  rWaveMarks,
+  pacingSpikes,
+  syncEnabled = false,
+  pacerActive = false,
+  alarmSeverity = 'none',
+  alarmLabel = null,
+  limits,
+  numericLabel,
   waves,
   rhythm,
   poweredOn = true,
@@ -78,28 +392,59 @@ export function WaveformCanvas({
   const color = CHANNEL_COLORS[channel];
   const resolvedLabel = label ?? CHANNEL_LABELS[channel];
   const vitalChannel = CHANNEL_TO_VITAL[channel];
+  const vitalLabel = vitalChannel === 'hr' ? 'HR' : vitalChannel === 'spo2' ? 'SpO2' : 'Resp';
 
   const store = useOptionalWaveStore() ?? EMPTY_WAVE_STORE;
   const storeWaves = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
   const buffer = waves ?? storeWaves;
 
-  const data = useMemo(
-    () => buildWaveformAlignedData(buffer, channel, { poweredOn, rhythm }),
-    [buffer, channel, poweredOn, rhythm],
-  );
+  const data: UPlotAlignedData = useMemo(() => {
+    // Modo integrado terapia: llegan `samples` sueltas sin buffer de sala.
+    if (waves === undefined && samples !== undefined) {
+      if (poweredOn === false) {
+        return [[0], [0]];
+      }
+      const sampleRateHz = buffer.sampleRateHz > 0 ? buffer.sampleRateHz : 100;
+      const windowSamples = Math.max(1, Math.round(sampleRateHz * WAVEFORM_WINDOW_SECONDS));
+      const slice = samples.slice(-windowSamples);
+      const flat = rhythm === 'Asistolia' && (channel === 'ecg' || channel === 'pleth');
+      const y = flat ? slice.map(() => 0) : slice;
+      if (y.length === 0) {
+        return [[0], [0]];
+      }
+      return [y.map((_, index) => index / sampleRateHz), y];
+    }
+    return buildWaveformAlignedData(buffer, channel, { poweredOn, rhythm });
+  }, [buffer, channel, poweredOn, rhythm, samples, waves]);
 
   const containerRef = useRef<HTMLDivElement | null>(null);
+  // Sin contexto 2D (p. ej. jsdom) no se crea el uPlot real: la factoría que
+  // lanza hace que `useUplot` devuelva null y se muestre el canvas de reserva.
+  const canvas2dOk = useMemo(() => has2dContext(), []);
+  const effectiveUPlotFactory = uPlotFactory ?? (canvas2dOk ? undefined : throwingUPlotFactory);
   const plot = useUplot(containerRef, data, {
     color,
     width,
     height,
     label: resolvedLabel,
-    uPlotFactory,
+    uPlotFactory: effectiveUPlotFactory,
   });
+
+  const effectiveRWaveMarks = rWaveMarks ?? buffer.rWaveMarks;
+  const effectivePacingSpikes = pacingSpikes ?? buffer.pacingSpikes;
+  const showR = syncEnabled && countRWaveMarks(effectiveRWaveMarks) > 0;
+  const showPacing = pacerActive && countPacingSpikes(effectivePacingSpikes) > 0;
+  const alarmColor = alarmSeverity === 'critical' ? colors.alarmCritical : alarmSeverity === 'warning' ? colors.alarmYellow : color;
+  const alarmPrefix = alarmSeverity === 'critical' ? '▲ ' : alarmSeverity === 'warning' ? '△ ' : '';
 
   return (
     <section
       data-testid={`waveform-row-${channel}`}
+      data-rwave-count={showR ? countRWaveMarks(effectiveRWaveMarks) : 0}
+      data-pacing-count={showPacing ? countPacingSpikes(effectivePacingSpikes) : 0}
+      data-sync={syncEnabled ? 'true' : 'false'}
+      data-pacer-active={pacerActive ? 'true' : 'false'}
+      data-alarm={alarmSeverity}
       style={{ padding: `${spacing.sm}px ${spacing.md}px` }}
     >
       <div
@@ -107,6 +452,7 @@ export function WaveformCanvas({
           display: 'flex',
           alignItems: 'baseline',
           justifyContent: 'space-between',
+          gap: spacing.sm,
           color,
           fontFamily: typography.fontFamily,
         }}
@@ -117,6 +463,25 @@ export function WaveformCanvas({
           gain={gain}
           signalSource={signalSource}
         />
+        <span style={{ display: 'inline-flex', alignItems: 'baseline', gap: spacing.sm }}>
+          {numericLabel && numericLabel !== vitalLabel ? (
+            <span style={{ fontSize: typography.fontSize.xs, fontWeight: typography.fontWeight.semibold, color }}>
+              {numericLabel}
+            </span>
+          ) : null}
+          {alarmSeverity !== 'none' && alarmLabel ? (
+            <span
+              data-testid={`vital-alarm-${channel}`}
+              aria-label={`Alarma ${resolvedLabel}: ${alarmLabel}`}
+              style={{ color: alarmColor, fontSize: typography.fontSize.xs, fontWeight: typography.fontWeight.bold }}
+            >
+              {alarmPrefix}{alarmLabel}
+            </span>
+          ) : null}
+          {limits ? (
+            <span style={{ fontSize: layout.vitalLimitsFontSize, color, opacity: layout.opacitySoft }}>{limits}</span>
+          ) : null}
+        </span>
       </div>
       <div
         ref={containerRef}
@@ -144,4 +509,23 @@ export function WaveformCanvas({
       </div>
     </section>
   );
+}
+
+/**
+ * Trazado de un canal (canvas, nunca SVG), con unión semántica de las dos
+ * APIs históricas:
+ * - Modo terapia directo (`samples`/`createPlot` sin factoría de sala): trazo
+ *   uPlot con overlay de marcas R/spikes y numérico de alarma propio.
+ * - Modo sala (por defecto, o con `uPlotFactory`/`waves`): buffer de la sala
+ *   vía `useUplot` + `VitalNumber`, conservando los indicadores de terapia
+ *   (atributos `data-rwave-count`/`data-pacing-count`/`data-sync`/`data-alarm`
+ *   y `vital-alarm-*`) cuando llegan por props.
+ */
+export function WaveformCanvas(props: WaveformCanvasProps) {
+  const therapySignaled = props.samples !== undefined || props.createPlot !== undefined;
+  const roomSignaled = props.uPlotFactory !== undefined || props.waves !== undefined;
+  if (therapySignaled && !roomSignaled) {
+    return <TherapyWaveformCanvas {...props} />;
+  }
+  return <RealWaveformCanvas {...props} />;
 }

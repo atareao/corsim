@@ -2,23 +2,20 @@ import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 
 import type { ChargeState } from '../../generated/ChargeState';
-import { colors, radii, spacing, typography } from '../../theme/tokens';
+import { colors, effects, layout, radii, spacing, typography } from '../../theme/tokens';
 import { PowerButton } from '../PowerButton/PowerButton';
 import { DEFAULT_ENERGY_JOULES, ENERGY_STEPS } from './energySteps';
 
 export interface PhysicalPanelProps {
   poweredOn: boolean;
   onPowerToggle: () => void;
-  /** Energía controlada (J). Si se omite, el panel gestiona su propio valor. */
   energyJoules?: number;
-  /** Se llama al cambiar de peldaño (con el nuevo valor en J). */
   onSetEnergy?: (joules: number) => void;
-  /** Estado de carga procedente de la sala. */
   chargeState?: ChargeState;
   onCharge?: () => void;
   onShock?: () => void;
   onAedSelect?: () => void;
-  /** Contenido adicional (raro). */
+  shockDisabled?: boolean;
   children?: ReactNode;
 }
 
@@ -39,7 +36,6 @@ function nextStep(current: number, direction: 1 | -1): number {
   return ENERGY_STEPS[nextIndex];
 }
 
-/** Columna de botonería física (~25%, derecha), siempre visible. */
 export function PhysicalPanel({
   poweredOn,
   onPowerToggle,
@@ -49,6 +45,7 @@ export function PhysicalPanel({
   onCharge,
   onShock,
   onAedSelect,
+  shockDisabled = false,
   children,
 }: PhysicalPanelProps) {
   const [localEnergy, setLocalEnergy] = useState<number>(DEFAULT_ENERGY_JOULES);
@@ -74,13 +71,13 @@ export function PhysicalPanel({
       alignItems: 'center',
       justifyContent: 'center',
       width: '100%',
-      padding: `${spacing.md}px ${spacing.sm}px`,
+      padding: `${spacing.sm}px ${spacing.xs}px`,
       border: 'none',
       borderRadius: radii.md,
       backgroundColor: colors.buttonFace,
       color: colors.buttonText,
       fontFamily: typography.fontFamily,
-      fontSize: typography.fontSize.base,
+      fontSize: typography.fontSize.sm,
       fontWeight: typography.fontWeight.semibold,
       cursor: 'pointer' as const,
     }),
@@ -92,26 +89,27 @@ export function PhysicalPanel({
       data-testid="physical-panel"
       aria-label="Botonera física"
       style={{
-        flexBasis: '25%',
+        flexBasis: '28%',
         flexGrow: 0,
         flexShrink: 0,
         minWidth: 0,
         display: 'flex',
         flexDirection: 'column',
-        gap: spacing.md,
+        gap: spacing.sm,
         backgroundColor: colors.physicalPanel,
         padding: spacing.md,
+        alignItems: 'center',
       }}
     >
       <PowerButton poweredOn={poweredOn} onToggle={onPowerToggle} />
 
-      <div style={{ display: 'flex', gap: spacing.sm }}>
+      <div style={{ display: 'flex', gap: spacing.sm, width: '100%' }}>
         <button
           type="button"
           aria-label="Disminuir energía"
           data-testid="energy-minus"
           onClick={() => changeEnergy(-1)}
-          style={buttonBase}
+          style={{ ...buttonBase, flex: 1, padding: `${spacing.xs}px 0`, fontSize: typography.fontSize.lg }}
         >
           −
         </button>
@@ -120,7 +118,7 @@ export function PhysicalPanel({
           aria-label="Aumentar energía"
           data-testid="energy-plus"
           onClick={() => changeEnergy(1)}
-          style={buttonBase}
+          style={{ ...buttonBase, flex: 1, padding: `${spacing.xs}px 0`, fontSize: typography.fontSize.lg }}
         >
           +
         </button>
@@ -128,17 +126,10 @@ export function PhysicalPanel({
 
       <div
         data-testid="physical-energy"
-        aria-label="Energía seleccionada"
-        style={{
-          textAlign: 'center',
-          color: colors.textPrimary,
-          fontFamily: typography.fontFamily,
-          fontSize: typography.fontSize.lg,
-          fontWeight: typography.fontWeight.bold,
-        }}
-      >
-        {energy} J
-      </div>
+        data-energy={energy}
+        aria-label={`Energía seleccionada: ${energy} J`}
+        style={{ display: 'none' }}
+      />
 
       <button
         type="button"
@@ -149,8 +140,12 @@ export function PhysicalPanel({
         style={{
           ...buttonBase,
           backgroundColor: colors.charge,
-          color: colors.bodyCharcoal,
+          color: colors.chargeTextDark,
           boxShadow: charging ? `0 0 0 2px ${colors.charge}` : 'none',
+          padding: `${spacing.md}px ${spacing.sm}px`,
+          fontSize: typography.fontSize.base,
+          fontWeight: typography.fontWeight.bold,
+          borderRadius: radii.md,
         }}
       >
         {charging ? 'Cargando…' : armed ? 'Cargado' : 'Charge'}
@@ -161,18 +156,28 @@ export function PhysicalPanel({
         aria-label="Shock"
         data-testid="shock-button"
         data-armed={armed ? 'true' : 'false'}
+        data-paddles-rule={shockDisabled ? 'true' : 'false'}
+        disabled={shockDisabled}
         onClick={onShock}
         style={{
-          ...buttonBase,
+          width: layout.shockButtonSize,
+          height: layout.shockButtonSize,
+          borderRadius: '50%',
+          border: 'none',
           backgroundColor: colors.shock,
           color: colors.textPrimary,
-          animation: armed ? 'shock-flash 1s infinite' : 'none',
+          cursor: shockDisabled ? 'not-allowed' : 'pointer',
+          opacity: shockDisabled ? 0.45 : 1,
+          animation: armed && !shockDisabled ? 'shock-flash 1s infinite' : 'none',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          fontSize: 36,
+          lineHeight: 1,
+          boxShadow: armed ? `0 0 12px ${colors.shock}` : effects.buttonShadow,
         }}
       >
-        <span aria-hidden="true" style={{ marginRight: spacing.xs }}>
-          ⚡
-        </span>
-        Shock
+        <span aria-hidden="true">⚡</span>
       </button>
 
       <button
@@ -180,7 +185,12 @@ export function PhysicalPanel({
         aria-label="AED"
         data-testid="aed-button"
         onClick={onAedSelect}
-        style={buttonBase}
+        style={{
+          ...buttonBase,
+          backgroundColor: colors.buttonFace,
+          border: `1px solid ${colors.textMuted}`,
+          padding: `${spacing.sm}px ${spacing.md}px`,
+        }}
       >
         AED
       </button>
@@ -190,25 +200,30 @@ export function PhysicalPanel({
         aria-label="Dial de navegación"
         role="group"
         style={{
-          width: '100%',
-          aspectRatio: '1 / 1',
+          width: layout.dialSize,
+          height: layout.dialSize,
           borderRadius: '50%',
-          backgroundColor: colors.buttonFace,
-          border: `4px solid ${colors.bezel}`,
+          background: effects.dialGradient,
+          border: `6px solid ${colors.dialBorder}`,
+          boxShadow: effects.dialInsetShadow,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          color: colors.textMuted,
-          fontFamily: typography.fontFamily,
-          fontSize: typography.fontSize.sm,
           marginTop: spacing.sm,
         }}
       >
-        OK
+        <div
+          style={{
+            width: 40,
+            height: 40,
+            borderRadius: '50%',
+            border: `2px solid ${colors.buttonText}`,
+            backgroundColor: colors.buttonFace,
+          }}
+        />
       </div>
 
       {children}
-
     </aside>
   );
 }

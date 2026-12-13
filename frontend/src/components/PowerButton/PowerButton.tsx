@@ -5,7 +5,6 @@ export interface PowerButtonProps {
   onToggle: () => void;
 }
 
-/** Botón físico Power (⏻) de la columna derecha. */
 export function PowerButton({ poweredOn, onToggle }: PowerButtonProps) {
   return (
     <button
@@ -30,8 +29,7 @@ export function PowerButton({ poweredOn, onToggle }: PowerButtonProps) {
         cursor: 'pointer',
       }}
     >
-      <span aria-hidden="true">⏻</span>
-      Power
+      <span aria-hidden="true" style={{ fontSize: typography.fontSize.display, lineHeight: 1 }}>⏻</span>
     </button>
   );
 }

@@ -6,16 +6,15 @@ export interface SignalSourceProps {
   gain?: string;
 }
 
-/** Indicador de fuente de señal y ganancia (`Elect`/`Parche`/`Palas` + `x2`). */
 export function SignalSource({ accessory, gain = 'x2' }: SignalSourceProps) {
   return (
     <span
       data-testid="signal-source"
       aria-label={`Fuente de señal ${accessory}, ganancia ${gain}`}
       style={{
-        color: colors.statusBarText,
+        color: colors.ecg,
         fontFamily: typography.fontFamily,
-        fontSize: typography.fontSize.base,
+        fontSize: typography.fontSize.xs,
         fontWeight: typography.fontWeight.medium,
       }}
     >

@@ -17,7 +17,7 @@ export function ResuscitationTimer({ poweredOn }: ResuscitationTimerProps) {
       data-testid="resuscitation-timer"
       style={{
         color: colors.statusBarText,
-        fontSize: typography.fontSize.lg,
+        fontSize: typography.fontSize.xl,
         fontWeight: typography.fontWeight.bold,
         fontVariantNumeric: 'tabular-nums',
       }}

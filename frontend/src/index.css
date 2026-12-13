@@ -16,7 +16,7 @@ body,
 
 body {
   margin: 0;
-  background-color: var(--corsim-screen-background, transparent);
+  background-color: var(--corsim-desk-background, var(--corsim-screen-background, transparent));
 }
 
 @keyframes shock-flash {

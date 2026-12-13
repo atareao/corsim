@@ -1,68 +1,45 @@
 /**
  * Design tokens — ÚNICO módulo compartido de estilo del frontend.
- *
- * Paleta base tomada de las fotos del equipo en `docs/referencia/`
- * (Mindray BeneHeart D30): fondo de pantalla azul muy oscuro, ECG verde,
- * SpO2/plet cian, Resp amarillo, botón Charge amarillo y botón Shock naranja.
- * La fidelidad fina se ajusta pantalla a pantalla contra esas fotos.
  */
 export const colors = {
-  /** Fondo de la pantalla táctil (azul muy oscuro, casi negro). */
   screenBackground: '#0a1420',
-  /** Pantalla apagada. */
   screenOff: '#000000',
-  /** Panel de terapia (DEA/Manual/Marcap) sobre la pantalla. */
   therapyPanel: '#12233a',
-  /** Alias histórico de therapyPanel. */
   screenPanel: '#12233a',
-  /** Barra de estado superior. */
   statusBar: '#2b4a7a',
-  /** Texto/iconos sobre la barra de estado. */
   statusBarText: '#e8eef5',
-  /** Banner informativo neutro. */
   bannerInfoBg: '#1e3a5f',
-  /** Banner de alerta crítica. */
   bannerCriticalBg: '#d62b2b',
-  /** Carcasa del equipo. */
   bodyCharcoal: '#23272e',
-  /** Bezel / marco de la pantalla. */
   bezel: '#14171c',
-  /** Columna de botonería física. */
   physicalPanel: '#1a1f27',
-  /** Trazado y etiqueta ECG (verde). */
   ecg: '#39ff88',
-  /** Trazado y etiqueta SpO2 / pletismografía (cian). */
   spo2: '#37d6e0',
-  /** Trazado y etiqueta Resp (amarillo). */
   resp: '#ffe14d',
-  /** Botón físico Charge (amarillo). */
   charge: '#e8c33a',
-  /** Botón físico Shock (naranja). */
   shock: '#f07a20',
-  /** Cara de botón físico neutro. */
   buttonFace: '#3a3f47',
-  /** Texto de botón físico. */
   buttonText: '#f2f5f8',
-  /** Texto principal sobre fondos oscuros. */
   textPrimary: '#e8eef5',
-  /** Texto secundario / atenuado. */
   textMuted: '#8fa3b8',
-  /** Alerta crítica. */
   alarmCritical: '#d62b2b',
-  /** Alias de alarmCritical. */
   alarmRed: '#d62b2b',
   alarmYellow: '#ffd60a',
   success: '#30d158',
+  deskBackground: '#3a3d44',
+  chassisStrip: '#bfc3c8',
+  badgeOrange: '#ff8c2a',
+  tabPeach: '#ffb27a',
+  chargeTextDark: '#1a1a1a',
+  dialLight: '#5a6068',
+  dialDark: '#22262c',
+  dialBorder: '#2a2e34',
 } as const;
 
 export type ColorTokens = typeof colors;
 export type ColorTokenName = keyof ColorTokens;
 
 export const typography = {
-  /**
-   * Familia sans condicionada (sin descargar fuentes): se usa si está
-   * disponible en el sistema; si no, cae a Roboto Condensed / sans-serif.
-   */
   fontFamily:
     '"Barlow Semi Condensed", "Roboto Condensed", system-ui, sans-serif',
   fontSize: {
@@ -102,17 +79,62 @@ export const radii = {
   sm: 4,
   md: 8,
   lg: 16,
+  round: '50%',
 } as const;
 
 export type RadiiTokens = typeof radii;
 export type RadiiName = keyof RadiiTokens;
 
-/** Objeto completo de design tokens, para consumo directo por componentes. */
+export const layout = {
+  waveformHeight: 120,
+  waveformCanvasHeight: 160,
+  waveformWidth: 800,
+  waveformLineWidth: 2,
+  overlayRWaveLineWidth: 1,
+  overlayPacingLineWidth: 2,
+  brandLetterSpacing: 1,
+  gaugeWidth: 160,
+  gaugeHeight: 100,
+  gaugeStrokeWidth: 10,
+  gaugeLabelFontSize: 20,
+  gaugeUnitFontSize: 10,
+  opacityDisabled: 0.45,
+  opacitySoft: 0.7,
+  opacityPadFill: 0.85,
+  waveformRowHeightEcg: 110,
+  waveformRowHeightPleth: 52,
+  waveformRowHeightResp: 64,
+  vitalNumericWidth: 92,
+  vitalValueFontSize: 28,
+  vitalLimitsFontSize: 10,
+  shockButtonSize: 88,
+  dialSize: 96,
+  speakerDotSpacing: 6,
+} as const;
+
+export type LayoutTokens = typeof layout;
+
+export const effects = {
+  therapyPanelGradient: 'linear-gradient(180deg, #1a4a6e 0%, #0d2d4a 60%, #0a2238 100%)',
+  therapyPanelGradientAlt: 'linear-gradient(180deg, #1b5a80 0%, #103a5a 100%)',
+  quickActionTherapyGradient: 'linear-gradient(180deg, #e09a2f 0%, #c0701a 100%)',
+  statusBarGradient: 'linear-gradient(180deg, rgba(60,90,140,0.95) 0%, rgba(43,74,122,0.85) 100%)',
+  chassisStripPattern:
+    'radial-gradient(circle, rgba(0,0,0,0.35) 1px, transparent 1.6px)',
+  dialGradient:
+    'radial-gradient(circle at 40% 40%, #5a6068 0%, #3a3f47 45%, #22262c 100%)',
+  chassisShadow: '0 8px 32px rgba(0,0,0,0.5)',
+  buttonShadow: '0 2px 6px rgba(0,0,0,0.4)',
+  dialInsetShadow: 'inset 0 2px 4px rgba(255,255,255,0.1), 0 3px 8px rgba(0,0,0,0.5)',
+} as const;
+
 export const tokens = {
   colors,
   typography,
   spacing,
   radii,
+  layout,
+  effects,
 } as const;
 
 export type DesignTokens = typeof tokens;
