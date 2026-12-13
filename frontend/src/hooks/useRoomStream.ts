@@ -9,9 +9,11 @@ import type { ServerEvent } from '../generated/ServerEvent';
 
 export type ConnectionState = 'connecting' | 'open' | 'error';
 
-/** Buffer de muestras de onda (ventana deslizante acotada). */
+/** Buffer de muestras de onda (ventana deslizante acotada, 3 señales alineadas). */
 export interface WaveBuffer {
   ecg: number[];
+  pleth: number[];
+  resp: number[];
   startTick: number;
   sampleRateHz: number;
   /** Marcas de onda R por muestra (Sync cardioversión); alineado con `ecg`. */
@@ -106,12 +108,14 @@ function reducer(current: RoomStreamState, action: Action): RoomStreamState {
 }
 
 function emptyWaveBuffer(): WaveBuffer {
-  return { ecg: [], startTick: 0, sampleRateHz: 100, rWaveMarks: [], pacingSpikes: [] };
+  return { ecg: [], pleth: [], resp: [], startTick: 0, sampleRateHz: 100, rWaveMarks: [], pacingSpikes: [] };
 }
 
 function appendWave(
   buffer: WaveBuffer,
   ecg: number[],
+  pleth: number[],
+  resp: number[],
   rWaveMarks: boolean[],
   pacingSpikes: number[],
   startTick: number,
@@ -119,14 +123,20 @@ function appendWave(
 ): WaveBuffer {
   const marks = rWaveMarks.length === ecg.length ? rWaveMarks : ecg.map((_, i) => rWaveMarks[i] ?? false);
   const spikes = pacingSpikes.length === ecg.length ? pacingSpikes : ecg.map((_, i) => pacingSpikes[i] ?? 0);
-  const merged = buffer.ecg.length === 0 ? ecg.slice() : buffer.ecg.concat(ecg);
+  const mergedEcg = buffer.ecg.length === 0 ? ecg.slice() : buffer.ecg.concat(ecg);
+  const overflow = mergedEcg.length - MAX_WAVE_SAMPLES;
+  const cap = <T,>(values: T[]) => (overflow > 0 ? values.slice(overflow) : values);
   const mergedMarks = buffer.rWaveMarks.length === 0 ? marks.slice() : buffer.rWaveMarks.concat(marks);
   const mergedSpikes = buffer.pacingSpikes.length === 0 ? spikes.slice() : buffer.pacingSpikes.concat(spikes);
-  const overflow = merged.length - MAX_WAVE_SAMPLES;
-  const ecgCapped = overflow > 0 ? merged.slice(overflow) : merged;
-  const marksCapped = overflow > 0 ? mergedMarks.slice(overflow) : mergedMarks;
-  const spikesCapped = overflow > 0 ? mergedSpikes.slice(overflow) : mergedSpikes;
-  return { ecg: ecgCapped, startTick, sampleRateHz, rWaveMarks: marksCapped, pacingSpikes: spikesCapped };
+  return {
+    ecg: cap(mergedEcg),
+    pleth: cap(buffer.pleth.length === 0 ? pleth.slice() : buffer.pleth.concat(pleth)),
+    resp: cap(buffer.resp.length === 0 ? resp.slice() : buffer.resp.concat(resp)),
+    startTick,
+    sampleRateHz,
+    rWaveMarks: cap(mergedMarks),
+    pacingSpikes: cap(mergedSpikes),
+  };
 }
 
 function defaultFactory(url: string): EventSourceLike {
@@ -264,6 +274,8 @@ export function useRoomStream(
         waveBufferRef.current = appendWave(
           waveBufferRef.current,
           parsed.ecg,
+          parsed.pleth ?? [],
+          parsed.resp ?? [],
           parsed.rWaveMarks ?? [],
           parsed.pacingSpikes ?? [],
           Number(parsed.startTick),

@@ -56,4 +56,12 @@ pacerState: PacerStateView | null,
 /**
  * Alarm limits (single source of truth).
  */
-alarmLimits: AlarmLimits, };
+alarmLimits: AlarmLimits, 
+/**
+ * Peripheral oxygen saturation in percent (0 = not measurable).
+ */
+spo2Percent: number, 
+/**
+ * Respiratory rate in breaths per minute.
+ */
+respRpm: number, };

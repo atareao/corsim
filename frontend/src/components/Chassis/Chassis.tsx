@@ -20,6 +20,10 @@ export interface ChassisProps {
   onShock?: () => void;
   onAedSelect?: () => void;
   shockDisabled?: boolean;
+  /** Estado de encendido controlado externamente (para propagar a trazados). */
+  poweredOn?: boolean;
+  /** Callback al cambiar el estado de encendido. */
+  onPowerToggle?: () => void;
 }
 
 export function Chassis({
@@ -33,9 +37,16 @@ export function Chassis({
   onShock,
   onAedSelect,
   shockDisabled = false,
+  poweredOn: controlledPoweredOn,
+  onPowerToggle,
 }: ChassisProps) {
-  const [poweredOn, setPoweredOn] = useState(false);
+  const [internalPoweredOn, setInternalPoweredOn] = useState(false);
   const room = useOptionalRoomState();
+
+  // Controlled vs uncontrolled pattern
+  const isControlled = controlledPoweredOn !== undefined;
+  const poweredOn = isControlled ? controlledPoweredOn : internalPoweredOn;
+  const handlePowerToggle = isControlled ? onPowerToggle ?? (() => {}) : () => setInternalPoweredOn((on) => !on);
 
   const source: Accessory = accessory ?? room?.state?.accessory ?? 'Elect';
   const energy = energyJoules ?? room?.state?.energy.joules;
@@ -138,7 +149,7 @@ export function Chassis({
 
           <PhysicalPanel
             poweredOn={poweredOn}
-            onPowerToggle={() => setPoweredOn((on) => !on)}
+            onPowerToggle={handlePowerToggle}
             energyJoules={energy}
             onSetEnergy={onSetEnergy}
             chargeState={charge}

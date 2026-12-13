@@ -128,6 +128,16 @@ impl Rhythm {
             Self::Pea => 60,
         }
     }
+
+    /// Respiratory rate in rpm for this rhythm.
+    /// Only perfusing rhythms (has_pulse) have a respiratory rate > 0.
+    #[must_use]
+    pub fn resp_rpm(self) -> u16 {
+        match self {
+            Self::Sinusal => 14,
+            Self::Fv | Self::Tv | Self::Asistolia | Self::Pea => 0,
+        }
+    }
 }
 
 /// Therapy/accessory source for defibrillation.
@@ -539,34 +549,26 @@ impl SimEngine {
     }
 
     /// Current patient vitals (single source of truth for the server).
+    ///
+    /// HR is the rhythm nominal rate; SpO2/Resp follow perfusion
+    /// (`Rhythm::has_pulse`): only Sinusal is measurable, every other
+    /// rhythm reports 0 (not measurable), matching the flat pleth/resp
+    /// waveform buffers.
     #[must_use]
     pub fn vitals(&self) -> Vitals {
-        match self.rhythm {
-            Rhythm::Sinusal => Vitals {
-                hr_ppm: 75,
-                spo2_percent: 98,
-                resp_rpm: 16,
-            },
-            Rhythm::Fv => Vitals {
-                hr_ppm: 0,
+        let hr_ppm = self.rhythm.nominal_rate_ppm();
+        if self.rhythm.has_pulse() {
+            Vitals {
+                hr_ppm,
+                spo2_percent: 97,
+                resp_rpm: self.rhythm.resp_rpm(),
+            }
+        } else {
+            Vitals {
+                hr_ppm,
                 spo2_percent: 0,
                 resp_rpm: 0,
-            },
-            Rhythm::Tv => Vitals {
-                hr_ppm: 180,
-                spo2_percent: 85,
-                resp_rpm: 25,
-            },
-            Rhythm::Asistolia => Vitals {
-                hr_ppm: 0,
-                spo2_percent: 0,
-                resp_rpm: 0,
-            },
-            Rhythm::Pea => Vitals {
-                hr_ppm: 60,
-                spo2_percent: 92,
-                resp_rpm: 20,
-            },
+            }
         }
     }
 
@@ -798,6 +800,35 @@ impl SimEngine {
         out
     }
 
+    /// Generates a plethysmography (SpO2/Plet) buffer of `samples` starting at the current time.
+    ///
+    /// The buffer is a pure function of the current engine state and does not
+    /// advance simulation time. Produces a pulsatile waveform for perfusing rhythms
+    /// and a flat line when there is no pulse.
+    #[must_use]
+    pub fn pleth_buffer(&self, samples: usize) -> Vec<f64> {
+        let mut out = Vec::with_capacity(samples);
+        for i in 0..samples {
+            let t = (self.time_ticks as f64 + i as f64) * TICK_SECS;
+            out.push(self.pleth_sample_at(t));
+        }
+        out
+    }
+
+    /// Generates a respiration (Resp) buffer of `samples` starting at the current time.
+    ///
+    /// The buffer is a pure function of the current engine state and does not
+    /// advance simulation time. Produces a slow periodic waveform at respiratory rate.
+    #[must_use]
+    pub fn resp_buffer(&self, samples: usize) -> Vec<f64> {
+        let mut out = Vec::with_capacity(samples);
+        for i in 0..samples {
+            let t = (self.time_ticks as f64 + i as f64) * TICK_SECS;
+            out.push(self.resp_sample_at(t));
+        }
+        out
+    }
+
     fn ecg_sample_at(&self, t: f64) -> f64 {
         match self.rhythm {
             Rhythm::Asistolia => 0.0,
@@ -806,6 +837,27 @@ impl SimEngine {
             Rhythm::Tv => clamp_sample(tv_wave(t, 180.0)),
             Rhythm::Fv => clamp_sample(vf_wave(t)),
         }
+    }
+
+    fn pleth_sample_at(&self, t: f64) -> f64 {
+        // Pletismografía: pulso periódico sincronizado con el latido cuando hay perfusión.
+        // Solo Sinusal tiene pulso (has_pulse); el resto -> línea plana.
+        if !self.rhythm.has_pulse() {
+            return 0.0;
+        }
+        let bpm = f64::from(self.rhythm.nominal_rate_ppm());
+        clamp_sample(pleth_wave(t, bpm))
+    }
+
+    fn resp_sample_at(&self, t: f64) -> f64 {
+        // Respiración: sinusoide lenta solo cuando hay perfusión (has_pulse).
+        let resp_rpm = self.rhythm.resp_rpm();
+        if resp_rpm == 0 {
+            return 0.0;
+        }
+        let freq_hz = f64::from(resp_rpm) / 60.0;
+        let amplitude = 0.5;
+        clamp_sample(amplitude * (2.0 * PI * freq_hz * t).sin())
     }
 }
 
@@ -835,6 +887,17 @@ fn tv_wave(t: f64, bpm: f64) -> f64 {
     let main = (2.0 * PI * phase).sin();
     let harmonic = 0.25 * (4.0 * PI * phase).sin();
     1.2 * (main + harmonic)
+}
+
+fn pleth_wave(t: f64, bpm: f64) -> f64 {
+    // Pletismografía: onda de pulso simplificada (sistólica + diástica + notch)
+    let freq = bpm / 60.0;
+    let phase = (t * freq).fract();
+    // Morfología tipo pulso arterial: subida rápida, pico, notch dicroto, descenso
+    let systolic = 1.0 * gaussian(phase, 0.15, 0.04);
+    let diastolic = 0.3 * gaussian(phase, 0.45, 0.08);
+    let notch = -0.15 * gaussian(phase, 0.35, 0.02);
+    systolic + diastolic + notch
 }
 
 fn vf_wave(t: f64) -> f64 {
@@ -1350,14 +1413,15 @@ mod tests {
         let vitals = eng.vitals();
         assert_eq!(
             (vitals.hr_ppm, vitals.spo2_percent, vitals.resp_rpm),
-            (75, 98, 16)
+            (75, 97, 14)
         );
 
         eng.set_rhythm(Rhythm::Tv);
         let vitals = eng.vitals();
+        // TV has no pulse: HR is measurable, SpO2/Resp are not (0).
         assert_eq!(
             (vitals.hr_ppm, vitals.spo2_percent, vitals.resp_rpm),
-            (180, 85, 25)
+            (180, 0, 0)
         );
 
         eng.set_rhythm(Rhythm::Asistolia);
@@ -1511,5 +1575,206 @@ mod tests {
 
         eng.set_accessory(Accessory::Palas);
         assert!(eng.pacer_state().ecg_electrodes_warning);
+    }
+
+    #[test]
+    fn pleth_buffer_sinus_is_periodic_bounded_and_non_constant() {
+        let mut eng = SimEngine::new();
+        eng.set_rhythm(Rhythm::Sinusal);
+        let buf = eng.pleth_buffer(500);
+        // Acotado
+        assert!(buf.iter().all(|v| v.is_finite() && *v >= -2.0 && *v <= 2.0));
+        // No constante
+        let min = buf.iter().copied().fold(f64::INFINITY, f64::min);
+        let max = buf.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+        assert!(max - min > 0.1, "sinus pleth should not be constant");
+        // Periódico a frecuencia cardiaca (~75 ppm => ~1.25 Hz => periodo ~80 ticks @ 100 Hz)
+        assert!(
+            is_periodic(&buf, 70, 90, 0.15),
+            "expected periodic sinus pleth waveform"
+        );
+    }
+
+    #[test]
+    fn pleth_buffer_asystole_is_flat() {
+        let mut eng = SimEngine::new();
+        eng.set_rhythm(Rhythm::Asistolia);
+        let buf = eng.pleth_buffer(500);
+        assert!(buf.iter().all(|v| approx_eq(*v, 0.0, 1e-9)));
+    }
+
+    #[test]
+    fn resp_buffer_is_periodic_bounded_and_slower_than_cardiac() {
+        let mut eng = SimEngine::new();
+        eng.set_rhythm(Rhythm::Sinusal);
+        let buf = eng.resp_buffer(1000);
+        // Acotado
+        assert!(buf.iter().all(|v| v.is_finite() && *v >= -2.0 && *v <= 2.0));
+        // No constante
+        let min = buf.iter().copied().fold(f64::INFINITY, f64::min);
+        let max = buf.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+        assert!(max - min > 0.05, "resp should not be constant");
+        // Frecuencia respiratoria inferior a cardiaca: ~12-16 rpm => 0.2-0.27 Hz => periodo > 300 ticks @ 100 Hz
+        assert!(
+            is_periodic(&buf, 300, 500, 0.1),
+            "expected slow periodic respiration waveform"
+        );
+    }
+
+    #[test]
+    fn vitals_sinus_returns_spo2_90_100_and_positive_rpm() {
+        let mut eng = SimEngine::new();
+        eng.set_rhythm(Rhythm::Sinusal);
+        let v = eng.vitals();
+        assert!(
+            (90..=100).contains(&v.spo2_percent),
+            "SpO2 should be 90-100 in sinus"
+        );
+        assert!(v.resp_rpm > 0, "resp_rpm should be positive in sinus");
+    }
+
+    #[test]
+    fn vitals_asystole_returns_spo2_zero() {
+        let mut eng = SimEngine::new();
+        eng.set_rhythm(Rhythm::Asistolia);
+        let v = eng.vitals();
+        assert_eq!(
+            v.spo2_percent, 0,
+            "SpO2 should be 0 (not measurable) in asystole"
+        );
+        assert_eq!(v.resp_rpm, 0, "resp_rpm should be 0 in asystole");
+    }
+
+    #[test]
+    fn pleth_buffer_fv_is_flat() {
+        let mut eng = SimEngine::new();
+        eng.set_rhythm(Rhythm::Fv);
+        let buf = eng.pleth_buffer(500);
+        assert!(buf.iter().all(|v| approx_eq(*v, 0.0, 1e-9)));
+    }
+
+    #[test]
+    fn pleth_buffer_tv_is_flat() {
+        let mut eng = SimEngine::new();
+        eng.set_rhythm(Rhythm::Tv);
+        let buf = eng.pleth_buffer(500);
+        assert!(buf.iter().all(|v| approx_eq(*v, 0.0, 1e-9)));
+    }
+
+    #[test]
+    fn pleth_buffer_pea_is_flat() {
+        let mut eng = SimEngine::new();
+        eng.set_rhythm(Rhythm::Pea);
+        let buf = eng.pleth_buffer(500);
+        assert!(buf.iter().all(|v| approx_eq(*v, 0.0, 1e-9)));
+    }
+
+    #[test]
+    fn resp_buffer_non_perfusing_is_flat() {
+        for rhythm in [Rhythm::Fv, Rhythm::Tv, Rhythm::Pea, Rhythm::Asistolia] {
+            let mut eng = SimEngine::new();
+            eng.set_rhythm(rhythm);
+            let buf = eng.resp_buffer(1000);
+            assert!(
+                buf.iter().all(|v| approx_eq(*v, 0.0, 1e-9)),
+                "rhythm {rhythm:?} should have flat resp"
+            );
+        }
+    }
+
+    #[test]
+    fn vitals_fv_returns_spo2_zero_and_rpm_zero() {
+        let mut eng = SimEngine::new();
+        eng.set_rhythm(Rhythm::Fv);
+        let v = eng.vitals();
+        assert_eq!(v.spo2_percent, 0, "FV should have SpO2 0");
+        assert_eq!(v.resp_rpm, 0, "FV should have resp_rpm 0");
+    }
+
+    #[test]
+    fn vitals_tv_returns_spo2_zero_and_rpm_zero() {
+        let mut eng = SimEngine::new();
+        eng.set_rhythm(Rhythm::Tv);
+        let v = eng.vitals();
+        assert_eq!(v.spo2_percent, 0, "TV should have SpO2 0");
+        assert_eq!(v.resp_rpm, 0, "TV should have resp_rpm 0");
+    }
+
+    #[test]
+    fn vitals_pea_returns_spo2_zero_and_rpm_zero() {
+        let mut eng = SimEngine::new();
+        eng.set_rhythm(Rhythm::Pea);
+        let v = eng.vitals();
+        assert_eq!(v.spo2_percent, 0, "PEA should have SpO2 0");
+        assert_eq!(v.resp_rpm, 0, "PEA should have resp_rpm 0");
+    }
+
+    #[test]
+    fn pleth_buffer_does_not_advance_time() {
+        let mut eng = SimEngine::new();
+        eng.set_rhythm(Rhythm::Sinusal);
+        let before = eng.time_ticks();
+        let _ = eng.pleth_buffer(100);
+        let after = eng.time_ticks();
+        assert_eq!(before, after, "pleth_buffer must not advance time_ticks");
+    }
+
+    #[test]
+    fn resp_buffer_does_not_advance_time() {
+        let mut eng = SimEngine::new();
+        eng.set_rhythm(Rhythm::Sinusal);
+        let before = eng.time_ticks();
+        let _ = eng.resp_buffer(100);
+        let after = eng.time_ticks();
+        assert_eq!(before, after, "resp_buffer must not advance time_ticks");
+    }
+
+    #[test]
+    fn vitals_does_not_advance_time() {
+        let mut eng = SimEngine::new();
+        eng.set_rhythm(Rhythm::Sinusal);
+        let before = eng.time_ticks();
+        let _ = eng.vitals();
+        let after = eng.time_ticks();
+        assert_eq!(before, after, "vitals must not advance time_ticks");
+    }
+
+    #[test]
+    fn deterministic_engines_produce_identical_pleth_buffers() {
+        let mut a = SimEngine::new();
+        let mut b = SimEngine::new();
+        a.set_rhythm(Rhythm::Sinusal);
+        b.set_rhythm(Rhythm::Sinusal);
+        a.tick_n(50);
+        b.tick_n(50);
+        let buf_a = a.pleth_buffer(200);
+        let buf_b = b.pleth_buffer(200);
+        assert_eq!(buf_a, buf_b);
+    }
+
+    #[test]
+    fn deterministic_engines_produce_identical_resp_buffers() {
+        let mut a = SimEngine::new();
+        let mut b = SimEngine::new();
+        a.set_rhythm(Rhythm::Sinusal);
+        b.set_rhythm(Rhythm::Sinusal);
+        a.tick_n(50);
+        b.tick_n(50);
+        let buf_a = a.resp_buffer(200);
+        let buf_b = b.resp_buffer(200);
+        assert_eq!(buf_a, buf_b);
+    }
+
+    #[test]
+    fn deterministic_engines_produce_identical_vitals() {
+        let mut a = SimEngine::new();
+        let mut b = SimEngine::new();
+        a.set_rhythm(Rhythm::Sinusal);
+        b.set_rhythm(Rhythm::Sinusal);
+        a.tick_n(50);
+        b.tick_n(50);
+        let v_a = a.vitals();
+        let v_b = b.vitals();
+        assert_eq!(v_a, v_b);
     }
 }
