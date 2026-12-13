@@ -79,7 +79,7 @@ export function MonitorPage({ sessionId, eventSourceFactory, fetchFn, createSess
       eventSourceFactory={eventSourceFactory}
       fetchFn={fetchFn}
     >
-      <MonitorScreen />
+      <MonitorScreen sessionId={effectiveSessionId} />
     </RoomProvider>
   );
 }
@@ -102,7 +102,7 @@ function serverModeFromUi(mode: UiTherapyMode): ServerTherapyMode {
  * chargeState de la sala, aplica feedback optimista transitorio de energía
  * (el estado del servidor manda al llegar) y despacha comandos.
  */
-function MonitorScreen() {
+function MonitorScreen({ sessionId }: { sessionId: string }) {
   const { state, alarms: serverAlarms, alarmLimits } = useRoomState();
   const orientation = useOrientation();
   const isPortrait = orientation === 'portrait';
@@ -233,6 +233,8 @@ function MonitorScreen() {
 
   return (
     <Chassis
+      instructorHref={`/instructor?session=${encodeURIComponent(sessionId)}`}
+      instructorSessionId={sessionId}
       accessory={accessory}
       alert={alert}
       energyJoules={energyJoules}

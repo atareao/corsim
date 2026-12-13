@@ -3,26 +3,31 @@
 _Actualizado: 2026-12-13_
 
 ## Estado
-Fases 1–6 mergeadas en `development`. Fase 7 (modos clínicos DEA/Manual/Marcap + alarmas reales) **implementada en `feature/therapy-modes`** (PR #16 a `development`). Layout **responsive full-screen para tablet** implementado en `feature/responsive-layout` (PR apilada sobre #16, issue #17). CI/`just check` verde.
+Fases 1–6 mergeadas en `development`. Fase 7 (modos clínicos DEA/Manual/Marcap + alarmas reales) en `feature/therapy-modes` (PR #16). Layout **responsive full-screen** en `feature/responsive-layout` (PR apilada, issue #17). Fase 8 (**panel de instructor**) implementada en `feature/instructor-panel` (issue #19, PR apilada sobre #18). CI/`just check` verde.
 - Fase 1 scaffold (#2/#3) · Fase 2 sim-core (#4/#5) · Fase 3 store (#6/#7) · Fase 4 server SSE (#8/#9) · Fase 5 UI chasis (#11/#12) · Fase 6 waveforms-vitals (#13/#14) · Fase 7 therapy-modes (issue #15).
 
 ## Specs vivas (openspec/specs/)
-- `scaffolding-toolchain` (6) · `simulation-core` (16) · `persistence-store` (6) · `realtime-server` (14) · `ui-chassis` (22) · `waveform-rendering` (6) · `clinical-logic` (6).
+- `scaffolding-toolchain` (6) · `simulation-core` (17) · `persistence-store` (6) · `realtime-server` (15) · `ui-chassis` (22) · `waveform-rendering` (6) · `clinical-logic` (6) · `instructor-panel` (6).
 
 ## Arquitectura
 - `backend/` workspace Rust: `sim-core` (puro/determinista; ECG+Plet+Resp+vitales; terapia `dea/manual/pacer/audio`), `protocol` (serde+ts-rs → `frontend/src/generated/`), `store` (sqlx/SQLite), `server` (axum; SSE + POST; `RoomActor` por sala, tick 40 ms / 4 muestras @100 Hz; alarmas y límites por protocolo).
-- `frontend/` Vite+React 19+antd 6+TS 5.9.3. Chasis + trazados uPlot + paneles DEA/Manual/Pacer + alarmas reales. Rutas `/` y `/instructor` (placeholder).
+- `frontend/` Vite+React 19+antd 6+TS 5.9.3. Chasis + trazados uPlot + paneles DEA/Manual/Pacer + alarmas reales. Rutas `/` (monitor) y `/instructor` (panel de instructor).
 - `just check` verde; CI en `.github/workflows/ci.yml`. Detalle: `docs/ui-chassis.md`, `docs/waveforms-vitals.md`, `docs/therapy-modes.md`.
 - **Fidelidad visual D30** (iteración 2 tras revisión contra `docs/referencia/`) y **bootstrap de sesión** en el frontend (la vista `/` crea la sesión sola) ya aplicados en la rama/PR #16.
-- **Responsive full-screen** (`docs/responsive-layout.md`): chasis full-viewport por defecto (apaisado botonería derecha / vertical abajo), targets ≥44px, safe-area, `ResizeObserver` en uPlot y modo réplica opcional (off). Botonera **centrada <100%** (Power 50%, −/+ 68%, Charge/AED 58%, dial 70%) y **dock vertical en rejilla** (2 col, ~200px) con trazados legibles. Rama `feature/responsive-layout`.
+- **Responsive full-screen** (`docs/responsive-layout.md`): chasis full-viewport por defecto (apaisado botonería derecha / vertical abajo), targets ≥44px, safe-area, `ResizeObserver` en uPlot y modo réplica opcional (off). Botonera **centrada <100%** y **dock vertical en rejilla** (2 col, ~200px). Rama `feature/responsive-layout`.
+- **Panel de instructor** (`docs/instructor-panel.md`): `/instructor?session=<id>` con rol `instructor` (misma sesión que el monitor). Ritmo/accesorio (`SetRhythm`/`SetAccessory`), impedancia (`SetImpedance`, instructor-only, 0..=300 Ω), eventos de rescate (`LogEvent`) y resumen + descarga **JSON/CSV**. Backend: `ManualEngine::set_impedance` + `ClientCommand::SetImpedance`. Rama `feature/instructor-panel` (issue #19).
 
 ## Comandos
 - Backend (desde `backend/`): `cargo test --workspace`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo fmt --check`.
 - Frontend (desde `frontend/`): `pnpm install`, `pnpm dev`, `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build`.
 - Raíz: `just check`, `just --list`.
 
-## Tarea pendiente — Fase 8 (panel de instructor)
-Panel de control remoto (separado o /instructor): cambiar ritmo en vivo (Sinusal, FV, TV, Asistolia, PEA), simular conexión/desconexión de accesorios e impedancia mala, y exportar resumen de rescate (timeline: power-on, fármacos, cada shock con julios+modo, marcapasos). Flujo: issue propio → `openspec new change` → gate spec → TDD → PR a `development`.
+## Estado de tareas
+Fases 1–8 completadas. Fase 8 (panel de instructor) en `feature/instructor-panel` (issue #19), PR a `development` (apilada sobre #18). Pendiente: mergear #16→#18→#19 y archivar el change (`openspec/changes/instructor-panel`).
+
+## Próximos pasos / follow-ups
+- Retargetear PRs #18 y #19 a `development` cuando se fusione la base.
+- Menores: contraste de botones antd sobre fondo oscuro; impedancia solo visible en modo Manual; literales geométricos residuales; instalación PWA/fullscreen real.
 
 ## Convenciones (no negociables)
 - SDD (OpenSpec) + TDD estricto con **evidencia RED** por requisito.

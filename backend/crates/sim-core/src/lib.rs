@@ -730,6 +730,13 @@ impl SimEngine {
         self.manual_engine.set_sync(sync);
     }
 
+    /// Sets manual impedance (validated against range 0..=300 Ω).
+    ///
+    /// Delegates to the manual engine; returns error without state change if out of range.
+    pub fn set_impedance(&mut self, ohm: u16) -> Result<(), therapy::manual::ImpedanceOutOfRange> {
+        self.manual_engine.set_impedance(ohm)
+    }
+
     /// Sets pacer mode.
     pub fn set_pacer_mode_therapy(&mut self, mode: therapy::pacer::PacerMode) {
         self.pacer_engine.set_mode(mode);
@@ -1495,6 +1502,22 @@ mod tests {
         assert!(eng.set_manual_energy(4).is_err());
         assert!(eng.set_manual_energy(15).is_err());
         assert!(eng.set_manual_energy(400).is_err());
+    }
+
+    #[test]
+    fn manual_impedance_configurable_via_sim_engine() {
+        let mut eng = SimEngine::new();
+        eng.set_therapy_mode(TherapyMode::Manual);
+        assert_eq!(eng.manual_state().impedance_ohm, 51);
+
+        eng.set_impedance(250).unwrap();
+        assert_eq!(eng.manual_state().impedance_ohm, 250);
+
+        assert!(eng.set_impedance(0).is_ok());
+        assert_eq!(eng.manual_state().impedance_ohm, 0);
+
+        assert!(eng.set_impedance(301).is_err());
+        assert_eq!(eng.manual_state().impedance_ohm, 0);
     }
 
     #[test]

@@ -71,4 +71,8 @@ outputMa: number, } | { "type": "setPacerEnabled",
 /**
  * Whether pacer is enabled.
  */
-enabled: boolean, };
+enabled: boolean, } | { "type": "setImpedance", 
+/**
+ * Patient impedance in ohms.
+ */
+ohm: number, };

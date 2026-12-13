@@ -608,6 +608,13 @@ pub enum ClientCommand {
         /// Whether pacer is enabled.
         enabled: bool,
     },
+    /// Set manual defibrillation impedance (instructor only).
+    ///
+    /// Valid range 0..=300 Ω; `0` = open circuit / bad contact.
+    SetImpedance {
+        /// Patient impedance in ohms.
+        ohm: u16,
+    },
 }
 
 /// Snapshot of the room state broadcast to every subscriber.
@@ -1044,12 +1051,22 @@ mod tests {
             ClientCommand::SetPacerRate { rate_ppm: 70 },
             ClientCommand::SetPacerOutput { output_ma: 50 },
             ClientCommand::SetPacerEnabled { enabled: true },
+            ClientCommand::SetImpedance { ohm: 250 },
         ];
         for cmd in cmds {
             let json = serde_json::to_string(&cmd).expect("serialize command");
             let back: ClientCommand = serde_json::from_str(&json).expect("deserialize command");
             assert_eq!(back, cmd, "roundtrip for {json}");
         }
+    }
+
+    #[test]
+    fn set_impedance_serializes_as_set_impedance_tag() {
+        let cmd = ClientCommand::SetImpedance { ohm: 250 };
+        let json = serde_json::to_string(&cmd).expect("serialize SetImpedance");
+        assert_eq!(json, r#"{"type":"setImpedance","ohm":250}"#);
+        let back: ClientCommand = serde_json::from_str(&json).expect("deserialize SetImpedance");
+        assert_eq!(back, cmd);
     }
 
     #[test]

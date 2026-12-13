@@ -551,6 +551,19 @@ async fn handle_command(
             engine.set_manual_sync(sync);
             make_state_event(engine, *accessory)
         }
+        ClientCommand::SetImpedance { ohm } => {
+            if role != Role::Instructor {
+                return ServerEvent::Error {
+                    message: "only instructor can set impedance".to_string(),
+                };
+            }
+            match engine.set_impedance(ohm) {
+                Ok(()) => make_state_event(engine, *accessory),
+                Err(e) => ServerEvent::Error {
+                    message: format!("invalid impedance: {}", e.value),
+                },
+            }
+        }
         ClientCommand::SetPacerMode { mode } => {
             if role != Role::Instructor {
                 return ServerEvent::Error {
@@ -1097,6 +1110,101 @@ mod tests {
         .await;
         assert_eq!(allowed["type"], "state");
         assert_eq!(allowed["state"]["rhythm"], "Fv");
+    }
+
+    #[tokio::test]
+    async fn instructor_can_set_impedance() {
+        let state = test_state().await;
+        let sid = create_session_id(&state).await;
+
+        // manualState only present in Manual therapy mode
+        let (_, _) = post_command(
+            &state,
+            &sid,
+            "instructor",
+            serde_json::json!({"type": "setTherapyMode", "mode": "manual"}),
+        )
+        .await;
+
+        let (_, value) = post_command(
+            &state,
+            &sid,
+            "instructor",
+            serde_json::json!({"type": "setImpedance", "ohm": 250}),
+        )
+        .await;
+        assert_eq!(value["type"], "state");
+        assert_eq!(value["state"]["manualState"]["impedanceOhm"], 250);
+    }
+
+    #[tokio::test]
+    async fn monitor_cannot_set_impedance() {
+        let state = test_state().await;
+        let sid = create_session_id(&state).await;
+
+        let (_, _) = post_command(
+            &state,
+            &sid,
+            "instructor",
+            serde_json::json!({"type": "setTherapyMode", "mode": "manual"}),
+        )
+        .await;
+
+        let (_, denied) = post_command(
+            &state,
+            &sid,
+            "monitor",
+            serde_json::json!({"type": "setImpedance", "ohm": 250}),
+        )
+        .await;
+        assert_eq!(denied["type"], "error");
+        assert_eq!(
+            denied["message"], "only instructor can set impedance",
+            "denied response: {denied}"
+        );
+
+        // State unchanged: default 51 observed via instructor command
+        let (_, after) = post_command(
+            &state,
+            &sid,
+            "instructor",
+            serde_json::json!({"type": "setManualSync", "sync": false}),
+        )
+        .await;
+        assert_eq!(after["state"]["manualState"]["impedanceOhm"], 51);
+    }
+
+    #[tokio::test]
+    async fn out_of_range_impedance_rejected_without_change() {
+        let state = test_state().await;
+        let sid = create_session_id(&state).await;
+
+        let (_, _) = post_command(
+            &state,
+            &sid,
+            "instructor",
+            serde_json::json!({"type": "setTherapyMode", "mode": "manual"}),
+        )
+        .await;
+
+        let (_, value) = post_command(
+            &state,
+            &sid,
+            "instructor",
+            serde_json::json!({"type": "setImpedance", "ohm": 500}),
+        )
+        .await;
+        assert_eq!(value["type"], "error");
+
+        // State unchanged: default 51 observed via instructor command
+        let (_, after) = post_command(
+            &state,
+            &sid,
+            "instructor",
+            serde_json::json!({"type": "setManualSync", "sync": false}),
+        )
+        .await;
+        assert_eq!(after["state"]["manualState"]["impedanceOhm"], 51);
     }
 
     #[tokio::test]
