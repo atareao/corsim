@@ -56,11 +56,15 @@ The server SHALL make all subscribers of the same room receive the same ordered 
 - **THEN** ambos reciben los mismos `State`/`WaveChunk` para cada tick
 
 ### Requirement: Wave streaming
-The server SHALL drive a per-room simulation tick and stream `WaveChunk` events at a steady rate.
+The server SHALL drive a per-room simulation tick and stream `WaveChunk` events at a steady rate, where each chunk carries the three monitoring signals — `ecg`, `pleth` (SpO2) and `resp` — aligned by `start_tick` and `sample_rate_hz`.
 
 #### Scenario: Chunks flowing
 - **WHEN** una sala tiene al menos un suscriptor y el motor avanza
-- **THEN** los suscriptores reciben `WaveChunk` con muestras de onda de forma periódica
+- **THEN** los suscriptores reciben `WaveChunk` con muestras periódicas de ECG, Plet y Resp
+
+#### Scenario: Signals aligned within a chunk
+- **WHEN** se recibe un `WaveChunk`
+- **THEN** `ecg`, `pleth` y `resp` tienen la misma longitud y comparten `start_tick` y `sample_rate_hz`
 
 ### Requirement: Command evaluation
 The server SHALL apply valid `ClientCommand`s received via `POST /api/session/{id}/command` to the room engine and broadcast the resulting `State`; invalid commands SHALL produce an error result without changing state. **Extended**: new therapy command variants, validation rules.
@@ -165,3 +169,9 @@ The server SHALL accept and apply new `ClientCommand` variants: `SetTherapyMode`
 #### Scenario: Pacer params validated
 - **WHEN** `PacerAction { rate: 200 }` (fuera de 40–170)
 - **THEN** rechazado; rate sin cambios
+### Requirement: Vitals in broadcast state
+The broadcast `State` event SHALL include the clinical vitals `spo2_percent` and `resp_rpm` alongside the existing `hr_ppm`, consistent with the engine snapshot.
+
+#### Scenario: Vitals broadcast
+- **WHEN** el servidor difunde un `State` de la sala
+- **THEN** el estado incluye `hr_ppm`, `spo2_percent` y `resp_rpm` coherentes con la simulación

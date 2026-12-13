@@ -1,44 +1,55 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { RoomProvider } from '../RoomProvider/RoomProvider';
+import {
+  fakeEventSourceFactory,
+  lastFakeEventSource,
+  resetFakeEventSources,
+} from '../../test/fakeEventSource';
+import { lastSetData, makeMockUPlotFactory } from '../../test/mockUPlot';
 import { colors } from '../../theme/tokens';
+import { WAVEFORM_WINDOW_SECONDS, WaveformCanvas } from './WaveformCanvas';
 import type { OverlayTargetLike, PlotFactory } from './waveformUtils';
-
-import { WaveformCanvas } from './WaveformCanvas';
 
 describe('WaveformCanvas', () => {
   afterEach(() => cleanup());
 
-  it('renderiza un canvas etiquetado con numérico placeholder', () => {
-    render(<WaveformCanvas channel="ecg" label="ECG" unit="ppm" placeholder="--" />);
+  it('renderiza un canvas etiquetado con numérico placeholder (HR/ppm)', () => {
+    const { factory } = makeMockUPlotFactory();
+    render(<WaveformCanvas channel="ecg" label="ECG" unit="ppm" placeholder="--" uPlotFactory={factory} />);
 
     const canvas = screen.getByTestId('waveform-ecg');
     expect(canvas.tagName).toBe('CANVAS');
     expect(canvas).toHaveAttribute('aria-label', 'ECG');
-    expect(screen.getByText('ECG')).toBeInTheDocument();
+    // Label now comes from VitalNumber: "HR" for ECG channel
+    expect(screen.getByText('HR')).toBeInTheDocument();
     expect(screen.getByText('--')).toBeInTheDocument();
     expect(screen.getByText('ppm')).toBeInTheDocument();
   });
 
   it('no usa SVG para el trazado', () => {
+    const { factory } = makeMockUPlotFactory();
     const { container } = render(
-      <WaveformCanvas channel="resp" label="Resp" unit="rpm" placeholder="--" />,
+      <WaveformCanvas channel="resp" label="Resp" unit="rpm" placeholder="--" uPlotFactory={factory} />,
     );
     expect(container.querySelector('svg')).toBeNull();
     expect(container.querySelector('canvas')).not.toBeNull();
   });
-  it('muestra los numéricos placeholder de SpO2 (Plet %) y Resp (rpm)', () => {
+  it('muestra los numéricos placeholder de SpO2 (%) y Resp (rpm)', () => {
+    const { factory } = makeMockUPlotFactory();
     const { rerender } = render(
-      <WaveformCanvas channel="pleth" label="Plet" unit="%" placeholder="--" />,
+      <WaveformCanvas channel="pleth" label="Plet" unit="%" placeholder="--" uPlotFactory={factory} />,
     );
 
     const spo2Row = screen.getByTestId('waveform-row-pleth');
-    expect(within(spo2Row).getByText('Plet')).toBeInTheDocument();
+    // Label now comes from VitalNumber: "SpO2" for pleth channel
+    expect(within(spo2Row).getByText('SpO2')).toBeInTheDocument();
     expect(within(spo2Row).getByText('--')).toBeInTheDocument();
     expect(within(spo2Row).getByText('%')).toBeInTheDocument();
     expect(screen.getByTestId('waveform-pleth')).toHaveAttribute('aria-label', 'Plet');
 
-    rerender(<WaveformCanvas channel="resp" label="Resp" unit="rpm" placeholder="--" />);
+    rerender(<WaveformCanvas channel="resp" label="Resp" unit="rpm" placeholder="--" uPlotFactory={factory} />);
 
     const respRow = screen.getByTestId('waveform-row-resp');
     expect(within(respRow).getByText('Resp')).toBeInTheDocument();
@@ -47,6 +58,162 @@ describe('WaveformCanvas', () => {
     expect(screen.getByTestId('waveform-resp')).toHaveAttribute('aria-label', 'Resp');
   });
 
+  it('dibuja ECG (verde) desde el buffer con uPlot inyectado y sin SVG', () => {
+    const { factory, instances } = makeMockUPlotFactory();
+    const waves = {
+      ecg: [0.1, 0.2, 0.3],
+      pleth: [0.4, 0.5, 0.6],
+      resp: [0.7, 0.8, 0.9],
+      startTick: 0,
+      sampleRateHz: 100,
+      rWaveMarks: [],
+      pacingSpikes: [],
+    };
+    const { container } = render(
+      <WaveformCanvas channel="ecg" label="ECG" unit="ppm" waves={waves} uPlotFactory={factory} />,
+    );
+
+    expect(factory).toHaveBeenCalledTimes(1);
+    const [options, data] = factory.mock.calls[0];
+    expect(options.series[1].stroke).toBe(colors.ecg);
+    expect(data[1]).toEqual([0.1, 0.2, 0.3]);
+    expect(data[0]).toEqual([0, 0.01, 0.02]);
+    expect(instances).toHaveLength(1);
+    expect(container.querySelector('svg')).toBeNull();
+    expect(screen.getByTestId('waveform-ecg').tagName).toBe('CANVAS');
+  });
+
+  it('dibuja Plet (cian) y Resp (amarillo) con su color de canal', () => {
+    const { factory, instances } = makeMockUPlotFactory();
+    const waves = {
+      ecg: [0, 0],
+      pleth: [0.4, 0.5],
+      resp: [-0.2, 0.2],
+      startTick: 0,
+      sampleRateHz: 100,
+      rWaveMarks: [],
+      pacingSpikes: [],
+    };
+    render(
+      <WaveformCanvas channel="pleth" label="Plet" unit="%" waves={waves} uPlotFactory={factory} />,
+    );
+    expect(factory.mock.calls[0][0].series[1].stroke).toBe(colors.spo2);
+    expect(factory.mock.calls[0][1][1]).toEqual([0.4, 0.5]);
+
+    // Render a new component with resp channel (new instance created)
+    render(
+      <WaveformCanvas channel="resp" label="Resp" unit="rpm" waves={waves} uPlotFactory={factory} />,
+    );
+    const lastOptions = factory.mock.calls.at(-1)?.[0];
+    expect(lastOptions?.series[1].stroke).toBe(colors.resp);
+    // New instance receives initial data via constructor, not setData
+    expect(factory.mock.calls.at(-1)?.[1][1]).toEqual([-0.2, 0.2]);
+    expect(instances).toHaveLength(2);
+  });
+
+  it('ventana deslizante fija: no muestra más de ~6 s de muestras', () => {
+    const { factory } = makeMockUPlotFactory();
+    const ecg = Array.from({ length: 1200 }, (_, i) => i);
+    render(
+      <WaveformCanvas
+        channel="ecg"
+        label="ECG"
+        unit="ppm"
+        waves={{ ecg, pleth: ecg, resp: ecg, startTick: 0, sampleRateHz: 100, rWaveMarks: [], pacingSpikes: [] }}
+        uPlotFactory={factory}
+      />,
+    );
+
+    const data = factory.mock.calls[0][1];
+    const expected = Math.round(100 * WAVEFORM_WINDOW_SECONDS);
+    expect(WAVEFORM_WINDOW_SECONDS).toBeGreaterThanOrEqual(6);
+    expect(WAVEFORM_WINDOW_SECONDS).toBeLessThanOrEqual(8);
+    expect(data[1]).toHaveLength(expected);
+    expect(data[1][0]).toBe(1200 - expected);
+  });
+
+  it('Asistolia → línea base plana en ECG y Plet', () => {
+    const { factory } = makeMockUPlotFactory();
+    const waves = {
+      ecg: [1, -2, 3],
+      pleth: [0.9, 0.8],
+      resp: [0.1, 0.2],
+      startTick: 0,
+      sampleRateHz: 100,
+      rWaveMarks: [],
+      pacingSpikes: [],
+    };
+    render(
+      <WaveformCanvas
+        channel="ecg"
+        label="ECG"
+        unit="ppm"
+        rhythm="Asistolia"
+        waves={waves}
+        uPlotFactory={factory}
+      />,
+    );
+    expect(factory.mock.calls[0][1][1]).toEqual([0, 0, 0]);
+
+    render(
+      <WaveformCanvas
+        channel="pleth"
+        label="Plet"
+        unit="%"
+        rhythm="Asistolia"
+        waves={waves}
+        uPlotFactory={factory}
+      />,
+    );
+    expect(factory.mock.calls.at(-1)?.[1][1]).toEqual([0, 0]);
+  });
+
+  it('al apagar (poweredOn=false) deja de alimentar y limpia el trazado', () => {
+    const { factory, instances } = makeMockUPlotFactory();
+    const waves = { ecg: [1, 2], pleth: [3, 4], resp: [5, 6], startTick: 0, sampleRateHz: 100, rWaveMarks: [], pacingSpikes: [] };
+    const { rerender } = render(
+      <WaveformCanvas channel="ecg" label="ECG" unit="ppm" waves={waves} uPlotFactory={factory} />,
+    );
+    expect(factory.mock.calls[0][1][1]).toEqual([1, 2]);
+
+    rerender(
+      <WaveformCanvas
+        channel="ecg"
+        label="ECG"
+        unit="ppm"
+        waves={waves}
+        poweredOn={false}
+        uPlotFactory={factory}
+      />,
+    );
+
+    expect(lastSetData(instances[0])).toEqual([[0], [0]]);
+  });
+
+  it('sin prop waves consume el buffer de la sala vía useWaves()', async () => {
+    const { factory, instances } = makeMockUPlotFactory();
+    const { container } = render(
+      <RoomProvider sessionId="s1" role="monitor" eventSourceFactory={fakeEventSourceFactory}>
+        <WaveformCanvas channel="pleth" label="Plet" unit="%" uPlotFactory={factory} />
+      </RoomProvider>,
+    );
+
+    act(() => {
+      lastFakeEventSource().emit('wave', {
+        type: 'waveChunk',
+        ecg: [0.1, 0.2],
+        pleth: [0.3, 0.4],
+        resp: [0.5, 0.6],
+        startTick: 0,
+        sampleRateHz: 100,
+      });
+    });
+
+    expect(instances).toHaveLength(1);
+    expect(lastSetData(instances[0])?.[1]).toEqual([0.3, 0.4]);
+    expect(container.querySelector('svg')).toBeNull();
+    resetFakeEventSources();
+  });
 });
 
 describe('WaveformCanvas overlay R-wave/pacing (bloque 6.2/7.2)', () => {
