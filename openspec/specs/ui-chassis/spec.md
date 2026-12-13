@@ -260,3 +260,10 @@ The chassis SHALL offer an optional "replica" mode that restores the faithful ce
 #### Scenario: Réplica opcional
 - **WHEN** el usuario activa el modo réplica
 - **THEN** el chasis vuelve al encuadre 4:3 centrado y fiel, y puede desactivarlo para volver a full-screen
+
+### Requirement: Geometric tokens single source
+Las dimensiones geométricas de los componentes del chasis y paneles SHALL provenir de `tokens.ts` (`layout`/`responsive`), sin literales absolutos (`maxWidth`/`minWidth`/`width`/`height`/`minHeight`) incrustados en el JSX.
+
+#### Scenario: Chassis dimensions from tokens
+- **WHEN** se renderizan `Chassis`, `StatusBar`, `DeaPanel`, `PacerPanel` e `InstructorPage`
+- **THEN** sus dimensiones fijas proceden de `tokens.ts` (sin literales numéricos absolutos en los estilos)
