@@ -55,3 +55,16 @@ describe('QuickActions (bloque 6)', () => {
     expect(onTherapyToggle).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('QuickActions touch >=44', () => {
+  afterEach(() => cleanup());
+  it('acciones rápidas con min 44px, touch-manipulation y user-select none', () => {
+    render(<QuickActions />);
+    for (const label of ['Rest. alarma','Congelar','Registro Rescate','Imprimir','Menú princip','Función Desfib/Marcap']) {
+      const btn = screen.getByRole('button', { name: label });
+      expect(parseFloat(btn.style.minHeight || '0'), label).toBeGreaterThanOrEqual(44);
+      expect(btn.style.touchAction).toBe('manipulation');
+      expect(btn.style.userSelect).toBe('none');
+    }
+  });
+});

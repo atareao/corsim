@@ -4,6 +4,7 @@ import type { Accessory } from '../../generated/Accessory';
 import type { DeaStateView } from '../../generated/DeaStateView';
 import type { ManualStateView } from '../../generated/ManualStateView';
 import type { PacerStateView } from '../../generated/PacerStateView';
+import type { Orientation } from '../../hooks/useOrientation';
 import { useOptionalRoomState } from '../../hooks/useRoom';
 import { QuickActions } from '../QuickActions/QuickActions';
 import { TherapyTabs } from '../TherapyTabs/TherapyTabs';
@@ -40,6 +41,8 @@ export interface TherapyAreaProps {
   onSetPacerOutput?: (outputMa: number) => void;
   onSetPacerEnabled?: (enabled: boolean) => void;
   onPacerBlockScreen?: () => void;
+  /** Orientación del chasis (vertical: el panel de terapia no encoge por debajo de su contenido). */
+  orientation?: Orientation;
 }
 
 /**
@@ -74,7 +77,9 @@ export function TherapyArea({
   onSetPacerOutput,
   onSetPacerEnabled,
   onPacerBlockScreen,
+  orientation = 'landscape',
 }: TherapyAreaProps) {
+  const isPortrait = orientation === 'portrait';
   const [localMode, setLocalMode] = useState<TherapyMode>('DEA');
   const [open, setOpen] = useState(false);
   const room = useOptionalRoomState();
@@ -87,7 +92,11 @@ export function TherapyArea({
   const source = accessory ?? room?.state?.accessory ?? 'Elect';
 
   return (
-    <div data-testid="therapy-area" style={{ display: 'flex', flexDirection: 'column', flex: '1 1 auto', minHeight: 0 }}>
+    <div
+      data-testid="therapy-area"
+      data-orientation={orientation}
+      style={{ display: 'flex', flexDirection: 'column', flex: isPortrait ? '0 0 auto' : '1 1 auto', minHeight: 0 }}
+    >
       <TherapyTabs
         open={open}
         mode={mode}
@@ -113,6 +122,7 @@ export function TherapyArea({
         onSetPacerEnabled={onSetPacerEnabled}
         onPacerBlockScreen={onPacerBlockScreen}
         onPacerResetAlarm={onSilenceAlarm}
+        orientation={orientation}
       />
       <QuickActions
         onResetAlarm={onSilenceAlarm}

@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 
 import type { ChargeState } from '../../generated/ChargeState';
-import { colors, effects, layout, radii, spacing, typography } from '../../theme/tokens';
+import { colors, effects, layout, radii, responsive, spacing, typography } from '../../theme/tokens';
+import type { Orientation } from '../../hooks/useOrientation';
 import { PowerButton } from '../PowerButton/PowerButton';
 import { DEFAULT_ENERGY_JOULES, ENERGY_STEPS } from './energySteps';
 
@@ -16,6 +17,8 @@ export interface PhysicalPanelProps {
   onShock?: () => void;
   onAedSelect?: () => void;
   shockDisabled?: boolean;
+  /** Orientación del chasis: columna a la derecha o fila inferior. */
+  orientation?: Orientation;
   children?: ReactNode;
 }
 
@@ -46,8 +49,10 @@ export function PhysicalPanel({
   onShock,
   onAedSelect,
   shockDisabled = false,
+  orientation = 'landscape',
   children,
 }: PhysicalPanelProps) {
+  const isPortrait = orientation === 'portrait';
   const [localEnergy, setLocalEnergy] = useState<number>(DEFAULT_ENERGY_JOULES);
   const energy = energyJoules ?? localEnergy;
 
@@ -70,8 +75,11 @@ export function PhysicalPanel({
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'center',
-      width: '100%',
-      padding: `${spacing.sm}px ${spacing.xs}px`,
+      minWidth: responsive.minTouchTarget,
+      minHeight: responsive.minTouchTarget,
+      touchAction: 'manipulation' as const,
+      userSelect: 'none' as const,
+      padding: `${responsive.controlPaddingY} ${responsive.controlPaddingX}`,
       border: 'none',
       borderRadius: radii.md,
       backgroundColor: colors.buttonFace,
@@ -87,29 +95,53 @@ export function PhysicalPanel({
   return (
     <aside
       data-testid="physical-panel"
+      data-orientation={orientation}
       aria-label="Botonera física"
-      style={{
-        flexBasis: '28%',
-        flexGrow: 0,
-        flexShrink: 0,
-        minWidth: 0,
-        display: 'flex',
-        flexDirection: 'column',
-        gap: spacing.sm,
-        backgroundColor: colors.physicalPanel,
-        padding: spacing.md,
-        alignItems: 'center',
-      }}
+      style={
+        isPortrait
+          ? {
+              flexBasis: 'auto',
+              flexGrow: 0,
+              flexShrink: 0,
+              minWidth: 0,
+              width: '100%',
+              maxHeight: responsive.portraitDockMaxHeight,
+              overflow: 'hidden',
+              display: 'grid',
+              gridTemplateColumns: responsive.portraitDockColumns,
+              gap: spacing.sm,
+              justifyItems: 'center',
+              alignItems: 'center',
+              backgroundColor: colors.physicalPanel,
+              padding: spacing.md,
+              touchAction: 'manipulation',
+              userSelect: 'none',
+            }
+          : {
+              flexBasis: responsive.landscapePanelBasis,
+              flexGrow: 0,
+              flexShrink: 0,
+              minWidth: 0,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: spacing.sm,
+              backgroundColor: colors.physicalPanel,
+              padding: spacing.md,
+              alignItems: 'center',
+              touchAction: 'manipulation',
+              userSelect: 'none',
+            }
+      }
     >
-      <PowerButton poweredOn={poweredOn} onToggle={onPowerToggle} />
+      <PowerButton poweredOn={poweredOn} onToggle={onPowerToggle} widthPct={isPortrait ? layout.portraitControlWidthPct : undefined} square={!isPortrait} />
 
-      <div style={{ display: 'flex', gap: spacing.sm, width: '100%' }}>
+      <div style={{ display: 'flex', gap: spacing.sm, width: isPortrait ? layout.portraitControlWidthPct : layout.energyPairWidthPct, justifyContent: 'center' }}>
         <button
           type="button"
           aria-label="Disminuir energía"
           data-testid="energy-minus"
           onClick={() => changeEnergy(-1)}
-          style={{ ...buttonBase, flex: 1, padding: `${spacing.xs}px 0`, fontSize: typography.fontSize.lg }}
+          style={{ ...buttonBase, flex: 1, padding: `${responsive.controlPaddingY} 0`, fontSize: typography.fontSize.lg }}
         >
           −
         </button>
@@ -118,7 +150,7 @@ export function PhysicalPanel({
           aria-label="Aumentar energía"
           data-testid="energy-plus"
           onClick={() => changeEnergy(1)}
-          style={{ ...buttonBase, flex: 1, padding: `${spacing.xs}px 0`, fontSize: typography.fontSize.lg }}
+          style={{ ...buttonBase, flex: 1, padding: `${responsive.controlPaddingY} 0`, fontSize: typography.fontSize.lg }}
         >
           +
         </button>
@@ -142,7 +174,8 @@ export function PhysicalPanel({
           backgroundColor: colors.charge,
           color: colors.chargeTextDark,
           boxShadow: charging ? `0 0 0 2px ${colors.charge}` : 'none',
-          padding: `${spacing.md}px ${spacing.sm}px`,
+          width: isPortrait ? layout.portraitControlWidthPct : layout.chargeButtonWidthPct,
+          padding: `${responsive.controlPaddingY} ${responsive.controlPaddingX}`,
           fontSize: typography.fontSize.base,
           fontWeight: typography.fontWeight.bold,
           borderRadius: radii.md,
@@ -162,6 +195,10 @@ export function PhysicalPanel({
         style={{
           width: layout.shockButtonSize,
           height: layout.shockButtonSize,
+          minWidth: responsive.minTouchTarget,
+          minHeight: responsive.minTouchTarget,
+          touchAction: 'manipulation',
+          userSelect: 'none',
           borderRadius: '50%',
           border: 'none',
           backgroundColor: colors.shock,
@@ -172,7 +209,7 @@ export function PhysicalPanel({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          fontSize: 36,
+          fontSize: layout.shockIconFontSize,
           lineHeight: 1,
           boxShadow: armed ? `0 0 12px ${colors.shock}` : effects.buttonShadow,
         }}
@@ -187,9 +224,10 @@ export function PhysicalPanel({
         onClick={onAedSelect}
         style={{
           ...buttonBase,
+          width: isPortrait ? layout.portraitControlWidthPct : layout.aedButtonWidthPct,
           backgroundColor: colors.buttonFace,
           border: `1px solid ${colors.textMuted}`,
-          padding: `${spacing.sm}px ${spacing.md}px`,
+          padding: `${responsive.controlPaddingY} ${responsive.controlPaddingX}`,
         }}
       >
         AED
@@ -200,8 +238,13 @@ export function PhysicalPanel({
         aria-label="Dial de navegación"
         role="group"
         style={{
-          width: layout.dialSize,
-          height: layout.dialSize,
+          width: isPortrait ? layout.portraitDialSize : layout.dialWidthPct,
+          height: isPortrait ? layout.portraitDialSize : undefined,
+          aspectRatio: isPortrait ? undefined : '1 / 1',
+          minWidth: responsive.minTouchTarget,
+          minHeight: responsive.minTouchTarget,
+          touchAction: 'manipulation',
+          userSelect: 'none',
           borderRadius: '50%',
           background: effects.dialGradient,
           border: `6px solid ${colors.dialBorder}`,
@@ -209,13 +252,13 @@ export function PhysicalPanel({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          marginTop: spacing.sm,
+          marginTop: isPortrait ? 0 : spacing.sm,
         }}
       >
         <div
           style={{
-            width: 40,
-            height: 40,
+            width: layout.dialCenterSize,
+            height: layout.dialCenterSize,
             borderRadius: '50%',
             border: `2px solid ${colors.buttonText}`,
             backgroundColor: colors.buttonFace,

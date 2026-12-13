@@ -24,10 +24,62 @@ export interface OverlayTargetLike {
   bbox: { left: number; top: number; width: number; height: number };
 }
 
+export interface PlotSize {
+  width: number;
+  height: number;
+}
+
 export interface PlotHandleLike {
   destroy: () => void;
   /** Actualiza datos sin recrear el plot (preferido en streaming). */
   setData?: (data: [number[], number[]]) => void;
+  /** Redimensiona el gráfico sin recrearlo (rotación/redimensión). */
+  setSize?: (size: PlotSize) => void;
+}
+
+/** Redondea un tamaño y descarta vacíos (0×0) devolviendo `null`. */
+export function resolveSize(size: { width: number; height: number } | undefined | null): PlotSize | null {
+  if (!size) return null;
+  const width = Math.round(size.width);
+  const height = Math.round(size.height);
+  if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) return null;
+  return { width, height };
+}
+
+export interface ResizeObserverLike {
+  observe: (target: Element) => void;
+  disconnect: () => void;
+}
+
+export type ResizeObserverCallback = (size: PlotSize) => void;
+
+export type ResizeObserverFactory = (callback: ResizeObserverCallback) => ResizeObserverLike | null;
+
+interface NativeResizeObserverEntry {
+  contentRect: { width: number; height: number };
+}
+
+type NativeResizeObserverCtor = new (
+  callback: (entries: NativeResizeObserverEntry[]) => void,
+) => ResizeObserverLike;
+
+/**
+ * Crea un `ResizeObserver` nativo si está disponible; `null` en su defecto
+ * (jsdom sin mock), sin lanzar. La primera entrada válida con tamaño > 0
+ * se pasa normalizada a `callback`.
+ */
+export function createNativeResizeObserver(callback: ResizeObserverCallback): ResizeObserverLike | null {
+  const ctor = (globalThis as { ResizeObserver?: unknown }).ResizeObserver;
+  if (typeof ctor !== 'function') return null;
+  try {
+    const Ctor = ctor as NativeResizeObserverCtor;
+    return new Ctor((entries) => {
+      const size = resolveSize(entries[0]?.contentRect);
+      if (size) callback(size);
+    });
+  } catch {
+    return null;
+  }
 }
 
 /** Fábrica de gráfico inyectable (tests); por defecto crea un `uPlot` real. */

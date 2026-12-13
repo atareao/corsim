@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { colors, radii, spacing, tokens, typography } from './tokens';
+import { colors, layout, radii, responsive, spacing, tokens, typography } from './tokens';
 
 describe('tokens', () => {
   it('exporta la paleta completa del chasis', () => {
@@ -51,5 +51,36 @@ describe('tokens', () => {
     expect(tokens.typography).toBe(typography);
     expect(tokens.spacing).toBe(spacing);
     expect(tokens.radii).toBe(radii);
+  });
+});
+
+describe('tokens responsive (issue #17)', () => {
+  it('define mínimo táctil 44, alturas full-viewport y safe-area', () => {
+    expect(responsive.minTouchTarget).toBe(44);
+    expect(responsive.minTouchTargetCss).toBe('44px');
+    expect(responsive.fullViewportHeight).toBe('100dvh');
+    expect(responsive.replicaAspectRatio).toBe('4 / 3');
+    expect(responsive.landscapeTouchscreenBasis).toContain('79%');
+    expect(responsive.landscapePanelBasis).toContain('21%');
+    expect(responsive.landscapePanelBasis).toBe('clamp(16%, 21%, 30%)');
+    expect(responsive.therapyPanelMaxHeightPortrait).toContain('dvh');
+    expect(responsive.therapyPanelMaxHeightLandscape).toBe('none');
+    expect(layout.physicalButtonWidthPct).toBe('50%');
+    expect(layout.energyPairWidthPct).toBe('68%');
+    expect(layout.chargeButtonWidthPct).toBe('58%');
+    expect(layout.aedButtonWidthPct).toBe('58%');
+    expect(layout.dialWidthPct).toBe('70%');
+    expect(layout.portraitControlWidthPct).toBe('72%');
+    expect(layout.portraitDialSize).toBe(56);
+    expect(layout.powerButtonAspectRatio).toBe('1 / 1');
+    expect(responsive.portraitDockColumns).toContain('repeat(2');
+    expect(responsive.portraitDockMaxHeight).toBe('208px');
+    expect(responsive.waveformsMinHeight).not.toBe('0px');
+    expect(layout.waveformPortraitRowMinHeightEcg).toBeGreaterThan(0);
+    expect(layout.waveformPortraitRowMinHeightPleth).toBeGreaterThan(0);
+    expect(layout.waveformPortraitRowMinHeightResp).toBeGreaterThan(0);
+    expect(responsive.safeAreaTop).toContain('env(safe-area-inset-top');
+    expect(responsive.safeAreaBottom).toContain('env(safe-area-inset-bottom');
+    expect(tokens.responsive).toBe(responsive);
   });
 });

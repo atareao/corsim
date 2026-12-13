@@ -453,3 +453,50 @@ describe('MonitorPage flujos terapia Fase 7 (bloque 8.2)', () => {
     expect(DEFAULT_ALARM_LIMITS.hr).toEqual([120, 50]);
   });
 });
+
+describe('MonitorPage vertical (issue #17): 3 trazados legibles + DEA completo', () => {
+  afterEach(() => {
+    cleanup();
+    resetFakeEventSources();
+    _resetChargeToneState();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('portrait con DEA abierto: ECG/Plet/Resp con minHeight > 0 y panel de terapia visible', () => {
+    const mql = {
+      matches: true,
+      media: '(orientation: portrait)',
+      onchange: null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+      dispatchEvent: () => true,
+    };
+    vi.stubGlobal('matchMedia', vi.fn().mockReturnValue(mql));
+    const fetchFn = vi.fn(async () => ({ ok: true, status: 200 }));
+    render(<MonitorPage sessionId="s1" eventSourceFactory={fakeEventSourceFactory} fetchFn={fetchFn} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Encender/Apagar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Función Desfib/Marcap' }));
+
+    // las 3 filas con altura mínima legible (>0), no pegadas a 0
+    for (const ch of ['ecg', 'pleth', 'resp']) {
+      const row = screen.getByTestId(`waveform-row-${ch}`);
+      expect(parseFloat(row.style.minHeight), ch).toBeGreaterThan(0);
+    }
+    // área de trazados con min-height por token (no 0px pelado)
+    expect(screen.getByTestId('waveforms-area').style.minHeight).not.toBe('0px');
+    expect(screen.getByTestId('waveforms-area').style.minHeight).toContain('px');
+
+    // panel DEA completo y visible, fila de fármacos presente
+    expect(screen.getByTestId('therapy-panel')).toBeInTheDocument();
+    expect(screen.getByTestId('therapy-panel').style.overflow).toBe('visible');
+    expect(screen.getByTestId('rcp-event-bar')).toBeInTheDocument();
+    expect(screen.getByText('Adrenalina 1 mg')).toBeInTheDocument();
+
+    // dock físico en rejilla compacta
+    expect(screen.getByTestId('physical-panel').style.display).toBe('grid');
+  });
+});

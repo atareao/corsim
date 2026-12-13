@@ -5,7 +5,7 @@ import { ConnectionIndicator } from '../components/ConnectionIndicator/Connectio
 import { RoomProvider } from '../components/RoomProvider/RoomProvider';
 import type { FetchLike } from '../components/RoomProvider/RoomProvider';
 import type { StatusAlert } from '../components/StatusBar/StatusBar';
-import { colors, spacing, typography } from '../theme/tokens';
+import { colors, responsive, spacing, typography } from '../theme/tokens';
 import { SignalSource } from '../components/StatusBar/SignalSource';
 import { TherapyArea } from '../components/TherapyArea/TherapyArea';
 import { WaveformCanvas } from '../components/WaveformCanvas/WaveformCanvas';
@@ -16,6 +16,7 @@ import type { AlarmsByChannel } from '../hooks/useAlarms';
 import { useChargeTone } from '../hooks/useChargeTone';
 import type { CreateSessionFn } from '../hooks/useCreateSession';
 import { createSessionViaFetch, useCreateSession } from '../hooks/useCreateSession';
+import { useOrientation } from '../hooks/useOrientation';
 import { useTherapy } from '../hooks/useTherapy';
 import type { EventSourceFactory } from '../hooks/useRoomStream';
 import type { UPlotFactory } from '../hooks/useUplot';
@@ -106,6 +107,8 @@ function serverModeFromUi(mode: UiTherapyMode): ServerTherapyMode {
  */
 function MonitorScreen({ uPlotFactory }: { uPlotFactory?: UPlotFactory }) {
   const { state, alarms: serverAlarms, alarmLimits } = useRoomState();
+  const orientation = useOrientation();
+  const isPortrait = orientation === 'portrait';
   const sendCommand = useSendCommand();
   const { therapy, sendTherapyCommand } = useTherapy(state, sendCommand);
   const { startChargeTone, stopChargeTone, playShockBeep } = useChargeTone();
@@ -261,63 +264,84 @@ function MonitorScreen({ uPlotFactory }: { uPlotFactory?: UPlotFactory }) {
     >
       <ConnectionIndicator />
       <div
-        style={{
-          display: 'flex',
-          alignItems: 'baseline',
-          gap: spacing.lg,
-          padding: `${spacing.xs}px ${spacing.md}px`,
-          color: colors.ecg,
-          fontFamily: typography.fontFamily,
-          fontSize: typography.fontSize.xs,
-        }}
+        data-testid="waveforms-area"
+        data-orientation={orientation}
+        style={
+          isPortrait
+            ? {
+                display: 'flex',
+                flexDirection: 'column',
+                flex: '1 1 0',
+                minHeight: responsive.waveformsMinHeight,
+                overflow: 'hidden',
+              }
+            : { display: 'contents' }
+        }
       >
-        <SignalSource accessory={accessory} gain="x2" />
-        <span>Terapia</span>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'baseline',
+            gap: spacing.lg,
+            padding: `${spacing.xs}px ${spacing.md}px`,
+            color: colors.ecg,
+            fontFamily: typography.fontFamily,
+            fontSize: typography.fontSize.xs,
+            flex: '0 0 auto',
+          }}
+        >
+          <SignalSource accessory={accessory} gain="x2" />
+          <span>Terapia</span>
+        </div>
+        <EcgWaveRow
+          hrPpm={state?.hrPpm}
+          manualSync={manualSync}
+          pacerActive={pacerActive}
+          alarmSeverity={hrAlarmSeverity}
+          alarmLabel={hrAlarmLabel}
+          uPlotFactory={uPlotFactory}
+          rhythm={rhythm}
+          poweredOn={poweredOn}
+          gain={gain}
+          signalSource={signalSource}
+          shrinkable={isPortrait}
+        />
+        <WaveformCanvas
+          channel="pleth"
+          label="Plet"
+          unit="%"
+          limits="100/90"
+          numericLabel="SpO2"
+          alarmSeverity={spo2AlarmSeverity}
+          alarmLabel={spo2AlarmLabel}
+          uPlotFactory={uPlotFactory}
+          vitalValue={spo2Percent}
+          gain={gain}
+          signalSource={signalSource}
+          poweredOn={poweredOn}
+          rhythm={rhythm}
+          shrinkable={isPortrait}
+        />
+        <WaveformCanvas
+          channel="resp"
+          label="Resp"
+          unit="rpm"
+          limits="30/8"
+          numericLabel="Resp"
+          alarmSeverity={respAlarmSeverity}
+          alarmLabel={respAlarmLabel}
+          uPlotFactory={uPlotFactory}
+          vitalValue={respRpm}
+          gain={gain}
+          signalSource={signalSource}
+          poweredOn={poweredOn}
+          rhythm={rhythm}
+          shrinkable={isPortrait}
+        />
       </div>
-      <EcgWaveRow
-        hrPpm={state?.hrPpm}
-        manualSync={manualSync}
-        pacerActive={pacerActive}
-        alarmSeverity={hrAlarmSeverity}
-        alarmLabel={hrAlarmLabel}
-        uPlotFactory={uPlotFactory}
-        rhythm={rhythm}
-        poweredOn={poweredOn}
-        gain={gain}
-        signalSource={signalSource}
-      />
-      <WaveformCanvas
-        channel="pleth"
-        label="Plet"
-        unit="%"
-        limits="100/90"
-        numericLabel="SpO2"
-        alarmSeverity={spo2AlarmSeverity}
-        alarmLabel={spo2AlarmLabel}
-        uPlotFactory={uPlotFactory}
-        vitalValue={spo2Percent}
-        gain={gain}
-        signalSource={signalSource}
-        poweredOn={poweredOn}
-        rhythm={rhythm}
-      />
-      <WaveformCanvas
-        channel="resp"
-        label="Resp"
-        unit="rpm"
-        limits="30/8"
-        numericLabel="Resp"
-        alarmSeverity={respAlarmSeverity}
-        alarmLabel={respAlarmLabel}
-        uPlotFactory={uPlotFactory}
-        vitalValue={respRpm}
-        gain={gain}
-        signalSource={signalSource}
-        poweredOn={poweredOn}
-        rhythm={rhythm}
-      />
       <TherapyArea
         energyJoules={energyJoules}
+        orientation={orientation}
         onSilenceAlarm={silenceAlarm}
         mode={uiMode}
         onModeChange={handleModeChange}
@@ -343,7 +367,6 @@ function MonitorScreen({ uPlotFactory }: { uPlotFactory?: UPlotFactory }) {
   );
 }
 
-
 function EcgWaveRow(props: {
   hrPpm: number | undefined;
   manualSync: boolean;
@@ -355,6 +378,7 @@ function EcgWaveRow(props: {
   poweredOn: boolean;
   gain: string;
   signalSource: string;
+  shrinkable?: boolean;
 }) {
   // Suscripción aislada: solo esta fila se re-renderiza a la frecuencia de ondas.
   const waves = useWaves();
@@ -380,6 +404,7 @@ function EcgWaveRow(props: {
       vitalValue={props.hrPpm ?? null}
       gain={props.gain}
       signalSource={props.signalSource}
+      shrinkable={props.shrinkable}
     />
   );
 }

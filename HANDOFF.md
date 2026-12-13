@@ -3,17 +3,17 @@
 _Actualizado: 2026-12-13_
 
 ## Estado
-Fases 1–7 en curso de integración en `development`: Fase 6 (waveforms-vitals, #13/#14) ya mergeada; Fase 7 (modos clínicos DEA/Manual/Marcap + alarmas reales, issue #15, PR #16 `feature/therapy-modes`) en **merge sobre `development`** (backend resuelto; frontend/docs en reconciliación). CI/`just check` verde en ambas ramas.
-- Fase 1 scaffold (#2/#3) · Fase 2 sim-core (#4/#5) · Fase 3 store (#6/#7) · Fase 4 server SSE (#8/#9) · Fase 5 UI chasis (#11/#12) · Fase 6 waveforms-vitals (#13/#14) · Fase 7 therapy-modes (issue #15, PR #16).
+Fases 1–7 integradas en `development` (Fase 6 waveforms-vitals #13/#14, Fase 7 therapy-modes issue #15/PR #16) y layout **responsive (#18, issue #17) mergeado sobre `development`** en `feature/responsive-layout`. Unión semántica de las tres features en frontend (responsive + waveforms + therapy). CI/`just check` verde.
+- Fase 1 scaffold (#2/#3) · Fase 2 sim-core (#4/#5) · Fase 3 store (#6/#7) · Fase 4 server SSE (#8/#9) · Fase 5 UI chasis (#11/#12) · Fase 6 waveforms-vitals (#13/#14) · Fase 7 therapy-modes (issue #15, PR #16) · Responsive (issue #17, PR #18).
 
 ## Specs vivas (openspec/specs/)
-- `scaffolding-toolchain` (6) · `simulation-core` (18) · `persistence-store` (6) · `realtime-server` (16) · `ui-chassis` (22) · `waveform-rendering` (6) · `clinical-logic` (6).
+- `scaffolding-toolchain` (6) · `simulation-core` (18) · `persistence-store` (6) · `realtime-server` (16) · `ui-chassis` (24) · `waveform-rendering` (7) · `clinical-logic` (6).
 
 ## Arquitectura
 - `backend/` workspace Rust: `sim-core` (puro/determinista; ECG+Plet+Resp+vitales; terapia `dea/manual/pacer/audio`), `protocol` (serde+ts-rs → `frontend/src/generated/`), `store` (sqlx/SQLite), `server` (axum; SSE + POST; `RoomActor` por sala, tick 40 ms / 4 muestras @100 Hz; alarmas y límites por protocolo).
-- `frontend/` Vite+React 19+antd 6+TS 5.9.3. Chasis + trazados uPlot (`WaveformCanvas`/`useUplot`, `VitalNumber`) + paneles DEA/Manual/Pacer + alarmas reales. Rutas `/` y `/instructor` (placeholder).
+- `frontend/` Vite+React 19+antd 6+TS 5.9.3. Chasis responsive + trazados uPlot (`WaveformCanvas`/`useUplot`, `VitalNumber`) + paneles DEA/Manual/Pacer + alarmas reales. Rutas `/` y `/instructor` (placeholder).
 - `just check` verde; CI en `.github/workflows/ci.yml`. Detalle: `docs/ui-chassis.md`, `docs/waveforms-vitals.md`, `docs/therapy-modes.md`.
-- **Fidelidad visual D30** (iteración 2 tras revisión contra `docs/referencia/`) y **bootstrap de sesión** en el frontend (la vista `/` crea la sesión sola) ya aplicados en la misma rama/PR #16.
+- **Fidelidad visual D30** (iteración 2 tras revisión contra `docs/referencia/`), **bootstrap de sesión** en el frontend (la vista `/` crea la sesión sola) y **responsive full-screen** (`docs/responsive-layout.md`): chasis full-viewport por defecto (apaisado botonería derecha / vertical abajo), targets ≥44px, safe-area, `ResizeObserver` en uPlot y modo réplica opcional (off). Botonera **centrada <100%** (Power 50%, −/+ 68%, Charge/AED 58%, dial 70%) y **dock vertical en rejilla** (2 col, ~200px) con trazados legibles.
 
 ## Comandos
 - Backend (desde `backend/`): `cargo test --workspace`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo fmt --check`.

@@ -21,12 +21,14 @@ import type {
   OverlayTargetLike,
   PlotFactory,
   PlotHandleLike,
+  ResizeObserverFactory,
 } from './waveformUtils';
 import {
   buildUPlotOptions,
   buildWaveformAlignedData,
   countPacingSpikes,
   countRWaveMarks,
+  createNativeResizeObserver,
   drawOverlayMarkers,
 } from './waveformUtils';
 
@@ -55,6 +57,10 @@ export interface WaveformCanvasProps {
   pacerActive?: boolean;
   /** Fábrica de gráfico inyectable para tests (mock uPlot, modo terapia directo). */
   createPlot?: PlotFactory;
+  /** Fábrica de `ResizeObserver` inyectable para tests; por defecto, el nativo. */
+  resizeObserverFactory?: ResizeObserverFactory;
+  /** Vertical: la fila puede encogerse (`min-height:0`) para ceder altura a la terapia. */
+  shrinkable?: boolean;
   /** Severidad de alarma del canal (indicador visual + texto). */
   alarmSeverity?: 'none' | 'warning' | 'critical';
   /** Etiqueta accesible de la alarma (se muestra junto al numérico). */
@@ -132,6 +138,9 @@ const defaultCreatePlot: PlotFactory = (el, opts) => {
     setData: (data) => {
       plot.setData(data as uPlot.AlignedData);
     },
+    setSize: (size) => {
+      plot.setSize(size);
+    },
   };
 };
 
@@ -152,6 +161,8 @@ function TherapyWaveformCanvas({
   syncEnabled = false,
   pacerActive = false,
   createPlot,
+  resizeObserverFactory,
+  shrinkable = false,
   alarmSeverity = 'none',
   alarmLabel = null,
   limits,
@@ -249,6 +260,26 @@ function TherapyWaveformCanvas({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [samples, rWaveMarks, pacingSpikes, syncEnabled, pacerActive, createPlot, channel]);
 
+  // Responsive: al cambiar el tamaño del host (rotación/redimensión) se
+  // redimensiona el plot con `setSize` (sin recrearlo) y se sincroniza el
+  // canvas de overlay. Sin `ResizeObserver` disponible no hace nada.
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+    const factory = resizeObserverFactory ?? createNativeResizeObserver;
+    const observer = factory((size) => {
+      plotRef.current?.setSize?.(size);
+      const canvas = canvasRef.current;
+      if (canvas) {
+        canvas.width = size.width;
+        canvas.height = size.height;
+      }
+    });
+    if (!observer) return;
+    observer.observe(host);
+    return () => observer.disconnect();
+  }, [resizeObserverFactory]);
+
   // Destruir el plot solo al desmontar.
   useEffect(() => {
     return () => {
@@ -260,6 +291,18 @@ function TherapyWaveformCanvas({
   const alarmColor = alarmSeverity === 'critical' ? colors.alarmCritical : alarmSeverity === 'warning' ? colors.alarmYellow : color;
   const alarmPrefix = alarmSeverity === 'critical' ? '▲ ' : alarmSeverity === 'warning' ? '△ ' : '';
   const rowHeight = rowHeightFor(channel);
+  const portraitMinHeight =
+    channel === 'ecg'
+      ? layout.waveformPortraitRowMinHeightEcg
+      : channel === 'pleth'
+        ? layout.waveformPortraitRowMinHeightPleth
+        : layout.waveformPortraitRowMinHeightResp;
+  const portraitPlotMinHeight =
+    channel === 'ecg'
+      ? layout.waveformPortraitPlotMinHeightEcg
+      : channel === 'pleth'
+        ? layout.waveformPortraitPlotMinHeightPleth
+        : layout.waveformPortraitPlotMinHeightResp;
 
   return (
     <section
@@ -273,7 +316,7 @@ function TherapyWaveformCanvas({
         display: 'flex',
         gap: spacing.md,
         padding: `${spacing.xs}px ${spacing.md}px`,
-        minHeight: rowHeight + 28,
+        minHeight: shrinkable ? portraitMinHeight : rowHeight + 28,
       }}
     >
       <div style={{ flex: 1, minWidth: 0 }}>
@@ -308,7 +351,7 @@ function TherapyWaveformCanvas({
             borderRadius: radii.sm,
           }}
         />
-        <div ref={hostRef} data-testid={`waveform-plot-${channel}`} />
+        <div ref={hostRef} data-testid={`waveform-plot-${channel}`} style={{ width: '100%', minHeight: shrinkable ? portraitPlotMinHeight : rowHeight }} />
       </div>
       <div
         data-testid={`vital-numeric-${channel}`}
@@ -388,6 +431,7 @@ function RealWaveformCanvas({
   vitalValue,
   gain,
   signalSource,
+  shrinkable = false,
 }: WaveformCanvasProps) {
   const color = CHANNEL_COLORS[channel];
   const resolvedLabel = label ?? CHANNEL_LABELS[channel];
@@ -436,6 +480,18 @@ function RealWaveformCanvas({
   const showPacing = pacerActive && countPacingSpikes(effectivePacingSpikes) > 0;
   const alarmColor = alarmSeverity === 'critical' ? colors.alarmCritical : alarmSeverity === 'warning' ? colors.alarmYellow : color;
   const alarmPrefix = alarmSeverity === 'critical' ? '▲ ' : alarmSeverity === 'warning' ? '△ ' : '';
+  const portraitMinHeight =
+    channel === 'ecg'
+      ? layout.waveformPortraitRowMinHeightEcg
+      : channel === 'pleth'
+        ? layout.waveformPortraitRowMinHeightPleth
+        : layout.waveformPortraitRowMinHeightResp;
+  const portraitPlotMinHeight =
+    channel === 'ecg'
+      ? layout.waveformPortraitPlotMinHeightEcg
+      : channel === 'pleth'
+        ? layout.waveformPortraitPlotMinHeightPleth
+        : layout.waveformPortraitPlotMinHeightResp;
 
   return (
     <section
@@ -445,7 +501,7 @@ function RealWaveformCanvas({
       data-sync={syncEnabled ? 'true' : 'false'}
       data-pacer-active={pacerActive ? 'true' : 'false'}
       data-alarm={alarmSeverity}
-      style={{ padding: `${spacing.sm}px ${spacing.md}px` }}
+      style={{ padding: `${spacing.sm}px ${spacing.md}px`, minHeight: shrinkable ? portraitMinHeight : undefined }}
     >
       <div
         style={{
@@ -488,6 +544,7 @@ function RealWaveformCanvas({
         style={{
           width: '100%',
           height,
+          minHeight: shrinkable ? portraitPlotMinHeight : undefined,
           backgroundColor: colors.screenBackground,
           borderRadius: radii.sm,
           overflow: 'hidden',
