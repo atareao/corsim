@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { MonitorPage } from './MonitorPage';
+import { makeMockUPlotFactory } from '../test/mockUPlot';
 
 describe('MonitorPage (shell)', () => {
   beforeEach(() => {
@@ -14,7 +15,8 @@ describe('MonitorPage (shell)', () => {
   });
 
   it('arranca apagado; Power muestra monitorización con 3 canvas y timer', () => {
-    render(<MonitorPage />);
+    const { factory } = makeMockUPlotFactory();
+    render(<MonitorPage uPlotFactory={factory} />);
 
     expect(screen.getByText('mindray')).toBeInTheDocument();
     expect(screen.queryByTestId('waveform-ecg')).not.toBeInTheDocument();

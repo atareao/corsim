@@ -31,4 +31,12 @@ timeTicks: bigint,
 /**
  * Nominal heart rate in ppm for the current rhythm.
  */
-hrPpm: number, };
+hrPpm: number, 
+/**
+ * Peripheral oxygen saturation in percent (0 = not measurable).
+ */
+spo2Percent: number, 
+/**
+ * Respiratory rate in breaths per minute.
+ */
+respRpm: number, };

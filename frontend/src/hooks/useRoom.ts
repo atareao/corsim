@@ -17,7 +17,7 @@ export const WaveStoreContext = createContext<WaveStore | null>(null);
 /** Contexto de comandos: estable (`useCallback`), no re-renderiza al cambiar el estado. */
 export const SendCommandContext = createContext<SendCommand | null>(null);
 
-const EMPTY_WAVES: WaveBuffer = { ecg: [], startTick: 0, sampleRateHz: 100 };
+const EMPTY_WAVES: WaveBuffer = { ecg: [], pleth: [], resp: [], startTick: 0, sampleRateHz: 100 };
 
 /**
  * Estado reactivo de la sala: `{ state, logs, connection, errorMessage }`.
