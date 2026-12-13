@@ -480,12 +480,6 @@ function RealWaveformCanvas({
   const showPacing = pacerActive && countPacingSpikes(effectivePacingSpikes) > 0;
   const alarmColor = alarmSeverity === 'critical' ? colors.alarmCritical : alarmSeverity === 'warning' ? colors.alarmYellow : color;
   const alarmPrefix = alarmSeverity === 'critical' ? '▲ ' : alarmSeverity === 'warning' ? '△ ' : '';
-  const portraitMinHeight =
-    channel === 'ecg'
-      ? layout.waveformPortraitRowMinHeightEcg
-      : channel === 'pleth'
-        ? layout.waveformPortraitRowMinHeightPleth
-        : layout.waveformPortraitRowMinHeightResp;
   const portraitPlotMinHeight =
     channel === 'ecg'
       ? layout.waveformPortraitPlotMinHeightEcg
@@ -501,7 +495,13 @@ function RealWaveformCanvas({
       data-sync={syncEnabled ? 'true' : 'false'}
       data-pacer-active={pacerActive ? 'true' : 'false'}
       data-alarm={alarmSeverity}
-      style={{ padding: `${spacing.sm}px ${spacing.md}px`, minHeight: shrinkable ? portraitMinHeight : undefined }}
+      style={{
+        padding: `${spacing.sm}px ${spacing.md}px`,
+        minHeight: shrinkable ? 0 : undefined,
+        flex: shrinkable ? '1 1 0px' : undefined,
+        display: shrinkable ? 'flex' : undefined,
+        flexDirection: shrinkable ? 'column' : undefined,
+      }}
     >
       <div
         style={{

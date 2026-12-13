@@ -276,7 +276,13 @@ function MonitorScreen({ sessionId, uPlotFactory }: { sessionId: string; uPlotFa
                 minHeight: responsive.waveformsMinHeight,
                 overflow: 'hidden',
               }
-            : { display: 'contents' }
+            : {
+                display: 'flex',
+                flexDirection: 'column',
+                flex: '1 1 0',
+                minHeight: 0,
+                overflow: 'hidden',
+              }
         }
       >
         <div
@@ -305,7 +311,7 @@ function MonitorScreen({ sessionId, uPlotFactory }: { sessionId: string; uPlotFa
           poweredOn={poweredOn}
           gain={gain}
           signalSource={signalSource}
-          shrinkable={isPortrait}
+          shrinkable
         />
         <WaveformCanvas
           channel="pleth"
@@ -321,7 +327,7 @@ function MonitorScreen({ sessionId, uPlotFactory }: { sessionId: string; uPlotFa
           signalSource={signalSource}
           poweredOn={poweredOn}
           rhythm={rhythm}
-          shrinkable={isPortrait}
+          shrinkable
         />
         <WaveformCanvas
           channel="resp"
@@ -337,7 +343,7 @@ function MonitorScreen({ sessionId, uPlotFactory }: { sessionId: string; uPlotFa
           signalSource={signalSource}
           poweredOn={poweredOn}
           rhythm={rhythm}
-          shrinkable={isPortrait}
+          shrinkable
         />
       </div>
       <TherapyArea

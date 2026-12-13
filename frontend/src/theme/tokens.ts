@@ -161,6 +161,7 @@ export const responsive = {
   bezelGap: 'clamp(6px, 1vmin, 12px)',
   therapyPanelMaxHeightPortrait: 'min(52dvh, 420px)',
   therapyPanelMaxHeightLandscape: 'none',
+  therapyPanelMinHeightLandscape: 'clamp(180px, 36dvh, 360px)',
   waveformsMinHeight: 'clamp(240px, 34dvh, 360px)',
   controlPaddingY: 'clamp(4px, 0.8vmin, 8px)',
   controlPaddingX: 'clamp(4px, 0.8vmin, 8px)',

@@ -6,6 +6,7 @@ import type { ManualStateView } from '../../generated/ManualStateView';
 import type { PacerStateView } from '../../generated/PacerStateView';
 import type { Orientation } from '../../hooks/useOrientation';
 import { useOptionalRoomState } from '../../hooks/useRoom';
+import { responsive } from '../../theme/tokens';
 import { QuickActions } from '../QuickActions/QuickActions';
 import { TherapyTabs } from '../TherapyTabs/TherapyTabs';
 import type { TherapyMode } from '../TherapyTabs/TherapyTabs';
@@ -91,11 +92,19 @@ export function TherapyArea({
     manualState ?? { energyJ: energy, chargeState: 'idle', sync: false, impedanceOhm: 51 };
   const source = accessory ?? room?.state?.accessory ?? 'Elect';
 
+  const therapyMinHeight = !isPortrait && open ? responsive.therapyPanelMinHeightLandscape : 0;
+
   return (
     <div
       data-testid="therapy-area"
       data-orientation={orientation}
-      style={{ display: 'flex', flexDirection: 'column', flex: isPortrait ? '0 0 auto' : '1 1 auto', minHeight: 0 }}
+      data-open={open ? 'true' : 'false'}
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        flex: isPortrait ? '0 0 auto' : open ? '0 1 40%' : '0 0 auto',
+        minHeight: therapyMinHeight,
+      }}
     >
       <TherapyTabs
         open={open}
