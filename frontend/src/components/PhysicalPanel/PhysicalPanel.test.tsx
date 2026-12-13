@@ -80,13 +80,13 @@ describe('PhysicalPanel (bloque 5)', () => {
   it('5.3 sin control externo, el valor mostrado sube/baja en la propia columna', () => {
     render(<PhysicalPanel poweredOn onPowerToggle={vi.fn()} />);
 
-    expect(screen.getByTestId('physical-energy')).toHaveTextContent('200');
+    expect(screen.getByTestId('physical-energy')).toHaveAttribute('data-energy', '200');
 
     fireEvent.click(screen.getByRole('button', { name: /aumentar energía/i }));
-    expect(screen.getByTestId('physical-energy')).toHaveTextContent('360');
+    expect(screen.getByTestId('physical-energy')).toHaveAttribute('data-energy', '360');
 
     fireEvent.click(screen.getByRole('button', { name: /disminuir energía/i }));
-    expect(screen.getByTestId('physical-energy')).toHaveTextContent('200');
+    expect(screen.getByTestId('physical-energy')).toHaveAttribute('data-energy', '200');
   });
 
   it('5.5 Charge muestra el estado de carga y Shock parpadea cuando está armado (Charged)', () => {

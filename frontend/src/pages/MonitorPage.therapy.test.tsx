@@ -26,6 +26,8 @@ describe('MonitorPage terapia (bloques 5-6 cableados a la sala)', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Encender/Apagar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Función Desfib/Marcap' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Manual' }));
 
     act(() => {
       lastFakeEventSource().emit('state', {
@@ -59,7 +61,7 @@ describe('MonitorPage terapia (bloques 5-6 cableados a la sala)', () => {
     );
     expect(bodies.some((b: { command: { type: string; joules?: number } }) => b.command.type === 'setEnergy' && b.command.joules === 360)).toBe(true);
     expect(screen.getByTestId('therapy-energy')).toHaveTextContent('360');
-    expect(screen.getByTestId('physical-energy')).toHaveTextContent('360');
+    expect(screen.getByTestId('physical-energy')).toHaveAttribute('data-energy', '360');
 
     // La sala confirma el estado armado: Shock parpadea y Charge muestra Charged.
     act(() => {
@@ -145,18 +147,19 @@ describe('MonitorPage terapia (bloques 5-6 cableados a la sala)', () => {
       <MonitorPage sessionId="s1" eventSourceFactory={fakeEventSourceFactory} />,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Encender/Apagar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Función Desfib/Marcap' }));
 
     expect(screen.getByTestId('status-bar')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('tab', { name: 'DEA' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Manual' }));
     expect(screen.getByTestId('status-bar')).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'DEA' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: 'Manual' })).toHaveAttribute('aria-selected', 'true');
 
     fireEvent.click(screen.getByRole('tab', { name: 'Marcap' }));
     expect(screen.getByTestId('status-bar')).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Marcap' })).toHaveAttribute('aria-selected', 'true');
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Manual' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'DEA' }));
     await waitFor(() => {
       expect(screen.getByTestId('status-bar')).toBeInTheDocument();
     });
@@ -212,6 +215,7 @@ describe('MonitorPage flujos terapia Fase 7 (bloque 8.2)', () => {
     const fetchFn = vi.fn(async () => ({ ok: true, status: 200 }));
     render(<MonitorPage sessionId="s1" eventSourceFactory={fakeEventSourceFactory} fetchFn={fetchFn} />);
     fireEvent.click(screen.getByRole('button', { name: 'Encender/Apagar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Función Desfib/Marcap' }));
     return { fetchFn };
   }
 
@@ -406,14 +410,14 @@ describe('MonitorPage flujos terapia Fase 7 (bloque 8.2)', () => {
     // físico + : 200 -> 360 (D30), el selector manual lo refleja
     fireEvent.click(screen.getByRole('button', { name: /aumentar energía/i }));
     await waitFor(() => {
-      expect(screen.getByTestId('physical-energy')).toHaveTextContent('360');
+      expect(screen.getByTestId('physical-energy')).toHaveAttribute('data-energy', '360');
       expect(screen.getByTestId('therapy-energy')).toHaveTextContent('360');
     });
 
     // selector manual a 150 J, la botonería física lo refleja
     fireEvent.change(screen.getByTestId('manual-energy-select'), { target: { value: '150' } });
     await waitFor(() => {
-      expect(screen.getByTestId('physical-energy')).toHaveTextContent('150');
+      expect(screen.getByTestId('physical-energy')).toHaveAttribute('data-energy', '150');
       expect(screen.getByTestId('therapy-energy')).toHaveTextContent('150');
     });
     expect((fetchFn as unknown as ReturnType<typeof vi.fn>).mock.calls.length).toBeGreaterThan(0);

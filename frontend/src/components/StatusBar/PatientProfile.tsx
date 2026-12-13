@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { colors, typography } from '../../theme/tokens';
+import { colors, spacing, typography } from '../../theme/tokens';
 import type { PatientProfile as PatientProfileValue } from '../../generated/PatientProfile';
 
 export interface PatientProfileProps {
@@ -34,6 +34,9 @@ export function PatientProfile({ profile, onChange }: PatientProfileProps) {
       data-profile={current}
       onClick={toggle}
       style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: spacing.xs,
         background: 'transparent',
         border: 'none',
         color: colors.statusBarText,
@@ -44,6 +47,10 @@ export function PatientProfile({ profile, onChange }: PatientProfileProps) {
         padding: 0,
       }}
     >
+      <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" style={{ flexShrink: 0 }}>
+        <circle cx="12" cy="8" r="4" />
+        <path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5v1H4z" />
+      </svg>
       {LABELS[current]}
     </button>
   );

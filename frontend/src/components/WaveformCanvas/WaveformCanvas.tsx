@@ -11,7 +11,7 @@ import type {
   PlotHandleLike,
   WaveformChannel,
 } from './waveformUtils';
-import { countPacingSpikes, countRWaveMarks, drawOverlayMarkers } from './waveformUtils';
+import { buildUPlotOptions, countPacingSpikes, countRWaveMarks, drawOverlayMarkers } from './waveformUtils';
 
 interface WaveformCanvasProps {
   channel: WaveformChannel;
@@ -37,6 +37,10 @@ interface WaveformCanvasProps {
   alarmSeverity?: 'none' | 'warning' | 'critical';
   /** Etiqueta accesible de la alarma (se muestra junto al numérico). */
   alarmLabel?: string | null;
+  /** Límites de alarma diminutos bajo el numérico (p. ej. `120/50`). */
+  limits?: string;
+  /** Etiqueta del canal junto al numérico (p. ej. `SpO2` para Plet). */
+  numericLabel?: string;
 }
 
 const CHANNEL_COLORS: Record<WaveformChannel, string> = {
@@ -45,21 +49,22 @@ const CHANNEL_COLORS: Record<WaveformChannel, string> = {
   resp: colors.resp,
 };
 
+function rowHeightFor(channel: WaveformChannel): number {
+  return channel === 'ecg'
+    ? layout.waveformRowHeightEcg
+    : channel === 'pleth'
+      ? layout.waveformRowHeightPleth
+      : layout.waveformRowHeightResp;
+}
+
 const defaultCreatePlot: PlotFactory = (el, opts) => {
   const plot = new uPlot(
-    {
-      width: el.clientWidth || layout.waveformWidth,
-      height: layout.waveformHeight,
-      hooks: {
-        draw: [
-          (u) => {
-            opts.drawHook(u as unknown as OverlayTargetLike);
-          },
-        ],
-      },
-      series: [{}, { stroke: opts.stroke, width: layout.waveformLineWidth }],
-      axes: [{}, {}],
-    },
+    buildUPlotOptions(
+      el.clientWidth || layout.waveformWidth,
+      opts.height ?? layout.waveformHeight,
+      opts.stroke,
+      opts.drawHook,
+    ),
     opts.data,
     el,
   );
@@ -90,6 +95,8 @@ export function WaveformCanvas({
   createPlot,
   alarmSeverity = 'none',
   alarmLabel = null,
+  limits,
+  numericLabel,
 }: WaveformCanvasProps) {
   const color = CHANNEL_COLORS[channel];
   const hostRef = useRef<HTMLDivElement | null>(null);
@@ -161,7 +168,7 @@ export function WaveformCanvas({
     }
 
     try {
-      plotRef.current = factory(host, { data, drawHook, stroke: color });
+      plotRef.current = factory(host, { data, drawHook, stroke: color, height: rowHeightFor(channel) });
       lastLenRef.current = sampleCount;
     } catch {
       // Fallback: dibujo directo del overlay sobre el <canvas> placeholder.
@@ -191,6 +198,7 @@ export function WaveformCanvas({
 
   const alarmColor = alarmSeverity === 'critical' ? colors.alarmCritical : alarmSeverity === 'warning' ? colors.alarmYellow : color;
   const alarmPrefix = alarmSeverity === 'critical' ? '▲ ' : alarmSeverity === 'warning' ? '△ ' : '';
+  const rowHeight = rowHeightFor(channel);
 
   return (
     <section
@@ -200,55 +208,89 @@ export function WaveformCanvas({
       data-sync={syncEnabled ? 'true' : 'false'}
       data-pacer-active={pacerActive ? 'true' : 'false'}
       data-alarm={alarmSeverity}
-      style={{ padding: `${spacing.sm}px ${spacing.md}px` }}
+      style={{
+        display: 'flex',
+        gap: spacing.md,
+        padding: `${spacing.xs}px ${spacing.md}px`,
+        minHeight: rowHeight + 28,
+      }}
     >
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'baseline',
+            gap: spacing.sm,
+            color,
+            fontFamily: typography.fontFamily,
+          }}
+        >
+          <span style={{ fontSize: typography.fontSize.sm, fontWeight: typography.fontWeight.bold }}>{label}</span>
+          {channel === 'ecg' ? (
+            <span style={{ fontSize: typography.fontSize.xs, fontWeight: typography.fontWeight.medium }}>1 mV</span>
+          ) : null}
+          {channel === 'resp' ? (
+            <span style={{ fontSize: typography.fontSize.xs, fontWeight: typography.fontWeight.medium }}>Resp Autom II</span>
+          ) : null}
+        </div>
+        <canvas
+          ref={canvasRef}
+          data-testid={`waveform-${channel}`}
+          aria-label={label}
+          width={layout.waveformWidth}
+          height={layout.waveformCanvasHeight}
+          style={{
+            display: sampleCount === 0 ? 'block' : 'none',
+            width: '100%',
+            height: rowHeight,
+            backgroundColor: colors.screenBackground,
+            borderRadius: radii.sm,
+          }}
+        />
+        <div ref={hostRef} data-testid={`waveform-plot-${channel}`} />
+      </div>
       <div
+        data-testid={`vital-numeric-${channel}`}
         style={{
+          width: layout.vitalNumericWidth,
+          flexShrink: 0,
           display: 'flex',
-          alignItems: 'baseline',
-          justifyContent: 'space-between',
+          flexDirection: 'column',
+          alignItems: 'flex-end',
+          justifyContent: 'center',
           color,
           fontFamily: typography.fontFamily,
+          textAlign: 'right',
         }}
       >
-        <span style={{ fontSize: typography.fontSize.base, fontWeight: typography.fontWeight.bold }}>
-          {label}
-        </span>
+        {numericLabel ? (
+          <span style={{ fontSize: typography.fontSize.xs, fontWeight: typography.fontWeight.semibold, color }}>
+            {numericLabel}
+          </span>
+        ) : null}
+        {alarmSeverity !== 'none' && alarmLabel ? (
+          <span
+            data-testid={`vital-alarm-${channel}`}
+            aria-label={`Alarma ${label}: ${alarmLabel}`}
+            style={{ color: alarmColor, fontSize: typography.fontSize.xs, fontWeight: typography.fontWeight.bold }}
+          >
+            {alarmPrefix}{alarmLabel}
+          </span>
+        ) : null}
         <span>
-          {alarmSeverity !== 'none' && alarmLabel ? (
-            <span
-              data-testid={`vital-alarm-${channel}`}
-              aria-label={`Alarma ${label}: ${alarmLabel}`}
-              style={{ color: alarmColor, fontSize: typography.fontSize.sm, fontWeight: typography.fontWeight.bold, marginRight: spacing.sm }}
-            >
-              {alarmPrefix}{alarmLabel}
-            </span>
-          ) : null}
           <span
             data-testid={`vital-value-${channel}`}
             data-alarm={alarmSeverity}
-            style={{ fontSize: typography.fontSize.numeric, fontWeight: typography.fontWeight.bold, color: alarmSeverity !== 'none' ? alarmColor : color }}
+            style={{ fontSize: placeholder === '--' ? typography.fontSize.xl : layout.vitalValueFontSize, fontWeight: typography.fontWeight.bold, color: alarmSeverity !== 'none' ? alarmColor : color, letterSpacing: 1 }}
           >
             {placeholder}
           </span>{' '}
-          <span style={{ fontSize: typography.fontSize.sm }}>{unit}</span>
+          <span style={{ fontSize: typography.fontSize.xs }}>{unit}</span>
         </span>
+        {limits ? (
+          <span style={{ fontSize: layout.vitalLimitsFontSize, color, opacity: layout.opacitySoft }}>{limits}</span>
+        ) : null}
       </div>
-      <canvas
-        ref={canvasRef}
-        data-testid={`waveform-${channel}`}
-        aria-label={label}
-        width={layout.waveformWidth}
-        height={layout.waveformCanvasHeight}
-        style={{
-          display: 'block',
-          width: '100%',
-          height: layout.waveformHeight,
-          backgroundColor: colors.screenBackground,
-          borderRadius: radii.sm,
-        }}
-      />
-      <div ref={hostRef} data-testid={`waveform-plot-${channel}`} />
     </section>
   );
 }

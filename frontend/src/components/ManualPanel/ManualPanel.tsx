@@ -84,7 +84,7 @@ export function ManualPanel({
           value={energyJ}
           onChange={(e) => onSetEnergy?.(Number(e.target.value))}
           style={{
-            backgroundColor: colors.buttonFace,
+            backgroundColor: colors.therapyPanel,
             color: colors.buttonText,
             borderRadius: radii.sm,
             padding: spacing.sm,
@@ -114,7 +114,7 @@ export function ManualPanel({
           data-testid="manual-sync-toggle"
           onClick={() => onSetSync?.(!sync)}
           style={{
-            backgroundColor: sync ? colors.success : colors.buttonFace,
+            backgroundColor: sync ? colors.success : colors.therapyPanel,
             color: sync ? colors.screenBackground : colors.buttonText,
             border: 'none',
             borderRadius: radii.sm,

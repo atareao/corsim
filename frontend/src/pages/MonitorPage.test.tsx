@@ -14,7 +14,7 @@ describe('MonitorPage (shell)', () => {
   });
 
   it('arranca apagado; Power muestra monitorización con 3 canvas y timer', () => {
-    render(<MonitorPage />);
+    render(<MonitorPage sessionId="default" />);
 
     expect(screen.getByText('mindray')).toBeInTheDocument();
     expect(screen.queryByTestId('waveform-ecg')).not.toBeInTheDocument();

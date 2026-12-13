@@ -9,6 +9,7 @@ import './index.css';
 
 // Fuente única de color: tokens.ts inyecta la variable que consume index.css.
 document.documentElement.style.setProperty('--corsim-screen-background', colors.screenBackground);
+document.documentElement.style.setProperty('--corsim-desk-background', colors.deskBackground);
 
 // Instancia única de la app: se crea una vez a nivel de módulo.
 const queryClient = new QueryClient();

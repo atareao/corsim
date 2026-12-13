@@ -1,5 +1,5 @@
 import { useOptionalSendCommand } from '../../hooks/useRoom';
-import { colors, radii, spacing, typography } from '../../theme/tokens';
+import { colors, layout, radii, spacing, typography } from '../../theme/tokens';
 
 export interface RcpEventBarProps {
   /** Handler opcional para "Menú principal" (si se omite, no-op). */
@@ -38,7 +38,7 @@ export function RcpEventBar({ onMainMenu, onVolume }: RcpEventBarProps) {
   };
 
   const btnStyle: React.CSSProperties = {
-    backgroundColor: colors.buttonFace,
+    backgroundColor: colors.therapyPanel,
     color: colors.buttonText,
     border: 'none',
     borderRadius: radii.sm,
@@ -56,7 +56,7 @@ export function RcpEventBar({ onMainMenu, onVolume }: RcpEventBarProps) {
           key={ev.kind}
           type="button"
           onClick={() => handleLogEvent(ev.kind)}
-          style={btnStyle}
+          style={{ ...btnStyle, opacity: ev.kind === 'RescueSummary' ? layout.opacitySoft : 1 }}
         >
           {ev.label}
         </button>
@@ -64,7 +64,7 @@ export function RcpEventBar({ onMainMenu, onVolume }: RcpEventBarProps) {
       <button type="button" onClick={handleVolume} style={btnStyle}>
         Volumen
       </button>
-      <button type="button" onClick={handleMainMenu} style={btnStyle}>
+      <button type="button" onClick={handleMainMenu} style={{ ...btnStyle, opacity: layout.opacitySoft }}>
         Menú principal
       </button>
     </div>

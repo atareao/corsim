@@ -75,8 +75,8 @@ export function TherapyArea({
   onSetPacerEnabled,
   onPacerBlockScreen,
 }: TherapyAreaProps) {
-  const [localMode, setLocalMode] = useState<TherapyMode>('Manual');
-  const [open, setOpen] = useState(true);
+  const [localMode, setLocalMode] = useState<TherapyMode>('DEA');
+  const [open, setOpen] = useState(false);
   const room = useOptionalRoomState();
 
   const mode = controlledMode ?? localMode;
@@ -87,7 +87,7 @@ export function TherapyArea({
   const source = accessory ?? room?.state?.accessory ?? 'Elect';
 
   return (
-    <div data-testid="therapy-area">
+    <div data-testid="therapy-area" style={{ display: 'flex', flexDirection: 'column', flex: '1 1 auto', minHeight: 0 }}>
       <TherapyTabs
         open={open}
         mode={mode}

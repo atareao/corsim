@@ -4,7 +4,7 @@ import type { Accessory } from '../../generated/Accessory';
 import type { DeaStateView } from '../../generated/DeaStateView';
 import type { ManualStateView } from '../../generated/ManualStateView';
 import type { PacerStateView } from '../../generated/PacerStateView';
-import { colors, radii, spacing, typography } from '../../theme/tokens';
+import { colors, effects, radii, spacing, typography } from '../../theme/tokens';
 import { DeaPanel } from '../DeaPanel/DeaPanel';
 import { ManualPanel } from '../ManualPanel/ManualPanel';
 import { PacerPanel } from '../PacerPanel/PacerPanel';
@@ -88,12 +88,17 @@ export function TherapyTabs({
     <section
       data-testid="therapy-panel"
       style={{
-        backgroundColor: colors.therapyPanel,
+        background: effects.therapyPanelGradient,
         borderRadius: radii.md,
-        margin: `${spacing.sm}px ${spacing.md}px`,
+        margin: 0,
         padding: spacing.md,
         color: colors.textPrimary,
         fontFamily: typography.fontFamily,
+        flex: '1 1 auto',
+        minHeight: 0,
+        overflow: 'auto',
+        display: 'flex',
+        flexDirection: 'column',
       }}
     >
       <div
@@ -119,9 +124,9 @@ export function TherapyTabs({
                 style={{
                   padding: `${spacing.xs}px ${spacing.md}px`,
                   border: 'none',
-                  borderRadius: radii.sm,
-                  backgroundColor: selected ? colors.statusBar : colors.buttonFace,
-                  color: colors.textPrimary,
+                  borderRadius: radii.round,
+                  backgroundColor: selected ? colors.tabPeach : 'transparent',
+                  color: selected ? colors.screenOff : colors.textPrimary,
                   fontFamily: typography.fontFamily,
                   fontSize: typography.fontSize.base,
                   fontWeight: selected ? typography.fontWeight.bold : typography.fontWeight.medium,
@@ -143,14 +148,14 @@ export function TherapyTabs({
             padding: `${spacing.xs}px ${spacing.sm}px`,
             border: 'none',
             borderRadius: radii.sm,
-            backgroundColor: colors.buttonFace,
+            backgroundColor: 'transparent',
             color: colors.textPrimary,
             fontFamily: typography.fontFamily,
             fontSize: typography.fontSize.base,
             cursor: 'pointer',
           }}
         >
-          ×
+          ✕
         </button>
       </div>
 
@@ -158,7 +163,7 @@ export function TherapyTabs({
         role="tabpanel"
         id={`therapy-panel-content-${mode.toLowerCase()}`}
         aria-labelledby={`therapy-tab-${mode.toLowerCase()}`}
-        style={{ marginTop: spacing.md }}
+        style={{ marginTop: spacing.md, flex: '1 1 auto', minHeight: 0, overflow: 'auto' }}
       >
         {children ?? (
           <TherapyPanelContent
@@ -215,7 +220,7 @@ function TherapyPanelContent(props: {
 }) {
   if (props.mode === 'DEA') {
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.md }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.sm, minHeight: '100%' }}>
         <DeaPanel
           deaState={props.deaState}
           onStartAnalysis={props.onStartAnalysis}

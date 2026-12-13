@@ -7,21 +7,18 @@ export interface StatusClockProps {
 }
 
 function formatClock(date: Date): string {
+  const dd = String(date.getDate()).padStart(2, '0');
+  const mm = String(date.getMonth() + 1).padStart(2, '0');
+  const yyyy = date.getFullYear();
   const hours = String(date.getHours()).padStart(2, '0');
   const minutes = String(date.getMinutes()).padStart(2, '0');
-  return `${hours}:${minutes}`;
+  return `${dd}-${mm}-${yyyy} ${hours}:${minutes}`;
 }
 
-/**
- * Reloj de la barra de estado superior (`hh:mm`). Al apagar muestra
- * `--:--` (sin hora stale) y al encender refresca inmediatamente.
- */
 export function StatusClock({ poweredOn }: StatusClockProps) {
   const [now, setNow] = useState(() => new Date());
   const [prevPoweredOn, setPrevPoweredOn] = useState(poweredOn);
 
-  // Al encender, refresca la hora durante el render (patrón adjust-state),
-  // sin setState en efecto ni hora stale tras apagar.
   if (poweredOn !== prevPoweredOn) {
     setPrevPoweredOn(poweredOn);
     if (poweredOn) {
@@ -44,8 +41,8 @@ export function StatusClock({ poweredOn }: StatusClockProps) {
       style={{
         color: colors.statusBarText,
         fontFamily: typography.fontFamily,
-        fontSize: typography.fontSize.base,
-        fontWeight: typography.fontWeight.semibold,
+        fontSize: typography.fontSize.xs,
+        fontWeight: typography.fontWeight.medium,
         fontVariantNumeric: 'tabular-nums',
       }}
     >

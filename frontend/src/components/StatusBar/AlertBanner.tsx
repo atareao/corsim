@@ -1,13 +1,11 @@
 import { colors, radii, spacing, typography } from '../../theme/tokens';
 
 export interface AlertBannerProps {
-  /** Mensaje crítico activo, p. ej. `Alarm desac`. Si no hay, se muestra el neutro. */
   message?: string;
   critical?: boolean;
   neutralMessage?: string;
 }
 
-/** Área central de alerta: neutra por defecto, roja si hay alerta crítica. */
 export function AlertBanner({ message, critical = false, neutralMessage = 'Monitorización' }: AlertBannerProps) {
   const isCritical = critical && Boolean(message);
   const text = isCritical ? (message as string) : neutralMessage;
@@ -21,10 +19,10 @@ export function AlertBanner({ message, critical = false, neutralMessage = 'Monit
       style={{
         flex: '1 1 auto',
         textAlign: 'center',
-        backgroundColor: isCritical ? colors.bannerCriticalBg : colors.bannerInfoBg,
+        backgroundColor: isCritical ? colors.bannerCriticalBg : 'transparent',
         color: colors.statusBarText,
         fontFamily: typography.fontFamily,
-        fontSize: typography.fontSize.base,
+        fontSize: typography.fontSize.sm,
         fontWeight: isCritical ? typography.fontWeight.bold : typography.fontWeight.medium,
         borderRadius: radii.sm,
         padding: `${spacing.xs}px ${spacing.sm}px`,

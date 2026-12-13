@@ -5,13 +5,9 @@ import type { DeaState } from '../../generated/DeaState';
 import { colors, layout, radii, spacing, typography } from '../../theme/tokens';
 
 export interface DeaPanelProps {
-  /** Estado DEA actual (o null si no hay sala). */
   deaState: DeaStateView | null;
-  /** Callback al pulsar "Analizar ritmo" / iniciar análisis. */
   onStartAnalysis?: () => void;
-  /** Callback al pulsar Shock en estado armed. */
   onShock?: () => void;
-  /** Callback al cancelar (deaCancel). */
   onCancel?: () => void;
 }
 
@@ -27,32 +23,36 @@ const STATE_TEXT: Record<DeaState, string> = {
   cancelled: 'Conectar parches',
 };
 
-/** Panel DEA: gráfico de parches, estado guiado, energía y contador. */
 export function DeaPanel({ deaState, onStartAnalysis, onShock, onCancel }: DeaPanelProps) {
   const state = deaState?.state ?? 'idle';
   const shockCount = deaState?.shockCount ?? 0;
   const text = STATE_TEXT[state];
 
   return (
-    <div data-testid="dea-panel" style={{ display: 'flex', flexDirection: 'column', gap: spacing.md }}>
-      <div style={{ display: 'flex', gap: spacing.lg, alignItems: 'center' }}>
+    <div data-testid="dea-panel" style={{ display: 'flex', flexDirection: 'column', gap: spacing.sm, minHeight: 0 }}>
+      <div style={{ display: 'flex', gap: spacing.lg, alignItems: 'flex-start' }}>
         <PadPlacementGraphic />
-        <div style={{ flex: 1 }}>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ fontSize: typography.fontSize.sm, color: colors.textMuted, display: 'flex', gap: spacing.lg, alignItems: 'center', flexWrap: 'wrap' }}>
+            <span>
+              Energía: <span data-testid="dea-energy" style={{ color: colors.textPrimary }}>{state === 'shockAdvised' || state === 'charging' || state === 'armed' ? '200 J' : '--'}</span>
+            </span>
+            <span>
+              Desc: <span data-testid="dea-shock-count" style={{ color: colors.textPrimary }}>{shockCount}</span>
+            </span>
+            <input type="range" aria-label="Energía DEA" disabled readOnly value={200} min={0} max={360} style={{ accentColor: colors.tabPeach, width: 120 }} />
+          </div>
           <div
             data-testid="dea-state-text"
             style={{
-              fontSize: typography.fontSize.lg,
+              marginTop: spacing.md,
+              fontSize: typography.fontSize.xl,
               fontWeight: typography.fontWeight.bold,
-              color: state === 'armed' ? colors.shock : colors.textPrimary,
+              color: colors.textPrimary,
+              textAlign: 'center',
             }}
           >
             {text}
-          </div>
-          <div style={{ marginTop: spacing.sm, fontSize: typography.fontSize.base, color: colors.textMuted }}>
-            Energía: <span data-testid="dea-energy">{state === 'shockAdvised' || state === 'charging' || state === 'armed' ? '200 J' : '--'}</span>
-          </div>
-          <div style={{ marginTop: spacing.xs, fontSize: typography.fontSize.base, color: colors.textMuted }}>
-            Descargas: <span data-testid="dea-shock-count">{shockCount}</span>
           </div>
         </div>
       </div>
@@ -62,7 +62,7 @@ export function DeaPanel({ deaState, onStartAnalysis, onShock, onCancel }: DeaPa
           type="button"
           aria-label="Analizar ritmo"
           onClick={onStartAnalysis}
-          style={buttonStyle(colors.buttonFace, colors.buttonText)}
+          style={buttonStyle(colors.therapyPanel, colors.buttonText)}
         >
           Analizar ritmo
         </button>
@@ -72,7 +72,7 @@ export function DeaPanel({ deaState, onStartAnalysis, onShock, onCancel }: DeaPa
           data-testid="dea-cancel-button"
           disabled={state === 'idle' || state === 'padsConnect' || state === 'delivered' || state === 'cancelled'}
           onClick={onCancel}
-          style={buttonStyle(colors.buttonFace, colors.buttonText)}
+          style={buttonStyle(colors.therapyPanel, colors.buttonText)}
         >
           Cancelar
         </button>
@@ -113,22 +113,19 @@ function PadPlacementGraphic() {
   return (
     <svg
       data-testid="dea-pad-graphic"
-      width="140"
-      height="100"
-      viewBox="0 0 140 100"
+      width="118"
+      height="92"
+      viewBox="0 0 140 110"
       aria-label="Colocación de parches"
       role="img"
       style={{ flexShrink: 0 }}
     >
-      <rect x="10" y="10" width="120" height="80" rx="8" fill={colors.screenBackground} stroke={colors.statusBar} strokeWidth="1" />
-      {/* Torso estilizado */}
-      <ellipse cx="70" cy="50" rx="22" ry="34" fill={colors.therapyPanel} stroke={colors.textMuted} strokeWidth="1" />
-      {/* Parche esternón (arriba derecha) */}
-      <rect x="82" y="22" width="28" height="20" rx="4" fill={colors.spo2} fillOpacity={layout.opacityPadFill} stroke={colors.screenBackground} strokeWidth="1" />
-      <text x="96" y="35" textAnchor="middle" fontSize="8" fill={colors.screenBackground} fontFamily={typography.fontFamily}>S</text>
-      {/* Parche ápice (izquierda) */}
-      <rect x="28" y="55" width="28" height="20" rx="4" fill={colors.shock} fillOpacity={layout.opacityPadFill} stroke={colors.screenBackground} strokeWidth="1" />
-      <text x="42" y="68" textAnchor="middle" fontSize="8" fill={colors.screenBackground} fontFamily={typography.fontFamily}>A</text>
+      <rect x="10" y="10" width="120" height="90" rx="8" fill={colors.screenBackground} stroke={colors.statusBar} strokeWidth="1" />
+      <ellipse cx="70" cy="55" rx="24" ry="38" fill={colors.therapyPanel} stroke={colors.textMuted} strokeWidth="1" />
+      <rect x="82" y="24" width="30" height="22" rx="4" fill={colors.textPrimary} fillOpacity={layout.opacityPadFill} stroke={colors.screenBackground} strokeWidth="1" />
+      <rect x="28" y="60" width="30" height="22" rx="4" fill={colors.spo2} fillOpacity={layout.opacityPadFill} stroke={colors.screenBackground} strokeWidth="1" />
+      <path d="M 97 46 C 110 60, 105 78, 86 84" fill="none" stroke={colors.textMuted} strokeWidth="1.5" />
+      <circle cx="97" cy="46" r="3" fill={colors.textMuted} />
     </svg>
   );
 }

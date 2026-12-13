@@ -51,7 +51,7 @@ export function PacerPanel({
   const ecgWarning = pacerState ? pacerState.ecgElectrodesWarning : accessory !== 'Elect';
 
   const btnStyle: CSSProperties = {
-    backgroundColor: colors.buttonFace,
+    backgroundColor: colors.therapyPanel,
     color: colors.buttonText,
     border: 'none',
     borderRadius: radii.sm,

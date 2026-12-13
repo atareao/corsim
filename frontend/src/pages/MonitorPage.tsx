@@ -5,6 +5,8 @@ import { ConnectionIndicator } from '../components/ConnectionIndicator/Connectio
 import { RoomProvider } from '../components/RoomProvider/RoomProvider';
 import type { FetchLike } from '../components/RoomProvider/RoomProvider';
 import type { StatusAlert } from '../components/StatusBar/StatusBar';
+import { colors, spacing, typography } from '../theme/tokens';
+import { SignalSource } from '../components/StatusBar/SignalSource';
 import { TherapyArea } from '../components/TherapyArea/TherapyArea';
 import { WaveformCanvas } from '../components/WaveformCanvas/WaveformCanvas';
 import type { TherapyMode as UiTherapyMode } from '../components/TherapyTabs/therapyModes';
@@ -12,17 +14,21 @@ import { useRoomState, useSendCommand, useWaves } from '../hooks/useRoom';
 import { useAlarms } from '../hooks/useAlarms';
 import type { AlarmsByChannel } from '../hooks/useAlarms';
 import { useChargeTone } from '../hooks/useChargeTone';
+import type { CreateSessionFn } from '../hooks/useCreateSession';
+import { createSessionViaFetch, useCreateSession } from '../hooks/useCreateSession';
 import { useTherapy } from '../hooks/useTherapy';
 import type { EventSourceFactory } from '../hooks/useRoomStream';
 import type { TherapyMode as ServerTherapyMode } from '../generated/TherapyMode';
 
 export interface MonitorPageProps {
-  /** Sala SSE. Por defecto `default` (bootstrap de sesión en fase posterior). */
+  /** Sesión SSE. Si se omite, se crea una sesión nueva en el backend (bootstrap). */
   sessionId?: string;
   /** Fábrica de `EventSource` inyectable (tests). */
   eventSourceFactory?: EventSourceFactory;
   /** `fetch` inyectable (tests). */
   fetchFn?: FetchLike;
+  /** Creación de sesión inyectable (tests); por defecto `POST /api/sessions`. */
+  createSessionFn?: CreateSessionFn;
 }
 
 /**
@@ -31,10 +37,43 @@ export interface MonitorPageProps {
  * muestra la barra de estado completa, la botonería física, las tres áreas
  * de trazado reservadas y el área inferior de terapia + acciones rápidas.
  */
-export function MonitorPage({ sessionId = 'default', eventSourceFactory, fetchFn }: MonitorPageProps) {
+export function MonitorPage({ sessionId, eventSourceFactory, fetchFn, createSessionFn }: MonitorPageProps) {
+  // Bootstrap: sin `sessionId` se crea la sesión (`POST /api/sessions`) una sola
+  // vez; con la prop (tests) se usa directamente sin crear nada.
+  // El rol/stream es siempre `monitor` (ver `RoomProvider`/`useCreateSession`).
+  const createSession = useCallback<CreateSessionFn>(
+    () => (createSessionFn ? createSessionFn() : createSessionViaFetch(fetchFn)),
+    [createSessionFn, fetchFn],
+  );
+  const bootstrap = useCreateSession(sessionId === undefined, createSession);
+  const effectiveSessionId = sessionId ?? bootstrap.sessionId;
+
+  if (!effectiveSessionId) {
+    return (
+      <>
+        {bootstrap.error ? (
+          <div
+            role="alert"
+            data-testid="session-bootstrap-error"
+            style={{
+              backgroundColor: colors.bannerCriticalBg,
+              color: colors.textPrimary,
+              fontFamily: typography.fontFamily,
+              fontSize: typography.fontSize.sm,
+              padding: `${spacing.xs}px ${spacing.sm}px`,
+            }}
+          >
+            Conexión degradada
+          </div>
+        ) : null}
+        <Chassis />
+      </>
+    );
+  }
+
   return (
     <RoomProvider
-      sessionId={sessionId}
+      sessionId={effectiveSessionId}
       role="monitor"
       eventSourceFactory={eventSourceFactory}
       fetchFn={fetchFn}
@@ -45,9 +84,10 @@ export function MonitorPage({ sessionId = 'default', eventSourceFactory, fetchFn
 }
 
 function uiModeFromServer(mode: ServerTherapyMode | undefined): UiTherapyMode {
-  if (mode === 'dea') return 'DEA';
+  if (mode === 'manual') return 'Manual';
   if (mode === 'pacer') return 'Marcap';
-  return 'Manual';
+  // `dea`, `none` (arranque) o sin estado: la oferta inicial es DEA.
+  return 'DEA';
 }
 
 function serverModeFromUi(mode: UiTherapyMode): ServerTherapyMode {
@@ -200,6 +240,20 @@ function MonitorScreen() {
       shockDisabled={accessory === 'Palas'}
     >
       <ConnectionIndicator />
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'baseline',
+          gap: spacing.lg,
+          padding: `${spacing.xs}px ${spacing.md}px`,
+          color: colors.ecg,
+          fontFamily: typography.fontFamily,
+          fontSize: typography.fontSize.xs,
+        }}
+      >
+        <SignalSource accessory={accessory} gain="x2" />
+        <span>Terapia</span>
+      </div>
       <EcgWaveRow
         hrPpm={state?.hrPpm}
         manualSync={manualSync}
@@ -211,6 +265,8 @@ function MonitorScreen() {
         channel="pleth"
         label="Plet"
         unit="%"
+        limits="100/90"
+        numericLabel="SpO2"
         alarmSeverity={spo2AlarmSeverity}
         alarmLabel={spo2AlarmLabel}
       />
@@ -218,6 +274,8 @@ function MonitorScreen() {
         channel="resp"
         label="Resp"
         unit="rpm"
+        limits="30/8"
+        numericLabel="Resp"
         alarmSeverity={respAlarmSeverity}
         alarmLabel={respAlarmLabel}
       />
@@ -263,6 +321,8 @@ function EcgWaveRow(props: {
       channel="ecg"
       label="ECG"
       unit="ppm"
+      limits="120/50"
+      numericLabel="ECG"
       placeholder={props.hrPpm !== undefined ? String(props.hrPpm) : '--'}
       samples={waves.ecg}
       rWaveMarks={waves.rWaveMarks}

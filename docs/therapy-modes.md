@@ -58,3 +58,20 @@ Frontend (`frontend/src/`):
 - Feedback CPR real desde backend (CPM/ciclo) en vez de derivación local.
 - Unificar severidad por canal en la UI con la de `useAlarms` (hoy el indicador de canal marca crítico ante alarma activa) y terminar de tokenizar literales geométricos residuales (`DeaPanel`/`PacerPanel`).
 - Impedancia variable por ritmo/paciente.
+
+## Fidelidad visual (réplica D30)
+
+Revisión de fidelidad de la UI contra las fotos de `docs/referencia/` (criterio de aceptación), verificada con capturas headless:
+
+- **Carcasa**: bloque ~4:3 centrado sobre fondo "mesa", carcasa carbón redondeada, bezel negro, tira inferior con rejilla de altavoz, marcas `mindray` / `BeneHeart D30` + distintivo naranja `360`. Pantalla ~72% / botonería ~28%.
+- **Botonería**: Power `⏻`, fila `−`/`+`, `Charge` amarillo grande, **Shock = círculo naranja solo con rayo** (`aria-label="Shock"`), `AED` con borde claro, dial circular (sin "OK"). Energía en J discreta (sin display prominente).
+- **Barra de estado**: banda azul acero fina; adulto, timer RCP, estado central, batería/red y fecha `dd-mm-yyyy hh:mm`.
+- **Monitorización**: ECG verde con `1 mV`, Plet cian y Resp amarillo (trazas `uPlot` **sin ejes, leyenda, cursor ni rejilla**), numéricos a la derecha con etiqueta/unidad y límites diminutos.
+- **Acciones rápidas**: una sola fila, con `Función Desfib/Marcap` en degradado naranja como último botón; tres iconos verdes debajo.
+- **Panel de terapia**: **cerrado por defecto** (vista base); se abre con `Función Desfib/Marcap` mostrando **DEA**; cabecera con píldora activa melocotón + `✕`; contenido (parches, guía, fármacos) contenido dentro del panel.
+
+> Nota uPlot 1.6.x: `axes: []` **cae al default x+y**; para ocultar ejes hay que pasar `axes: [{ show: false }, { show: false }]` (`waveformUtils.ts`).
+
+## Bootstrap de sesión (frontend)
+
+La vista `/` crea la sesión con `POST /api/sessions` (rol `monitor`) y monta el `RoomProvider` con el id devuelto; sin red antes de tener id. `MonitorPage` acepta `sessionId` opcional (tests) para saltar el bootstrap. La creación es inyectable (`createSessionFn`/`fetchFn`).

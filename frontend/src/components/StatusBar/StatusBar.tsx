@@ -3,11 +3,10 @@ import type { ReactNode } from 'react';
 
 import type { Accessory } from '../../generated/Accessory';
 import { RoomStateContext } from '../../hooks/useRoom';
-import { colors, spacing, typography } from '../../theme/tokens';
+import { colors, effects, spacing, typography } from '../../theme/tokens';
 import { AlertBanner } from './AlertBanner';
 import { PatientProfile } from './PatientProfile';
 import { ResuscitationTimer } from './ResuscitationTimer';
-import { SignalSource } from './SignalSource';
 import { StatusClock } from './StatusClock';
 
 export interface StatusAlert {
@@ -17,25 +16,17 @@ export interface StatusAlert {
 
 export interface StatusBarProps {
   poweredOn: boolean;
-  /**
-   * Accesorio/fuente de señal. Si no se pasa, se deriva de
-   * `RoomState.accessory` cuando hay `RoomProvider`.
-   */
   accessory?: Accessory;
   gain?: string;
-  /** Alerta crítica activa (p. ej. `Alarm desac`); sin ella, banner neutro. */
   alert?: StatusAlert | null;
   children?: ReactNode;
 }
 
-/**
- * Barra de estado superior, siempre visible con el equipo encendido:
- * perfil de paciente, temporizador de reanimación, fuente/gain,
- * banner central de alerta y reloj (con batería/red).
- */
 export function StatusBar({ poweredOn, accessory, gain = 'x2', alert, children }: StatusBarProps) {
   const room = useContext(RoomStateContext);
   const source: Accessory = accessory ?? room?.state?.accessory ?? 'Elect';
+  void source;
+  void gain;
 
   if (!poweredOn) {
     return null;
@@ -54,21 +45,23 @@ export function StatusBar({ poweredOn, accessory, gain = 'x2', alert, children }
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
-        gap: spacing.md,
-        backgroundColor: colors.statusBar,
+        gap: spacing.sm,
+        background: effects.statusBarGradient,
         color: colors.statusBarText,
         fontFamily: typography.fontFamily,
-        padding: `${spacing.sm}px ${spacing.md}px`,
+        padding: `${spacing.xs}px ${spacing.sm}px`,
+        minHeight: 36,
       }}
     >
-      <PatientProfile />
+      <div style={{ display: 'flex', alignItems: 'center', gap: spacing.sm, flexShrink: 0 }}>
+        <PatientProfile />
+      </div>
       <ResuscitationTimer poweredOn={poweredOn} />
-      <SignalSource accessory={source} gain={gain} />
       <AlertBanner message={alert?.message} critical={alert?.critical} />
-      <span aria-label="Batería" data-testid="status-battery" style={{ fontSize: typography.fontSize.sm }}>
+      <span aria-label="Batería" data-testid="status-battery" style={{ fontSize: typography.fontSize.xs, flexShrink: 0 }}>
         {'▮▮▮▯'}
       </span>
-      <span aria-label="Red" data-testid="status-network" style={{ fontSize: typography.fontSize.sm }}>
+      <span aria-label="Red" data-testid="status-network" style={{ fontSize: typography.fontSize.xs, flexShrink: 0 }}>
         {'▂▄▅'}
       </span>
       <StatusClock poweredOn={poweredOn} />

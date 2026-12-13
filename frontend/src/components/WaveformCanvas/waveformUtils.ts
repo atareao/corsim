@@ -1,3 +1,5 @@
+import type uPlot from 'uplot';
+
 import { colors, layout } from '../../theme/tokens';
 
 export type WaveformChannel = 'ecg' | 'pleth' | 'resp';
@@ -27,7 +29,7 @@ export interface PlotHandleLike {
 /** Fábrica de gráfico inyectable (tests); por defecto crea un `uPlot` real. */
 export type PlotFactory = (
   el: HTMLDivElement,
-  opts: { data: [number[], number[]]; drawHook: (u: OverlayTargetLike) => void; stroke: string },
+  opts: { data: [number[], number[]]; drawHook: (u: OverlayTargetLike) => void; stroke: string; height?: number },
 ) => PlotHandleLike;
 
 export function countRWaveMarks(marks: boolean[] | undefined): number {
@@ -82,4 +84,32 @@ export function drawOverlayMarkers(
       ctx.stroke();
     });
   }
+}
+
+/** Opciones uPlot del equipo: solo la traza (sin ejes, leyenda, cursor ni rejilla). */
+export function buildUPlotOptions(
+  width: number,
+  height: number,
+  stroke: string,
+  drawHook: (u: OverlayTargetLike) => void,
+): uPlot.Options {
+  return {
+    width,
+    height,
+    padding: [0, 0, 0, 0],
+    // uPlot 1.6.x: `axes: []` cae a los ejes por defecto (x+y); hay que pasar
+    // ambos ejes explícitos con `show: false` para que no se dibujen ni reserven hueco.
+    axes: [{ show: false }, { show: false }],
+    legend: { show: false },
+    cursor: { show: false },
+    scales: { x: { time: false }, y: { auto: true } },
+    hooks: {
+      draw: [
+        (u) => {
+          drawHook(u as unknown as OverlayTargetLike);
+        },
+      ],
+    },
+    series: [{}, { stroke, width: layout.waveformLineWidth }],
+  };
 }

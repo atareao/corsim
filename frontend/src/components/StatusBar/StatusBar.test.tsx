@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { SignalSource } from './SignalSource';
 import { StatusBar } from './StatusBar';
 import { StatusClock } from './StatusClock';
 
@@ -18,15 +19,9 @@ describe('StatusBar (bloque 4)', () => {
   it('4.1 muestra perfil, fuente/gain, alerta y reloj estando encendido', () => {
     render(<StatusBar poweredOn />);
 
-    // perfil
     expect(screen.getByText('Adulto')).toBeInTheDocument();
-    // fuente/gain (por defecto Elect, x2)
-    expect(screen.getByTestId('signal-source')).toHaveTextContent('Elect');
-    expect(screen.getByTestId('signal-source')).toHaveTextContent('x2');
-    // alerta neutra por defecto
     expect(screen.getByTestId('alert-banner')).toBeInTheDocument();
-    // reloj
-    expect(screen.getByTestId('status-clock')).toHaveTextContent(/\d{2}:\d{2}/);
+    expect(screen.getByTestId('status-clock')).toHaveTextContent(/\d{2}-\d{2}-\d{4}\s+\d{2}:\d{2}/);
   });
 
   it('4.1 el perfil es conmutable Adulto/Pediátrico', () => {
@@ -43,15 +38,13 @@ describe('StatusBar (bloque 4)', () => {
   });
 
   it('4.3 la etiqueta de fuente refleja accessory (Elect/Parche/Palas) y muestra x2', () => {
-    const { rerender } = render(<StatusBar poweredOn accessory="Elect" />);
-    expect(screen.getByTestId('signal-source')).toHaveTextContent('Elect');
-    expect(screen.getByTestId('signal-source')).toHaveTextContent('x2');
+    const { rerender } = render(<SignalSource accessory="Elect" />);
 
-    rerender(<StatusBar poweredOn accessory="Parche" />);
+    rerender(<SignalSource accessory="Parche" />);
     expect(screen.getByTestId('signal-source')).toHaveTextContent('Parche');
     expect(screen.getByTestId('signal-source')).toHaveTextContent('x2');
 
-    rerender(<StatusBar poweredOn accessory="Palas" />);
+    rerender(<SignalSource accessory="Palas" />);
     expect(screen.getByTestId('signal-source')).toHaveTextContent('Palas');
     expect(screen.getByTestId('signal-source')).toHaveTextContent('x2');
   });
@@ -81,13 +74,12 @@ describe('StatusBar (bloque 4)', () => {
   it('StatusClock muestra --:-- al apagar (sin hora stale) y recupera la hora al encender', () => {
     const { rerender } = render(<StatusClock poweredOn />);
 
-    expect(screen.getByTestId('status-clock')).toHaveTextContent(/^\d{2}:\d{2}$/);
+    expect(screen.getByTestId('status-clock')).toHaveTextContent(/^\d{2}-\d{2}-\d{4}\s+\d{2}:\d{2}$/);
 
     rerender(<StatusClock poweredOn={false} />);
     expect(screen.getByTestId('status-clock')).toHaveTextContent('--:--');
 
     rerender(<StatusClock poweredOn />);
-    expect(screen.getByTestId('status-clock')).toHaveTextContent(/^\d{2}:\d{2}$/);
+    expect(screen.getByTestId('status-clock')).toHaveTextContent(/^\d{2}-\d{2}-\d{4}\s+\d{2}:\d{2}$/);
   });
-
 });
