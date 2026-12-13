@@ -54,3 +54,44 @@ jobs:
         run: pnpm test
       - name: Build
         run: pnpm build
+
+  package:
+    name: Package (single binary)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: backend
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - name: Build frontend
+        working-directory: frontend
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+      - name: Build backend (embedded SPA)
+        working-directory: backend
+        run: cargo build --release -p server --features embed
+      - name: Smoke test single binary (no STATIC_DIR)
+        run: |
+          set -euo pipefail
+          BIN="backend/target/release/server"
+          DB="$(mktemp -d)/corsim-smoke.db"
+          PORT=3999
+          env -u STATIC_DIR CORSIM_DB="$DB" PORT="$PORT" "$BIN" >/tmp/pkg-smoke.log 2>&1 &
+          PID=$!
+          trap 'kill "$PID" 2>/dev/null || true' EXIT
+          for _ in $(seq 1 30); do
+            curl -sf "http://127.0.0.1:$PORT/health" >/dev/null 2>&1 && break
+            sleep 0.5
+          done
+          curl -sf "http://127.0.0.1:$PORT/health" >/dev/null
+          curl -sf "http://127.0.0.1:$PORT/" | grep -qi '<div id="root"'
