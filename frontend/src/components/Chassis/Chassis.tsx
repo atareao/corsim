@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
+import { Link, useInRouterContext } from 'react-router-dom';
 
 import type { Accessory } from '../../generated/Accessory';
 import type { ChargeState } from '../../generated/ChargeState';
@@ -7,6 +8,7 @@ import { useOptionalRoomState } from '../../hooks/useRoom';
 import type { Orientation } from '../../hooks/useOrientation';
 import { useOrientation } from '../../hooks/useOrientation';
 import { colors, effects, layout, radii, responsive, spacing, typography } from '../../theme/tokens';
+import { FullscreenToggle } from '../FullscreenToggle/FullscreenToggle';
 import { PhysicalPanel } from '../PhysicalPanel/PhysicalPanel';
 import type { StatusAlert } from '../StatusBar/StatusBar';
 import { StatusBar } from '../StatusBar/StatusBar';
@@ -28,6 +30,10 @@ export interface ChassisProps {
   onPowerToggle?: () => void;
   /** Orientación forzada (tests/controles); si se omite se detecta vía `matchMedia`. */
   orientation?: Orientation;
+  /** Enlace discreto al panel de instructor (`/instructor?session=<id>`); solo con sesión activa. */
+  instructorHref?: string;
+  /** Id de la sesión del monitor, expuesto junto al enlace de instructor. */
+  instructorSessionId?: string;
 }
 
 export function Chassis({
@@ -44,9 +50,12 @@ export function Chassis({
   poweredOn: controlledPoweredOn,
   onPowerToggle,
   orientation: orientationProp,
+  instructorHref,
+  instructorSessionId,
 }: ChassisProps) {
   const [internalPoweredOn, setInternalPoweredOn] = useState(false);
   const [replicaMode, setReplicaMode] = useState(false);
+  const inRouterContext = useInRouterContext();
   const detectedOrientation = useOrientation();
   const orientation = orientationProp ?? detectedOrientation;
   const isPortrait = orientation === 'portrait';
@@ -129,6 +138,50 @@ export function Chassis({
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: spacing.xs, fontSize: typography.fontSize.lg, fontWeight: typography.fontWeight.semibold, color: colors.textPrimary }}>
             BeneHeart D30
             <span style={{ backgroundColor: colors.badgeOrange, color: colors.screenOff, fontSize: typography.fontSize.xs, fontWeight: typography.fontWeight.bold, borderRadius: radii.sm, padding: `0 ${spacing.xs}px`, lineHeight: 1.4 }}>360</span>
+            {instructorHref ? (() => {
+              const instructorLabel = instructorSessionId
+                ? `Instructor, sesión ${instructorSessionId}`
+                : 'Instructor (abrir panel de instructor)';
+              const instructorLinkStyle = {
+                display: 'inline-flex',
+                alignItems: 'center',
+                minHeight: responsive.minTouchTarget,
+                marginLeft: spacing.sm,
+                padding: `${spacing.xs}px ${spacing.sm}px`,
+                borderRadius: radii.sm,
+                backgroundColor: colors.buttonFace,
+                color: colors.buttonText,
+                fontFamily: typography.fontFamily,
+                fontSize: typography.fontSize.xs,
+                fontWeight: typography.fontWeight.semibold,
+                textDecoration: 'none',
+                maxWidth: layout.instructorLinkMaxWidth,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              } as const;
+              const instructorContent = (
+                <>
+                  Instructor
+                  {instructorSessionId ? (
+                    <span data-testid="instructor-session-id"> ({instructorSessionId})</span>
+                  ) : null}
+                </>
+              );
+              const commonProps = {
+                'aria-label': instructorLabel,
+                'data-testid': 'instructor-link',
+                'data-session-id': instructorSessionId,
+                title: instructorSessionId ? `Sesión ${instructorSessionId}` : undefined,
+                style: instructorLinkStyle,
+                children: instructorContent,
+              };
+              return inRouterContext ? (
+                <Link to={instructorHref} {...commonProps} />
+              ) : (
+                <a href={instructorHref} {...commonProps} />
+              );
+            })() : null}
             <button
               type="button"
               aria-label="Modo réplica"
@@ -154,6 +207,7 @@ export function Chassis({
             >
               Réplica
             </button>
+            <FullscreenToggle />
           </span>
         </div>
 
@@ -217,7 +271,7 @@ export function Chassis({
           aria-hidden="true"
           style={{
             marginTop: spacing.sm,
-            height: 18,
+            height: layout.speakerStripHeight,
             borderRadius: radii.sm,
             backgroundColor: colors.chassisStrip,
             backgroundImage: effects.chassisStripPattern,

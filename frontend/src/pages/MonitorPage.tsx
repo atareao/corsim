@@ -82,7 +82,7 @@ export function MonitorPage({ sessionId, eventSourceFactory, fetchFn, createSess
       eventSourceFactory={eventSourceFactory}
       fetchFn={fetchFn}
     >
-      <MonitorScreen uPlotFactory={uPlotFactory} />
+      <MonitorScreen sessionId={effectiveSessionId} uPlotFactory={uPlotFactory} />
     </RoomProvider>
   );
 }
@@ -105,7 +105,7 @@ function serverModeFromUi(mode: UiTherapyMode): ServerTherapyMode {
  * chargeState de la sala, aplica feedback optimista transitorio de energía
  * (el estado del servidor manda al llegar) y despacha comandos.
  */
-function MonitorScreen({ uPlotFactory }: { uPlotFactory?: UPlotFactory }) {
+function MonitorScreen({ sessionId, uPlotFactory }: { sessionId: string; uPlotFactory?: UPlotFactory }) {
   const { state, alarms: serverAlarms, alarmLimits } = useRoomState();
   const orientation = useOrientation();
   const isPortrait = orientation === 'portrait';
@@ -129,6 +129,14 @@ function MonitorScreen({ uPlotFactory }: { uPlotFactory?: UPlotFactory }) {
   const chargeState = state?.chargeState ?? 'Idle';
   const rhythm = state?.rhythm ?? 'Sinusal';
 
+  // Banner de alarmas: prioridad a alarmas reales del servidor.
+  const [dismissedAlertKey, setDismissedAlertKey] = useState<string | null>(null);
+  const serverAlert: StatusAlert | null = useMemo(() => {
+    if (!alarmView.bannerMessage) return null;
+    return { message: alarmView.bannerMessage, critical: alarmView.bannerSeverity === 'critical' };
+  }, [alarmView.bannerMessage, alarmView.bannerSeverity]);
+  const serverAlertKey = serverAlert ? `${serverAlert.critical ? 'c' : 'w'}:${serverAlert.message}` : null;
+  const alert = serverAlert && serverAlertKey !== dismissedAlertKey ? serverAlert : null;
   // Vitales desde el estado de la sala
   const spo2Percent = state?.spo2Percent ?? null;
   const respRpm = state?.respRpm ?? null;
@@ -142,15 +150,6 @@ function MonitorScreen({ uPlotFactory }: { uPlotFactory?: UPlotFactory }) {
   const handlePowerToggle = useCallback(() => {
     setPoweredOn((on) => !on);
   }, []);
-
-  // Banner de alarmas: prioridad a alarmas reales del servidor.
-  const [dismissedAlertKey, setDismissedAlertKey] = useState<string | null>(null);
-  const serverAlert: StatusAlert | null = useMemo(() => {
-    if (!alarmView.bannerMessage) return null;
-    return { message: alarmView.bannerMessage, critical: alarmView.bannerSeverity === 'critical' };
-  }, [alarmView.bannerMessage, alarmView.bannerSeverity]);
-  const serverAlertKey = serverAlert ? `${serverAlert.critical ? 'c' : 'w'}:${serverAlert.message}` : null;
-  const alert = serverAlert && serverAlertKey !== dismissedAlertKey ? serverAlert : null;
 
   // Audio: tono de carga mientras el estado sea Charging; parar al salir.
   useEffect(() => {
@@ -251,6 +250,8 @@ function MonitorScreen({ uPlotFactory }: { uPlotFactory?: UPlotFactory }) {
 
   return (
     <Chassis
+      instructorHref={`/instructor?session=${encodeURIComponent(sessionId)}`}
+      instructorSessionId={sessionId}
       accessory={accessory}
       alert={alert}
       energyJoules={energyJoules}

@@ -1,6 +1,6 @@
 # waveforms-vitals — Trazados en tiempo real (uPlot) y numéricos clínicos (Fase 6)
 
-> Issue [#13](https://github.com/atareao/corsim/issues/13) · Épica [#1](https://github.com/atareao/corsim/issues/1) · Plan `plans/PLAN-003.md` · Change `openspec/changes/waveforms-vitals/`.
+> Issue [#13](https://github.com/atareao/corsim/issues/13) · Épica [#1](https://github.com/atareao/corsim/issues/1) · Plan `plans/PLAN-003-ARCHIVED.md` · Change `openspec/changes/waveforms-vitals/`.
 
 ## Qué es
 

@@ -117,6 +117,18 @@ impl ManualEngine {
         Ok(())
     }
 
+    /// Sets the manual defibrillation impedance in ohms.
+    ///
+    /// Valid range is 0..=300 (0 = open circuit / bad contact).
+    /// Values outside this range are rejected without modifying state.
+    pub fn set_impedance(&mut self, ohm: u16) -> Result<(), ImpedanceOutOfRange> {
+        if ohm > MAX_IMPEDANCE_OHM {
+            return Err(ImpedanceOutOfRange { value: ohm });
+        }
+        self.state.impedance_ohm = ohm;
+        Ok(())
+    }
+
     /// Sets sync mode.
     pub fn set_sync(&mut self, sync: bool) {
         self.state.sync = sync;
@@ -259,6 +271,24 @@ impl ManualEngine {
 pub struct EnergyOutOfRange {
     /// The rejected value.
     pub value: u16,
+}
+
+/// Minimum manual defibrillation impedance in ohms (0 = open circuit).
+pub const MIN_IMPEDANCE_OHM: u16 = 0;
+/// Maximum manual defibrillation impedance in ohms.
+pub const MAX_IMPEDANCE_OHM: u16 = 300;
+
+/// Error when setting an invalid impedance value.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ImpedanceOutOfRange {
+    /// The rejected value.
+    pub value: u16,
+}
+
+impl std::fmt::Display for ImpedanceOutOfRange {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "impedance out of range: {}", self.value)
+    }
 }
 
 #[cfg(test)]
@@ -472,5 +502,41 @@ mod tests {
     fn manual_impedance_default_51() {
         let eng = ManualEngine::new();
         assert_eq!(eng.state().impedance_ohm, 51);
+    }
+
+    #[test]
+    fn manual_set_impedance_valid_value() {
+        let mut eng = ManualEngine::new();
+        eng.set_impedance(250).unwrap();
+        assert_eq!(eng.state().impedance_ohm, 250);
+    }
+
+    #[test]
+    fn manual_set_impedance_accepts_upper_bound() {
+        let mut eng = ManualEngine::new();
+        assert!(eng.set_impedance(300).is_ok());
+        assert_eq!(eng.state().impedance_ohm, 300);
+    }
+
+    #[test]
+    fn manual_set_impedance_rejects_out_of_range_without_mutation() {
+        let mut eng = ManualEngine::new();
+        assert_eq!(eng.state().impedance_ohm, 51);
+        assert_eq!(
+            eng.set_impedance(301),
+            Err(super::ImpedanceOutOfRange { value: 301 })
+        );
+        assert_eq!(
+            eng.state().impedance_ohm,
+            51,
+            "impedance must not change on error"
+        );
+    }
+
+    #[test]
+    fn manual_set_impedance_accepts_zero_open_circuit() {
+        let mut eng = ManualEngine::new();
+        assert!(eng.set_impedance(0).is_ok());
+        assert_eq!(eng.state().impedance_ohm, 0);
     }
 }

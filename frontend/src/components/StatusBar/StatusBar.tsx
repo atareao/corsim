@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 
 import type { Accessory } from '../../generated/Accessory';
 import { RoomStateContext } from '../../hooks/useRoom';
-import { colors, effects, spacing, typography } from '../../theme/tokens';
+import { colors, effects, layout, spacing, typography } from '../../theme/tokens';
 import { AlertBanner } from './AlertBanner';
 import { PatientProfile } from './PatientProfile';
 import { ResuscitationTimer } from './ResuscitationTimer';
@@ -50,7 +50,7 @@ export function StatusBar({ poweredOn, accessory, gain = 'x2', alert, children }
         color: colors.statusBarText,
         fontFamily: typography.fontFamily,
         padding: `${spacing.xs}px ${spacing.sm}px`,
-        minHeight: 36,
+        minHeight: layout.statusBarMinHeight,
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: spacing.sm, flexShrink: 0 }}>

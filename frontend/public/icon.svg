@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Corsim">
+  <rect x="16" y="16" width="480" height="480" rx="96" fill="#0a1420" stroke="#2b4a7a" stroke-width="12"/>
+  <rect x="72" y="96" width="368" height="240" rx="24" fill="#12233a" stroke="#2b4a7a" stroke-width="8"/>
+  <polyline points="104,216 176,216 208,148 256,288 288,216 408,216" fill="none" stroke="#39ff88" stroke-width="20" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M256 352 L196 432 H248 L224 472 L320 384 H264 L296 352 Z" fill="#f07a20"/>
+  <rect x="224" y="352" width="64" height="16" rx="8" fill="#f2f5f8"/>
+</svg>
