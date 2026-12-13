@@ -15,6 +15,14 @@ state: RoomState, } | { "type": "waveChunk",
  */
 ecg: Array<number>, 
 /**
+ * Plethysmography (SpO2) samples.
+ */
+pleth: Array<number>, 
+/**
+ * Respiration samples.
+ */
+resp: Array<number>, 
+/**
  * Tick at which the chunk starts.
  */
 startTick: bigint, 

@@ -7,9 +7,11 @@ import type { ServerEvent } from '../generated/ServerEvent';
 
 export type ConnectionState = 'connecting' | 'open' | 'error';
 
-/** Buffer de muestras de onda (ventana deslizante acotada). */
+/** Buffer de muestras de onda (ventana deslizante acotada, 3 señales alineadas). */
 export interface WaveBuffer {
   ecg: number[];
+  pleth: number[];
+  resp: number[];
   startTick: number;
   sampleRateHz: number;
 }
@@ -88,14 +90,27 @@ function reducer(current: RoomStreamState, action: Action): RoomStreamState {
 }
 
 function emptyWaveBuffer(): WaveBuffer {
-  return { ecg: [], startTick: 0, sampleRateHz: 100 };
+  return { ecg: [], pleth: [], resp: [], startTick: 0, sampleRateHz: 100 };
 }
 
-function appendWave(buffer: WaveBuffer, ecg: number[], startTick: number, sampleRateHz: number): WaveBuffer {
-  const merged = buffer.ecg.length === 0 ? ecg.slice() : buffer.ecg.concat(ecg);
-  const overflow = merged.length - MAX_WAVE_SAMPLES;
-  const ecgCapped = overflow > 0 ? merged.slice(overflow) : merged;
-  return { ecg: ecgCapped, startTick, sampleRateHz };
+function appendWave(
+  buffer: WaveBuffer,
+  ecg: number[],
+  pleth: number[],
+  resp: number[],
+  startTick: number,
+  sampleRateHz: number,
+): WaveBuffer {
+  const mergedEcg = buffer.ecg.length === 0 ? ecg.slice() : buffer.ecg.concat(ecg);
+  const overflow = mergedEcg.length - MAX_WAVE_SAMPLES;
+  const cap = (values: number[]) => (overflow > 0 ? values.slice(overflow) : values);
+  return {
+    ecg: cap(mergedEcg),
+    pleth: cap(buffer.pleth.length === 0 ? pleth.slice() : buffer.pleth.concat(pleth)),
+    resp: cap(buffer.resp.length === 0 ? resp.slice() : buffer.resp.concat(resp)),
+    startTick,
+    sampleRateHz,
+  };
 }
 
 function defaultFactory(url: string): EventSourceLike {
@@ -217,6 +232,8 @@ export function useRoomStream(
         waveBufferRef.current = appendWave(
           waveBufferRef.current,
           parsed.ecg,
+          parsed.pleth ?? [],
+          parsed.resp ?? [],
           Number(parsed.startTick),
           parsed.sampleRateHz,
         );

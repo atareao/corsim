@@ -332,6 +332,10 @@ pub struct RoomState {
     pub time_ticks: u64,
     /// Nominal heart rate in ppm for the current rhythm.
     pub hr_ppm: u16,
+    /// Peripheral oxygen saturation in percent (0 = not measurable).
+    pub spo2_percent: u16,
+    /// Respiratory rate in breaths per minute.
+    pub resp_rpm: u16,
 }
 
 /// A log entry persisted in the store and broadcast to the room.
@@ -365,10 +369,14 @@ pub enum ServerEvent {
         /// Current room state.
         state: RoomState,
     },
-    /// ECG waveform samples for one tick.
+    /// Waveform samples for one tick (ECG, Pleth, Resp).
     WaveChunk {
         /// ECG samples.
         ecg: Vec<f64>,
+        /// Plethysmography (SpO2) samples.
+        pleth: Vec<f64>,
+        /// Respiration samples.
+        resp: Vec<f64>,
         /// Tick at which the chunk starts.
         start_tick: u64,
         /// Sample rate in Hz.
@@ -565,10 +573,14 @@ mod tests {
                 charge_state: ChargeState::Idle,
                 time_ticks: 42,
                 hr_ppm: 75,
+                spo2_percent: 97,
+                resp_rpm: 14,
             },
         };
         let wave = ServerEvent::WaveChunk {
             ecg: vec![0.1, -0.2, 0.3],
+            pleth: vec![0.5, 0.6, 0.7],
+            resp: vec![0.01, 0.02, 0.03],
             start_tick: 40,
             sample_rate_hz: 100,
         };
@@ -610,6 +622,47 @@ mod tests {
         );
         let back: Role = serde_json::from_str("\"monitor\"").expect("de");
         assert_eq!(back, Role::Monitor);
+    }
+
+    #[test]
+    fn wave_chunk_and_room_state_roundtrip_with_pleth_resp_vitals() {
+        // WaveChunk con pleth y resp
+        let wave = ServerEvent::WaveChunk {
+            ecg: vec![0.1, -0.2, 0.3],
+            pleth: vec![0.5, 0.6, 0.7],
+            resp: vec![0.01, 0.02, 0.03],
+            start_tick: 40,
+            sample_rate_hz: 100,
+        };
+        let wave_json = serde_json::to_string(&wave).expect("serialize wave");
+        let wave_back: ServerEvent = serde_json::from_str(&wave_json).expect("deserialize wave");
+        assert_eq!(wave_back, wave);
+        assert!(wave_json.contains("\"pleth\":"));
+        assert!(wave_json.contains("\"resp\":"));
+
+        // RoomState con spo2_percent y resp_rpm
+        let state = ServerEvent::State {
+            state: RoomState {
+                rhythm: Rhythm::Sinusal,
+                accessory: Accessory::Parche,
+                energy: Energy { joules: 200 },
+                charge_state: ChargeState::Idle,
+                time_ticks: 42,
+                hr_ppm: 75,
+                spo2_percent: 97,
+                resp_rpm: 14,
+            },
+        };
+        let state_json = serde_json::to_string(&state).expect("serialize state");
+        let state_back: ServerEvent = serde_json::from_str(&state_json).expect("deserialize state");
+        assert_eq!(state_back, state);
+        assert!(state_json.contains("\"spo2Percent\":"));
+        assert!(state_json.contains("\"respRpm\":"));
+
+        // TS export still works
+        let cfg = Config::from_env();
+        ServerEvent::export(&cfg).expect("export ServerEvent TS bindings");
+        RoomState::export(&cfg).expect("export RoomState TS bindings");
     }
 
     #[test]

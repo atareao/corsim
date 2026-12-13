@@ -6,6 +6,7 @@ import {
   lastFakeEventSource,
   resetFakeEventSources,
 } from '../test/fakeEventSource';
+import { makeMockUPlotFactory } from '../test/mockUPlot';
 import { MonitorPage } from './MonitorPage';
 
 describe('MonitorPage terapia (bloques 5-6 cableados a la sala)', () => {
@@ -16,9 +17,10 @@ describe('MonitorPage terapia (bloques 5-6 cableados a la sala)', () => {
   });
 
   it('la energía de −/+ se envía con setEnergy y se refleja en el área de terapia; Charge/Shock siguen chargeState', async () => {
+    const { factory } = makeMockUPlotFactory();
     const fetchFn = vi.fn(async () => ({ ok: true, status: 200 }));
     render(
-      <MonitorPage sessionId="s1" eventSourceFactory={fakeEventSourceFactory} fetchFn={fetchFn} />,
+      <MonitorPage sessionId="s1" eventSourceFactory={fakeEventSourceFactory} fetchFn={fetchFn} uPlotFactory={factory} />,
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Encender/Apagar' }));
@@ -33,6 +35,8 @@ describe('MonitorPage terapia (bloques 5-6 cableados a la sala)', () => {
           chargeState: 'Idle',
           timeTicks: 0,
           hrPpm: 80,
+          spo2Percent: 98,
+          respRpm: 16,
         },
       });
     });
@@ -69,6 +73,8 @@ describe('MonitorPage terapia (bloques 5-6 cableados a la sala)', () => {
           chargeState: 'Charged',
           timeTicks: 100,
           hrPpm: 0,
+          spo2Percent: 0,
+          respRpm: 0,
         },
       });
     });
@@ -102,8 +108,9 @@ describe('MonitorPage terapia (bloques 5-6 cableados a la sala)', () => {
     });
   });
   it('un state con accessory Parche/Palas se refleja en la barra de estado (signal-source)', async () => {
+    const { factory } = makeMockUPlotFactory();
     render(
-      <MonitorPage sessionId="s1" eventSourceFactory={fakeEventSourceFactory} />,
+      <MonitorPage sessionId="s1" eventSourceFactory={fakeEventSourceFactory} uPlotFactory={factory} />,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Encender/Apagar' }));
 
@@ -118,6 +125,8 @@ describe('MonitorPage terapia (bloques 5-6 cableados a la sala)', () => {
             chargeState: 'Idle',
             timeTicks: 0,
             hrPpm: 80,
+            spo2Percent: 98,
+            respRpm: 16,
           },
         });
       });
@@ -137,8 +146,9 @@ describe('MonitorPage terapia (bloques 5-6 cableados a la sala)', () => {
   });
 
   it('la barra de estado sigue visible tras cambiar de pestaña de terapia', async () => {
+    const { factory } = makeMockUPlotFactory();
     render(
-      <MonitorPage sessionId="s1" eventSourceFactory={fakeEventSourceFactory} />,
+      <MonitorPage sessionId="s1" eventSourceFactory={fakeEventSourceFactory} uPlotFactory={factory} />,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Encender/Apagar' }));
 
