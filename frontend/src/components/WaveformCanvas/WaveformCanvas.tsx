@@ -683,7 +683,7 @@ function RealWaveformCanvas({
  * - Modo terapia directo (`samples`/`createPlot` sin factoría de sala): trazo
  *   uPlot con overlay de marcas R/spikes y numérico de alarma propio.
  * - Modo sala (por defecto, o con `uPlotFactory`/`waves`): buffer de la sala
- *   vía `useUplot` + `VitalNumber`, conservando los indicadores de terapia
+ *   vía `useUplot` + numérico integrado, conservando los indicadores de terapia
  *   (atributos `data-rwave-count`/`data-pacing-count`/`data-sync`/`data-alarm`
  *   y `vital-alarm-*`) cuando llegan por props.
  */

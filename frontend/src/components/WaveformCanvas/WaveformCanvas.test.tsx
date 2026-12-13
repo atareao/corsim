@@ -22,7 +22,7 @@ describe('WaveformCanvas', () => {
     const canvas = screen.getByTestId('waveform-ecg');
     expect(canvas.tagName).toBe('CANVAS');
     expect(canvas).toHaveAttribute('aria-label', 'ECG');
-    // Label now comes from VitalNumber: "HR" for ECG channel
+    // Label comes from the built-in numeric overlay: "HR" for ECG channel
     expect(screen.getByText('HR')).toBeInTheDocument();
     expect(screen.getByText('--')).toBeInTheDocument();
     expect(screen.getByText('ppm')).toBeInTheDocument();

@@ -249,6 +249,11 @@ function MonitorScreen({ sessionId, uPlotFactory }: { sessionId: string; uPlotFa
   const hrAlarmLabel = alarmLabelForChannel(alarmView.alarmsByChannel, 'hr');
   const spo2AlarmLabel = alarmLabelForChannel(alarmView.alarmsByChannel, 'spo2');
   const respAlarmLabel = alarmLabelForChannel(alarmView.alarmsByChannel, 'resp');
+  // Etiqueta de límites derivada de la MISMA fuente que la severidad
+  // (`alarmView.limits`, del servidor): nunca literales hardcodeados.
+  const hrAlarmLimitsLabel = alarmLimitsLabel(alarmView.limits, 'hr');
+  const spo2AlarmLimitsLabel = alarmLimitsLabel(alarmView.limits, 'spo2');
+  const respAlarmLimitsLabel = alarmLimitsLabel(alarmView.limits, 'resp');
 
   return (
     <Chassis
@@ -308,6 +313,7 @@ function MonitorScreen({ sessionId, uPlotFactory }: { sessionId: string; uPlotFa
           pacerActive={pacerActive}
           alarmSeverity={hrAlarmSeverity}
           alarmLabel={hrAlarmLabel}
+          alarmLimits={hrAlarmLimitsLabel}
           uPlotFactory={uPlotFactory}
           rhythm={rhythm}
           poweredOn={poweredOn}
@@ -319,7 +325,7 @@ function MonitorScreen({ sessionId, uPlotFactory }: { sessionId: string; uPlotFa
           channel="pleth"
           label="Plet"
           unit="%"
-          limits="100/90"
+          limits={spo2AlarmLimitsLabel}
           numericLabel="Plet"
           alarmSeverity={spo2AlarmSeverity}
           alarmLabel={spo2AlarmLabel}
@@ -335,7 +341,7 @@ function MonitorScreen({ sessionId, uPlotFactory }: { sessionId: string; uPlotFa
           channel="resp"
           label="Resp Autom II"
           unit="rpm"
-          limits="30/8"
+          limits={respAlarmLimitsLabel}
           numericLabel="Resp Autom II"
           alarmSeverity={respAlarmSeverity}
           alarmLabel={respAlarmLabel}
@@ -382,6 +388,7 @@ function EcgWaveRow(props: {
   pacerActive: boolean;
   alarmSeverity: 'none' | 'warning' | 'critical';
   alarmLabel: string | null;
+  alarmLimits: string;
   uPlotFactory?: UPlotFactory;
   rhythm: NonNullable<ReturnType<typeof useRoomState>['state']>['rhythm'];
   poweredOn: boolean;
@@ -396,7 +403,7 @@ function EcgWaveRow(props: {
       channel="ecg"
       label="ECG"
       unit="ppm"
-      limits="120/50"
+      limits={props.alarmLimits}
       numericLabel="ECG"
       placeholder={props.hrPpm !== undefined ? String(props.hrPpm) : '--'}
       samples={waves.ecg}
@@ -429,6 +436,16 @@ function alarmSeverityForChannel(channels: AlarmsByChannel, channel: ChannelName
     return limits ? a.resp.value > limits.resp[0] || a.resp.value < limits.resp[1] : a.resp.high;
   });
   return anyCritical ? 'critical' : 'warning';
+}
+
+/**
+ * Etiqueta `alto/bajo` de un canal derivada de `AlarmLimits` del servidor
+ * (misma fuente que `alarmSeverityForChannel`). Sin límites aún: `--/--`.
+ */
+function alarmLimitsLabel(limits: AlarmLimits | null, channel: ChannelName): string {
+  if (!limits) return '--/--';
+  const [high, low] = limits[channel];
+  return `${high}/${low}`;
 }
 
 function alarmLabelForChannel(channels: AlarmsByChannel, channel: ChannelName): string | null {
