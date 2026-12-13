@@ -7,6 +7,8 @@ node_modules/
 /dist
 **/dist/
 *.local
+# Capturas del arnés visual (frontend/tools/screenshots.mjs)
+frontend/screenshots/
 # SQLite (runtime data)
 *.db
 *.db-shm

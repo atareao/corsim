@@ -37,6 +37,34 @@ fe-build:
 gen-types:
   cd frontend && pnpm gen:types
 
+# Visual screenshots harness (dev tool, not CI): renders the 5 UI states to
+# frontend/screenshots/*.png for comparison vs docs/referencia/. Starts the
+# server on :3998 (STATIC_DIR=frontend/dist) if it is not already responding.
+shots:
+  #!/usr/bin/env bash
+  set -euo pipefail
+  if [ ! -f frontend/dist/index.html ]; then
+    echo "shots: frontend/dist no existe, construyendo la SPA..."
+    pnpm --dir frontend build
+  fi
+  if ! curl -sf http://127.0.0.1:3998/health >/dev/null 2>&1; then
+    BIN="backend/target/release/server"
+    if [ ! -x "$BIN" ]; then
+      echo "shots: falta el binario $BIN (ejecuta: cd backend && cargo build --release -p server)" >&2
+      exit 1
+    fi
+    echo "shots: arrancando server en :3998 (log: /tmp/corsim-shots.log)..."
+    CORSIM_DB=/tmp/corsim-shots.db PORT=3998 STATIC_DIR="$PWD/frontend/dist" nohup "$BIN" >/tmp/corsim-shots.log 2>&1 &
+    for _ in $(seq 1 30); do
+      if curl -sf http://127.0.0.1:3998/health >/dev/null 2>&1; then break; fi
+      sleep 0.5
+    done
+  fi
+  curl -sf http://127.0.0.1:3998/health >/dev/null
+  pnpm --dir frontend shots
+  echo "shots: PNG generados en frontend/screenshots/ (comparar contra docs/referencia/)"
+  ls -l frontend/screenshots/
+
 # Combined checks
 check:
   - just be-lint
