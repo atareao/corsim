@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
+import { FullscreenToggle } from '../components/FullscreenToggle/FullscreenToggle';
 import { InstructorControls } from '../components/InstructorControls/InstructorControls';
 import { RescueSummaryPanel } from '../components/RescueSummaryPanel/RescueSummaryPanel';
 import { RoomProvider, type FetchLike } from '../components/RoomProvider/RoomProvider';
@@ -9,7 +10,7 @@ import { useRescueSummary } from '../hooks/useRescueSummary';
 import type { SummaryFetchLike } from '../hooks/useRescueSummary';
 import type { EventSourceFactory } from '../hooks/useRoomStream';
 import { parseSessionFromUrl } from '../utils/parseSessionFromUrl';
-import { colors, radii, spacing, typography } from '../theme/tokens';
+import { colors, layout, radii, spacing, typography } from '../theme/tokens';
 
 export interface InstructorPageProps {
   /** Fábrica de `EventSource` inyectable (tests). */
@@ -58,16 +59,26 @@ export function InstructorPage({ eventSourceFactory, fetchFn }: InstructorPagePr
           padding: spacing.xl,
         }}
       >
-        <h1 style={{ fontSize: typography.fontSize.display, margin: 0, marginBottom: spacing.lg }}>
-          Instructor
-        </h1>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: spacing.base,
+            marginBottom: spacing.lg,
+          }}
+        >
+          <h1 style={{ fontSize: typography.fontSize.display, margin: 0 }}>
+            Instructor
+          </h1>
+          <FullscreenToggle />
+        </div>
         <section
           aria-label="Unirse a sesión"
           style={{
             backgroundColor: colors.therapyPanel,
             borderRadius: radii.md,
             padding: spacing.base,
-            maxWidth: 520,
+            maxWidth: layout.instructorFormMaxWidth,
             display: 'flex',
             flexDirection: 'column',
             gap: spacing.sm,
@@ -156,7 +167,10 @@ function InstructorConnected({ sessionId, fetchFn }: InstructorConnectedProps) {
       }}
     >
       <header style={{ display: 'flex', flexDirection: 'column', gap: spacing.xs }}>
-        <h1 style={{ fontSize: typography.fontSize.display, margin: 0 }}>Instructor</h1>
+        <div style={{ display: 'flex', alignItems: 'center', gap: spacing.base }}>
+          <h1 style={{ fontSize: typography.fontSize.display, margin: 0 }}>Instructor</h1>
+          <FullscreenToggle />
+        </div>
         <p style={{ margin: 0, color: colors.textMuted, fontSize: typography.fontSize.sm }}>
           Sesión: <span data-testid="instructor-session-id">{sessionId}</span>
         </p>

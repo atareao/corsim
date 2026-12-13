@@ -1,6 +1,6 @@
 import type { PacerStateView } from '../../generated/PacerStateView';
 import type { Accessory } from '../../generated/Accessory';
-import { colors, radii, spacing, typography } from '../../theme/tokens';
+import { colors, layout, radii, spacing, typography } from '../../theme/tokens';
 import type { CSSProperties } from 'react';
 
 export interface PacerPanelProps {
@@ -136,7 +136,7 @@ export function PacerPanel({
           <div style={{ fontSize: typography.fontSize.sm, color: colors.textMuted }}>Frec marcap</div>
           <div style={{ display: 'flex', alignItems: 'center', gap: spacing.sm }}>
             <button type="button" aria-label="Disminuir frecuencia marcapasos" data-testid="pacer-rate-down" onClick={handleRateDown} style={btnStyle}>−</button>
-            <span data-testid="pacer-rate-value" style={{ fontSize: typography.fontSize.lg, fontWeight: typography.fontWeight.bold, color: colors.textPrimary, minWidth: 80, textAlign: 'center' }}>
+            <span data-testid="pacer-rate-value" style={{ fontSize: typography.fontSize.lg, fontWeight: typography.fontWeight.bold, color: colors.textPrimary, minWidth: layout.pacerValueMinWidth, textAlign: 'center' }}>
               {ratePpm} ppm
             </span>
             <button type="button" aria-label="Aumentar frecuencia marcapasos" data-testid="pacer-rate-up" onClick={handleRateUp} style={btnStyle}>+</button>
@@ -148,7 +148,7 @@ export function PacerPanel({
           <div style={{ fontSize: typography.fontSize.sm, color: colors.textMuted }}>Salida</div>
           <div style={{ display: 'flex', alignItems: 'center', gap: spacing.sm }}>
             <button type="button" aria-label="Disminuir salida marcapasos" data-testid="pacer-output-down" onClick={handleOutputDown} style={btnStyle}>−</button>
-            <span data-testid="pacer-output-value" style={{ fontSize: typography.fontSize.lg, fontWeight: typography.fontWeight.bold, color: colors.textPrimary, minWidth: 80, textAlign: 'center' }}>
+            <span data-testid="pacer-output-value" style={{ fontSize: typography.fontSize.lg, fontWeight: typography.fontWeight.bold, color: colors.textPrimary, minWidth: layout.pacerValueMinWidth, textAlign: 'center' }}>
               {outputMa} mA
             </span>
             <button type="button" aria-label="Aumentar salida marcapasos" data-testid="pacer-output-up" onClick={handleOutputUp} style={btnStyle}>+</button>

@@ -28,7 +28,8 @@ Fases 1–8 completadas. Fase 8 (panel de instructor) en `feature/instructor-pan
 ## Próximos pasos / follow-ups
 - Retargetear PRs #18 y #19 a `development` cuando se fusione la base.
 - Menores: literales geométricos residuales; instalación PWA/fullscreen real.
-- Follow-ups Fase 8 (#21) **resueltos**: contraste de botones (tokens `colors.control*`), impedancia «(fijada)» fuera de Manual, limpieza backend. Change `instructor-panel-polish` archivado.
+- Follow-ups Fase 8 (#21) **resueltos**: contraste de botones, impedancia «(fijada)», limpieza backend (`instructor-panel-polish` archivado).
+- **App shell / PWA** (issue #22, `docs/app-shell.md`): instalable (manifest + iconos PNG/SVG + theme-color), service worker offline (app-shell), fullscreen real (`useFullscreen`+`FullscreenToggle`) y tokenización geométrica. Change `app-shell` archivado.
 
 ## Convenciones (no negociables)
 - SDD (OpenSpec) + TDD estricto con **evidencia RED** por requisito.

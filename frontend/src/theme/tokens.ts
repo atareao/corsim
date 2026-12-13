@@ -112,11 +112,13 @@ export const layout = {
   vitalNumericWidth: 92,
   vitalValueFontSize: 28,
   vitalLimitsFontSize: 10,
+  statusBarMinHeight: 36,
   shockButtonSize: 66,
   shockIconFontSize: 27,
   dialSize: 72,
   dialCenterSize: 30,
   speakerDotSpacing: 6,
+  speakerStripHeight: 18,
   physicalButtonWidthPct: '50%',
   powerButtonAspectRatio: '1 / 1',
   energyPairWidthPct: '68%',
@@ -131,6 +133,10 @@ export const layout = {
   waveformPortraitPlotMinHeightEcg: 56,
   waveformPortraitPlotMinHeightPleth: 32,
   waveformPortraitPlotMinHeightResp: 40,
+  instructorFormMaxWidth: 520,
+  instructorLinkMaxWidth: 260,
+  pacerValueMinWidth: 80,
+  deaSliderWidth: 120,
 } as const;
 
 export const responsive = {

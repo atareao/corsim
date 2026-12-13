@@ -8,6 +8,7 @@ import { useOptionalRoomState } from '../../hooks/useRoom';
 import type { Orientation } from '../../hooks/useOrientation';
 import { useOrientation } from '../../hooks/useOrientation';
 import { colors, effects, layout, radii, responsive, spacing, typography } from '../../theme/tokens';
+import { FullscreenToggle } from '../FullscreenToggle/FullscreenToggle';
 import { PhysicalPanel } from '../PhysicalPanel/PhysicalPanel';
 import type { StatusAlert } from '../StatusBar/StatusBar';
 import { StatusBar } from '../StatusBar/StatusBar';
@@ -143,7 +144,7 @@ export function Chassis({
                 fontSize: typography.fontSize.xs,
                 fontWeight: typography.fontWeight.semibold,
                 textDecoration: 'none',
-                maxWidth: 260,
+                maxWidth: layout.instructorLinkMaxWidth,
                 overflow: 'hidden',
                 textOverflow: 'ellipsis',
                 whiteSpace: 'nowrap',
@@ -195,6 +196,7 @@ export function Chassis({
             >
               Réplica
             </button>
+            <FullscreenToggle />
           </span>
         </div>
 
@@ -258,7 +260,7 @@ export function Chassis({
           aria-hidden="true"
           style={{
             marginTop: spacing.sm,
-            height: 18,
+            height: layout.speakerStripHeight,
             borderRadius: radii.sm,
             backgroundColor: colors.chassisStrip,
             backgroundImage: effects.chassisStripPattern,

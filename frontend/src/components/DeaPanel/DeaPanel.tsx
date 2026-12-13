@@ -40,7 +40,7 @@ export function DeaPanel({ deaState, onStartAnalysis, onShock, onCancel }: DeaPa
             <span>
               Desc: <span data-testid="dea-shock-count" style={{ color: colors.textPrimary }}>{shockCount}</span>
             </span>
-            <input type="range" aria-label="Energía DEA" disabled readOnly value={200} min={0} max={360} style={{ accentColor: colors.tabPeach, width: 120 }} />
+            <input type="range" aria-label="Energía DEA" disabled readOnly value={200} min={0} max={360} style={{ accentColor: colors.tabPeach, width: layout.deaSliderWidth }} />
           </div>
           <div
             data-testid="dea-state-text"
