@@ -20,10 +20,15 @@ use axum::{
 use dashmap::DashMap;
 use futures::StreamExt as _;
 use protocol::{
-    Accessory, ChargeState, ClientCommand, Energy, LogEntry, Rhythm, Role, RoomState, ServerEvent,
+    Accessory, Alarm, AlarmLimits, ChargeState, ClientCommand, DeaStateView, Energy, LogEntry,
+    ManualStateView, PacerMode, PacerStateView, Rhythm, Role, RoomState, ServerEvent, TherapyMode,
 };
 use serde::{Deserialize, Serialize};
-use sim_core::{Accessory as CoreAccessory, Rhythm as CoreRhythm, ShockRequest, SimEngine};
+use sim_core::therapy::dea::DeaState as CoreDeaState;
+use sim_core::{
+    Accessory as CoreAccessory, Rhythm as CoreRhythm, ShockRequest, SimEngine,
+    TherapyMode as CoreTherapyMode,
+};
 use store::{SessionId, SqlitePool};
 use tokio::sync::{broadcast, mpsc, oneshot};
 use tokio_stream::wrappers::BroadcastStream;
@@ -93,6 +98,59 @@ struct RoomCommand {
 }
 
 fn room_state(engine: &SimEngine, accessory: CoreAccessory) -> RoomState {
+    let therapy_mode = TherapyMode::from(engine.therapy_mode());
+    let alarm_limits = AlarmLimits::from(engine.alarm_limits());
+
+    let (dea_state, manual_state, pacer_state) = match engine.therapy_mode() {
+        CoreTherapyMode::Dea => {
+            let dea_core = engine.dea_state();
+            let is_shockable = matches!(
+                dea_core,
+                CoreDeaState::ShockAdvised | CoreDeaState::Charging | CoreDeaState::Armed
+            );
+            (
+                Some(DeaStateView {
+                    state: protocol::DeaState::from(dea_core),
+                    shock_count: engine.dea_shock_count(),
+                    is_shockable,
+                }),
+                None,
+                None,
+            )
+        }
+        CoreTherapyMode::Manual => {
+            let manual_core = engine.manual_state();
+            (
+                None,
+                Some(ManualStateView {
+                    energy_j: manual_core.energy_j,
+                    charge_state: protocol::ManualChargeState::from(manual_core.charge_state),
+                    sync: manual_core.sync,
+                    impedance_ohm: manual_core.impedance_ohm,
+                    pending_synced_shock: manual_core.pending_synced_shock,
+                }),
+                None,
+            )
+        }
+        CoreTherapyMode::Pacer => {
+            let pacer_core = engine.pacer_state();
+            let core_pacer_mode: sim_core::PacerMode = pacer_core.mode.into();
+            (
+                None,
+                None,
+                Some(PacerStateView {
+                    mode: PacerMode::from(core_pacer_mode),
+                    rate_ppm: pacer_core.rate_ppm,
+                    output_ma: pacer_core.output_ma,
+                    enabled: pacer_core.enabled,
+                    capture: pacer_core.capture,
+                    ecg_electrodes_warning: pacer_core.ecg_electrodes_warning,
+                }),
+            )
+        }
+        CoreTherapyMode::None => (None, None, None),
+    };
+
     RoomState {
         rhythm: Rhythm::from(engine.rhythm()),
         accessory: Accessory::from(accessory),
@@ -101,7 +159,12 @@ fn room_state(engine: &SimEngine, accessory: CoreAccessory) -> RoomState {
         },
         charge_state: ChargeState::from(engine.charge_state()),
         time_ticks: engine.time_ticks(),
-        hr_ppm: engine.rhythm().nominal_rate_ppm(),
+        hr_ppm: engine.vitals().hr_ppm,
+        therapy_mode,
+        dea_state,
+        manual_state,
+        pacer_state,
+        alarm_limits,
     }
 }
 
@@ -109,6 +172,54 @@ fn make_state_event(engine: &SimEngine, accessory: CoreAccessory) -> ServerEvent
     ServerEvent::State {
         state: room_state(engine, accessory),
     }
+}
+
+/// Generates alarms based on current vitals and alarm limits (single source).
+fn generate_alarms(engine: &SimEngine) -> Vec<Alarm> {
+    let limits = engine.alarm_limits();
+    let vitals = engine.vitals();
+    let mut alarms = Vec::new();
+
+    // Heart rate alarm
+    if vitals.hr_ppm > limits.hr.0 {
+        alarms.push(Alarm::Hr {
+            high: true,
+            value: vitals.hr_ppm,
+        });
+    } else if vitals.hr_ppm < limits.hr.1 {
+        alarms.push(Alarm::Hr {
+            high: false,
+            value: vitals.hr_ppm,
+        });
+    }
+
+    // SpO2 alarm (SpO2 == 0 means "not measurable" -> critical).
+    if vitals.spo2_percent > limits.spo2.0 {
+        alarms.push(Alarm::Spo2 {
+            high: true,
+            value: vitals.spo2_percent,
+        });
+    } else if vitals.spo2_percent < limits.spo2.1 {
+        alarms.push(Alarm::Spo2 {
+            high: false,
+            value: vitals.spo2_percent,
+        });
+    }
+
+    // Respiration rate alarm.
+    if vitals.resp_rpm > limits.resp.0 {
+        alarms.push(Alarm::Resp {
+            high: true,
+            value: vitals.resp_rpm,
+        });
+    } else if vitals.resp_rpm < limits.resp.1 {
+        alarms.push(Alarm::Resp {
+            high: false,
+            value: vitals.resp_rpm,
+        });
+    }
+
+    alarms
 }
 
 fn spawn_room(pool: SqlitePool, session_id: String) -> RoomHandle {
@@ -132,12 +243,40 @@ fn spawn_room(pool: SqlitePool, session_id: String) -> RoomHandle {
                 _ = ticker.tick() => {
                     let start_tick = engine.time_ticks();
                     let ecg = engine.ecg_buffer(TICK_SAMPLES);
+
+                    // Get R-wave marks and pacing spikes before ticking
+                    let r_wave_marks = engine.r_wave_marks(TICK_SAMPLES);
+                    let pacing_spikes = engine.pacing_spikes(TICK_SAMPLES);
+
                     engine.tick_n(TICK_SAMPLES as u64);
+
+                    // Deferred synchronized shocks delivered on an R-wave
+                    // during this tick are persisted now (never at request time).
+                    while let Some(outcome) = engine.take_delivered_shock() {
+                        let payload = serde_json::json!({
+                            "joules": outcome.energy_j,
+                            "mode": "Manual",
+                            "sync": true,
+                        });
+                        let sid = SessionId::from(session_id.as_str());
+                        let _ = store::append_event(&pool, &sid, "Shock", &payload.to_string()).await;
+                    }
+
+                    // Emit WaveChunk with R-wave marks and pacing spikes
                     let _ = tx.send(ServerEvent::WaveChunk {
                         ecg,
                         start_tick,
                         sample_rate_hz: SAMPLE_RATE_HZ,
+                        r_wave_marks,
+                        pacing_spikes,
                     });
+
+                    // Emit the current alarms every tick; an empty list
+                    // actively clears previously raised alarms on clients.
+                    // (AlarmLimits is sent per-subscriber on join, see stream_session.)
+                    let alarms = generate_alarms(&engine);
+                    let _ = tx.send(ServerEvent::Alarms { alarms });
+
                     let _ = tx.send(make_state_event(&engine, accessory));
                 }
                 maybe_cmd = cmd_rx.recv() => {
@@ -158,6 +297,9 @@ fn spawn_room(pool: SqlitePool, session_id: String) -> RoomHandle {
                             let _ = tx.send(response.clone());
                         }
                         ServerEvent::WaveChunk { .. } => {}
+                        ServerEvent::AlarmLimits { .. } | ServerEvent::Alarms { .. } => {
+                            let _ = tx.send(response.clone());
+                        }
                     }
                     let _ = cmd.reply.send(response);
                 }
@@ -209,11 +351,55 @@ async fn handle_command(
                 };
             }
             *accessory = CoreAccessory::from(new_accessory);
+            engine.set_accessory(*accessory);
             make_state_event(engine, *accessory)
         }
         ClientCommand::Charge => {
-            engine.start_charge();
-            make_state_event(engine, *accessory)
+            // Therapy routing: Manual charges only from Idle, DEA only from
+            // ShockAdvised (charging is otherwise automatic). Mode None
+            // explicitly conserves the legacy monitoring-mode charge cycle
+            // (only from legacy Idle) for backward compatibility — see the
+            // protocol docs on `Charge`. Invalid transitions are rejected
+            // without mutating state.
+            match engine.therapy_mode() {
+                CoreTherapyMode::Manual => {
+                    if engine.manual_state().charge_state
+                        != sim_core::therapy::manual::ManualChargeState::Idle
+                    {
+                        ServerEvent::Error {
+                            message: "charge rejected: manual charge only from Idle".to_string(),
+                        }
+                    } else {
+                        engine.start_charge_therapy();
+                        make_state_event(engine, *accessory)
+                    }
+                }
+                CoreTherapyMode::Dea => {
+                    if engine.dea_state() != CoreDeaState::ShockAdvised {
+                        ServerEvent::Error {
+                            message:
+                                "charge rejected: DEA charges automatically after ShockAdvised"
+                                    .to_string(),
+                        }
+                    } else {
+                        engine.start_charge_therapy();
+                        make_state_event(engine, *accessory)
+                    }
+                }
+                CoreTherapyMode::Pacer => ServerEvent::Error {
+                    message: "charge rejected: not available in pacer mode".to_string(),
+                },
+                CoreTherapyMode::None => {
+                    if !matches!(engine.charge_state(), sim_core::ChargeState::Idle) {
+                        ServerEvent::Error {
+                            message: "charge rejected: legacy charge only from Idle".to_string(),
+                        }
+                    } else {
+                        engine.start_charge();
+                        make_state_event(engine, *accessory)
+                    }
+                }
+            }
         }
         ClientCommand::Shock {
             source,
@@ -229,16 +415,62 @@ async fn handle_command(
                     right: right_paddle,
                 },
             };
-            match engine.apply_shock(req) {
+            // Therapy routing: in Manual/DEA modes a shock is accepted only
+            // when Armed (a synced Manual request stays pending until the
+            // next R-wave). Mode None explicitly conserves the legacy cycle
+            // (only from legacy Charged) — see protocol docs on `Shock`.
+            let therapy_mode = engine.therapy_mode();
+            let rejection: Option<String> = match therapy_mode {
+                CoreTherapyMode::Manual => {
+                    let charge = engine.manual_state().charge_state;
+                    if matches!(
+                        charge,
+                        sim_core::therapy::manual::ManualChargeState::Armed
+                            | sim_core::therapy::manual::ManualChargeState::Charged
+                    ) {
+                        None
+                    } else {
+                        Some("shock rejected: manual shock only when Armed".to_string())
+                    }
+                }
+                CoreTherapyMode::Dea => {
+                    if engine.dea_state() == CoreDeaState::Armed {
+                        None
+                    } else {
+                        Some("shock rejected: DEA shock only when Armed".to_string())
+                    }
+                }
+                CoreTherapyMode::Pacer => {
+                    Some("shock rejected: not available in pacer mode".to_string())
+                }
+                CoreTherapyMode::None => None,
+            };
+            if let Some(message) = rejection {
+                return ServerEvent::Error { message };
+            }
+            let outcome = match therapy_mode {
+                CoreTherapyMode::None => engine.apply_shock(req),
+                _ => engine.request_shock_therapy(req),
+            };
+            match outcome {
                 Ok(outcome) => {
-                    // Persist shock event (best effort for the response; log error in message on failure).
-                    let payload = serde_json::json!({
-                        "joules": outcome.energy_j,
-                        "mode": format!("{:?}", source),
-                    });
-                    let sid = SessionId::from(session_id);
-                    let payload_str = payload.to_string();
-                    let _ = store::append_event(pool, &sid, "Shock", &payload_str).await;
+                    // Persist only actually delivered shocks. A synced Manual
+                    // request reports delivered=false and is persisted later,
+                    // when the deferred delivery lands on the R-wave (tick loop).
+                    if outcome.delivered {
+                        let mode_label = match therapy_mode {
+                            CoreTherapyMode::Manual => "Manual".to_string(),
+                            CoreTherapyMode::Dea => "Dea".to_string(),
+                            _ => format!("{:?}", source),
+                        };
+                        let payload = serde_json::json!({
+                            "joules": outcome.energy_j,
+                            "mode": mode_label,
+                        });
+                        let sid = SessionId::from(session_id);
+                        let payload_str = payload.to_string();
+                        let _ = store::append_event(pool, &sid, "Shock", &payload_str).await;
+                    }
                     make_state_event(engine, *accessory)
                 }
                 Err(err) => ServerEvent::Error {
@@ -268,6 +500,101 @@ async fn handle_command(
                     message: format!("log failed: {err}"),
                 },
             }
+        }
+        ClientCommand::SetTherapyMode { mode } => {
+            if role != Role::Instructor {
+                return ServerEvent::Error {
+                    message: "only instructor can change therapy mode".to_string(),
+                };
+            }
+            engine.set_therapy_mode(CoreTherapyMode::from(mode));
+            engine.set_accessory(*accessory); // Re-apply accessory to update therapy engines
+            make_state_event(engine, *accessory)
+        }
+        ClientCommand::DeaStartAnalysis => {
+            if role != Role::Instructor {
+                return ServerEvent::Error {
+                    message: "only instructor can start DEA analysis".to_string(),
+                };
+            }
+            engine.dea_start_analysis();
+            make_state_event(engine, *accessory)
+        }
+        ClientCommand::DeaCancel => {
+            if role != Role::Instructor {
+                return ServerEvent::Error {
+                    message: "only instructor can cancel DEA".to_string(),
+                };
+            }
+            engine.dea_cancel();
+            make_state_event(engine, *accessory)
+        }
+        ClientCommand::SetManualEnergy { joules } => {
+            if role != Role::Instructor {
+                return ServerEvent::Error {
+                    message: "only instructor can set manual energy".to_string(),
+                };
+            }
+            match engine.set_manual_energy(joules) {
+                Ok(()) => make_state_event(engine, *accessory),
+                Err(e) => ServerEvent::Error {
+                    message: format!("invalid manual energy: {}", e.value),
+                },
+            }
+        }
+        ClientCommand::SetManualSync { sync } => {
+            if role != Role::Instructor {
+                return ServerEvent::Error {
+                    message: "only instructor can set manual sync".to_string(),
+                };
+            }
+            engine.set_manual_sync(sync);
+            make_state_event(engine, *accessory)
+        }
+        ClientCommand::SetPacerMode { mode } => {
+            if role != Role::Instructor {
+                return ServerEvent::Error {
+                    message: "only instructor can set pacer mode".to_string(),
+                };
+            }
+            let core_mode = sim_core::PacerMode::from(mode);
+            engine.set_pacer_mode_therapy(sim_core::therapy::pacer::PacerMode::from(core_mode));
+            make_state_event(engine, *accessory)
+        }
+        ClientCommand::SetPacerRate { rate_ppm } => {
+            if role != Role::Instructor {
+                return ServerEvent::Error {
+                    message: "only instructor can set pacer rate".to_string(),
+                };
+            }
+            match engine.set_pacer_rate(rate_ppm) {
+                Ok(()) => make_state_event(engine, *accessory),
+                Err(e) => ServerEvent::Error {
+                    message: format!("invalid pacer rate: {}", e.value),
+                },
+            }
+        }
+        ClientCommand::SetPacerOutput { output_ma } => {
+            if role != Role::Instructor {
+                return ServerEvent::Error {
+                    message: "only instructor can set pacer output".to_string(),
+                };
+            }
+            match engine.set_pacer_output(output_ma) {
+                Ok(()) => make_state_event(engine, *accessory),
+                Err(e) => ServerEvent::Error {
+                    message: format!("invalid pacer output: {}", e.value),
+                },
+            }
+        }
+        ClientCommand::SetPacerEnabled { enabled } => {
+            if role != Role::Instructor {
+                return ServerEvent::Error {
+                    message: "only instructor can set pacer enabled".to_string(),
+                };
+            }
+            engine.set_pacer_enabled_therapy(enabled);
+            make_state_event(engine, *accessory)
         }
     }
 }
@@ -435,18 +762,21 @@ async fn stream_session(
         Err(resp) => return resp,
     };
     let rx = handle.subscribe();
+    // Per-subscriber join event: every connection receives the current
+    // AlarmLimits as its very first event (before the first broadcast State),
+    // regardless of when it joined the room.
+    let limits = AlarmLimits::from(sim_core::AlarmLimits::default());
+    let join_event = ServerEvent::AlarmLimits { limits };
     // Build stream filtering lagged errors so subscribers never get disconnected due to slow consumption.
-    let stream = BroadcastStream::new(rx).filter_map(|res| async move {
-        match res {
-            Ok(event) => {
-                let data = serde_json::to_string(&event).ok()?;
-                Some(Ok::<Event, std::convert::Infallible>(
-                    Event::default().event(event.event_name()).data(data),
-                ))
-            }
-            Err(tokio_stream::wrappers::errors::BroadcastStreamRecvError::Lagged(_)) => None,
-        }
-    });
+    let broadcast_events = BroadcastStream::new(rx).filter_map(|res| async move { res.ok() });
+    let stream = futures::stream::once(async move { join_event })
+        .chain(broadcast_events)
+        .map(|event| {
+            let data = serde_json::to_string(&event).unwrap_or_default();
+            Ok::<Event, std::convert::Infallible>(
+                Event::default().event(event.event_name()).data(data),
+            )
+        });
     Sse::new(stream)
         .keep_alive(
             KeepAlive::new()
@@ -946,5 +1276,398 @@ mod tests {
         let w2 = next_wave(&mut rx2).await;
         assert!(!w1.is_empty());
         assert_eq!(w1, w2);
+    }
+
+    #[test]
+    fn alarms_spo2_zero_is_critical_from_engine_vitals() {
+        let mut engine = SimEngine::new();
+        engine.set_rhythm(CoreRhythm::Asistolia);
+        let alarms = generate_alarms(&engine);
+        assert!(
+            alarms.contains(&Alarm::Spo2 {
+                high: false,
+                value: 0
+            }),
+            "SpO2 == 0 must raise a critical alarm, got {alarms:?}"
+        );
+    }
+
+    #[test]
+    fn alarms_use_engine_vitals_and_clear_when_normal() {
+        let mut engine = SimEngine::new();
+        engine.set_rhythm(CoreRhythm::Tv);
+        let alarms = generate_alarms(&engine);
+        assert!(
+            alarms.contains(&Alarm::Hr {
+                high: true,
+                value: 180
+            }),
+            "TV heart rate must alarm high, got {alarms:?}"
+        );
+        assert!(alarms.contains(&Alarm::Spo2 {
+            high: false,
+            value: 85
+        }));
+
+        // Transition back to normal vitals: the alarm list must clear.
+        engine.set_rhythm(CoreRhythm::Sinusal);
+        assert!(
+            generate_alarms(&engine).is_empty(),
+            "sinus vitals must produce an empty (clearing) alarm list"
+        );
+    }
+
+    #[tokio::test]
+    async fn manual_charge_only_from_idle_shock_only_when_armed() {
+        let state = test_state().await;
+        let sid = create_session_id(&state).await;
+        let mut engine = SimEngine::new();
+        let mut accessory = CoreAccessory::Elect;
+
+        let resp = handle_command(
+            &state.pool,
+            &sid,
+            &mut engine,
+            &mut accessory,
+            Role::Instructor,
+            ClientCommand::SetTherapyMode {
+                mode: TherapyMode::Manual,
+            },
+        )
+        .await;
+        assert!(matches!(resp, ServerEvent::State { .. }), "got {resp:?}");
+
+        // Charge from Idle routes to the manual therapy engine.
+        let resp = handle_command(
+            &state.pool,
+            &sid,
+            &mut engine,
+            &mut accessory,
+            Role::Monitor,
+            ClientCommand::Charge,
+        )
+        .await;
+        match resp {
+            ServerEvent::State { state } => {
+                let manual = state.manual_state.expect("manual state");
+                assert_eq!(manual.charge_state, protocol::ManualChargeState::Charging);
+            }
+            other => panic!("expected State, got {other:?}"),
+        }
+
+        // Charge again while Charging: rejected, no mutation.
+        let resp = handle_command(
+            &state.pool,
+            &sid,
+            &mut engine,
+            &mut accessory,
+            Role::Monitor,
+            ClientCommand::Charge,
+        )
+        .await;
+        assert!(matches!(resp, ServerEvent::Error { .. }), "got {resp:?}");
+        assert_eq!(
+            engine.manual_state().charge_state,
+            sim_core::therapy::manual::ManualChargeState::Charging
+        );
+
+        // Shock while merely Charging (not Armed): rejected, no mutation.
+        let resp = handle_command(
+            &state.pool,
+            &sid,
+            &mut engine,
+            &mut accessory,
+            Role::Monitor,
+            ClientCommand::Shock {
+                source: Accessory::Parche,
+                front_button: true,
+                left_paddle: false,
+                right_paddle: false,
+            },
+        )
+        .await;
+        assert!(matches!(resp, ServerEvent::Error { .. }), "got {resp:?}");
+        assert_eq!(
+            engine.manual_state().charge_state,
+            sim_core::therapy::manual::ManualChargeState::Charging
+        );
+
+        // Finish charging -> Armed; shock now delivers through therapy.
+        engine.tick_n(301);
+        assert_eq!(
+            engine.manual_state().charge_state,
+            sim_core::therapy::manual::ManualChargeState::Armed
+        );
+        let resp = handle_command(
+            &state.pool,
+            &sid,
+            &mut engine,
+            &mut accessory,
+            Role::Monitor,
+            ClientCommand::Shock {
+                source: Accessory::Parche,
+                front_button: true,
+                left_paddle: false,
+                right_paddle: false,
+            },
+        )
+        .await;
+        match resp {
+            ServerEvent::State { state } => {
+                let manual = state.manual_state.expect("manual state");
+                assert_eq!(manual.charge_state, protocol::ManualChargeState::Idle);
+            }
+            other => panic!("expected State, got {other:?}"),
+        }
+    }
+
+    #[tokio::test]
+    async fn manual_shock_rejected_even_if_legacy_charge_complete() {
+        let state = test_state().await;
+        let sid = create_session_id(&state).await;
+        let mut engine = SimEngine::new();
+        let mut accessory = CoreAccessory::Elect;
+        engine.set_therapy_mode(CoreTherapyMode::Manual);
+
+        // Legacy charge completes but the manual therapy engine is Idle:
+        // the server must route by therapy mode and reject the shock.
+        engine.start_charge();
+        engine.tick_n(300);
+        assert_eq!(
+            engine.manual_state().charge_state,
+            sim_core::therapy::manual::ManualChargeState::Idle
+        );
+
+        let resp = handle_command(
+            &state.pool,
+            &sid,
+            &mut engine,
+            &mut accessory,
+            Role::Monitor,
+            ClientCommand::Shock {
+                source: Accessory::Parche,
+                front_button: true,
+                left_paddle: false,
+                right_paddle: false,
+            },
+        )
+        .await;
+        assert!(matches!(resp, ServerEvent::Error { .. }), "got {resp:?}");
+    }
+
+    #[tokio::test]
+    async fn dea_flow_cancel_and_shock_count_via_server_commands() {
+        let state = test_state().await;
+        let sid = create_session_id(&state).await;
+        let mut engine = SimEngine::new();
+        let mut accessory = CoreAccessory::Elect;
+
+        let resp = handle_command(
+            &state.pool,
+            &sid,
+            &mut engine,
+            &mut accessory,
+            Role::Instructor,
+            ClientCommand::SetAccessory {
+                accessory: Accessory::Parche,
+            },
+        )
+        .await;
+        assert!(matches!(resp, ServerEvent::State { .. }), "got {resp:?}");
+
+        let resp = handle_command(
+            &state.pool,
+            &sid,
+            &mut engine,
+            &mut accessory,
+            Role::Instructor,
+            ClientCommand::SetRhythm { rhythm: Rhythm::Fv },
+        )
+        .await;
+        assert!(matches!(resp, ServerEvent::State { .. }), "got {resp:?}");
+
+        let resp = handle_command(
+            &state.pool,
+            &sid,
+            &mut engine,
+            &mut accessory,
+            Role::Instructor,
+            ClientCommand::SetTherapyMode {
+                mode: TherapyMode::Dea,
+            },
+        )
+        .await;
+        assert!(matches!(resp, ServerEvent::State { .. }), "got {resp:?}");
+        assert_eq!(engine.dea_state(), CoreDeaState::PadsConnect);
+
+        // Charge before ShockAdvised: rejected (DEA charging is automatic).
+        let resp = handle_command(
+            &state.pool,
+            &sid,
+            &mut engine,
+            &mut accessory,
+            Role::Monitor,
+            ClientCommand::Charge,
+        )
+        .await;
+        assert!(matches!(resp, ServerEvent::Error { .. }), "got {resp:?}");
+
+        let resp = handle_command(
+            &state.pool,
+            &sid,
+            &mut engine,
+            &mut accessory,
+            Role::Instructor,
+            ClientCommand::DeaStartAnalysis,
+        )
+        .await;
+        assert!(matches!(resp, ServerEvent::State { .. }), "got {resp:?}");
+        assert_eq!(engine.dea_state(), CoreDeaState::Analyzing);
+
+        // Shock while analyzing: rejected, state unchanged.
+        let resp = handle_command(
+            &state.pool,
+            &sid,
+            &mut engine,
+            &mut accessory,
+            Role::Monitor,
+            ClientCommand::Shock {
+                source: Accessory::Parche,
+                front_button: true,
+                left_paddle: false,
+                right_paddle: false,
+            },
+        )
+        .await;
+        assert!(matches!(resp, ServerEvent::Error { .. }), "got {resp:?}");
+        assert_eq!(engine.dea_state(), CoreDeaState::Analyzing);
+
+        engine.tick_n(80);
+        assert_eq!(engine.dea_state(), CoreDeaState::ShockAdvised);
+        engine.tick_n(301);
+        assert_eq!(engine.dea_state(), CoreDeaState::Armed);
+
+        let resp = handle_command(
+            &state.pool,
+            &sid,
+            &mut engine,
+            &mut accessory,
+            Role::Monitor,
+            ClientCommand::Shock {
+                source: Accessory::Parche,
+                front_button: true,
+                left_paddle: false,
+                right_paddle: false,
+            },
+        )
+        .await;
+        match resp {
+            ServerEvent::State { state } => {
+                assert_eq!(state.rhythm, Rhythm::Sinusal);
+                let dea = state.dea_state.expect("dea state");
+                assert_eq!(dea.state, protocol::DeaState::Delivered);
+                assert_eq!(dea.shock_count, 1, "shock_count must come from core");
+            }
+            other => panic!("expected State, got {other:?}"),
+        }
+
+        // DeaCancel: instructor only, lands in Cancelled, counter preserved.
+        let resp = handle_command(
+            &state.pool,
+            &sid,
+            &mut engine,
+            &mut accessory,
+            Role::Monitor,
+            ClientCommand::DeaCancel,
+        )
+        .await;
+        assert!(matches!(resp, ServerEvent::Error { .. }), "got {resp:?}");
+
+        let resp = handle_command(
+            &state.pool,
+            &sid,
+            &mut engine,
+            &mut accessory,
+            Role::Instructor,
+            ClientCommand::DeaCancel,
+        )
+        .await;
+        match resp {
+            ServerEvent::State { state } => {
+                let dea = state.dea_state.expect("dea state");
+                assert_eq!(dea.state, protocol::DeaState::Cancelled);
+                assert_eq!(dea.shock_count, 1);
+            }
+            other => panic!("expected State, got {other:?}"),
+        }
+    }
+
+    #[tokio::test]
+    async fn monitor_cannot_control_therapy_instructor_can() {
+        let state = test_state().await;
+        let sid = create_session_id(&state).await;
+        let mut engine = SimEngine::new();
+        let mut accessory = CoreAccessory::Elect;
+        engine.set_therapy_mode(CoreTherapyMode::Manual);
+
+        let denied = vec![
+            ClientCommand::SetTherapyMode {
+                mode: TherapyMode::Pacer,
+            },
+            ClientCommand::DeaStartAnalysis,
+            ClientCommand::DeaCancel,
+            ClientCommand::SetManualEnergy { joules: 100 },
+            ClientCommand::SetManualSync { sync: true },
+            ClientCommand::SetPacerMode {
+                mode: PacerMode::Demanda,
+            },
+            ClientCommand::SetPacerRate { rate_ppm: 80 },
+            ClientCommand::SetPacerOutput { output_ma: 60 },
+            ClientCommand::SetPacerEnabled { enabled: true },
+        ];
+        for cmd in denied {
+            let resp = handle_command(
+                &state.pool,
+                &sid,
+                &mut engine,
+                &mut accessory,
+                Role::Monitor,
+                cmd.clone(),
+            )
+            .await;
+            assert!(
+                matches!(resp, ServerEvent::Error { .. }),
+                "monitor {cmd:?} must be rejected, got {resp:?}"
+            );
+        }
+        // Nothing mutated by the denied commands.
+        assert_eq!(engine.therapy_mode(), CoreTherapyMode::Manual);
+        assert_eq!(engine.manual_state().energy_j, 200);
+        assert!(!engine.manual_state().sync);
+        assert!(!engine.pacer_state().enabled);
+
+        let resp = handle_command(
+            &state.pool,
+            &sid,
+            &mut engine,
+            &mut accessory,
+            Role::Instructor,
+            ClientCommand::SetManualEnergy { joules: 100 },
+        )
+        .await;
+        assert!(matches!(resp, ServerEvent::State { .. }), "got {resp:?}");
+        assert_eq!(engine.manual_state().energy_j, 100);
+
+        let resp = handle_command(
+            &state.pool,
+            &sid,
+            &mut engine,
+            &mut accessory,
+            Role::Instructor,
+            ClientCommand::SetManualSync { sync: true },
+        )
+        .await;
+        assert!(matches!(resp, ServerEvent::State { .. }), "got {resp:?}");
+        assert!(engine.manual_state().sync);
     }
 }

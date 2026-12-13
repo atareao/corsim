@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import type { Accessory } from '../../generated/Accessory';
 import type { ChargeState } from '../../generated/ChargeState';
 import { useOptionalRoomState } from '../../hooks/useRoom';
-import { colors, radii, spacing, typography } from '../../theme/tokens';
+import { colors, layout, radii, spacing, typography } from '../../theme/tokens';
 import { PhysicalPanel } from '../PhysicalPanel/PhysicalPanel';
 import type { StatusAlert } from '../StatusBar/StatusBar';
 import { StatusBar } from '../StatusBar/StatusBar';
@@ -24,6 +24,8 @@ export interface ChassisProps {
   onCharge?: () => void;
   onShock?: () => void;
   onAedSelect?: () => void;
+  /** Regla palas: Shock frontal deshabilitado si la fuente es Palas. */
+  shockDisabled?: boolean;
 }
 
 /**
@@ -42,6 +44,7 @@ export function Chassis({
   onCharge,
   onShock,
   onAedSelect,
+  shockDisabled = false,
 }: ChassisProps) {
   const [poweredOn, setPoweredOn] = useState(false);
   const room = useOptionalRoomState();
@@ -73,7 +76,7 @@ export function Chassis({
           style={{
             fontSize: typography.fontSize.xl,
             fontWeight: typography.fontWeight.bold,
-            letterSpacing: 1,
+            letterSpacing: layout.brandLetterSpacing,
           }}
         >
           mindray
@@ -128,6 +131,7 @@ export function Chassis({
           onCharge={onCharge}
           onShock={onShock}
           onAedSelect={onAedSelect}
+          shockDisabled={shockDisabled}
         />
       </div>
     </div>

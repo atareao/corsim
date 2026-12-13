@@ -14,6 +14,8 @@ export function AlertBanner({ message, critical = false, neutralMessage = 'Monit
   return (
     <span
       role={isCritical ? 'alert' : 'status'}
+      aria-live={isCritical ? 'assertive' : 'polite'}
+      aria-atomic="true"
       data-testid="alert-banner"
       data-alert={isCritical ? 'critical' : 'neutral'}
       style={{

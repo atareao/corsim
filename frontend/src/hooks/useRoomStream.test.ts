@@ -169,6 +169,52 @@ describe('useRoomStream (8.1/8.2/8.3/8.7)', () => {
     expect(FakeEventSource.instances[0].closed).toBe(false);
   });
 
+
+  it('recibe alarmLimits al join y alarmas (incluida limpieza con lista vacía)', async () => {
+    const { result } = renderHook(() => useRoomStream('s1', 'monitor', fakeEventSourceFactory));
+    const es = FakeEventSource.instances[0];
+
+    act(() => {
+      es.emit('alarmLimits', { type: 'alarmLimits', limits: { hr: [120, 50], spo2: [100, 90], resp: [30, 8] } });
+      es.emit('alarms', { type: 'alarms', alarms: [{ hr: { high: true, value: 150 } }] });
+    });
+
+    await waitFor(() => {
+      expect(result.current.alarmLimits?.hr).toEqual([120, 50]);
+      expect(result.current.alarms).toHaveLength(1);
+    });
+
+    // limpieza: servidor emite lista vacía
+    act(() => {
+      es.emit('alarms', { type: 'alarms', alarms: [] });
+    });
+    await waitFor(() => {
+      expect(result.current.alarms).toEqual([]);
+    });
+  });
+
+  it('retiene rWaveMarks y pacingSpikes alineados con las muestras ECG', async () => {
+    const { result } = renderHook(() => useRoomStream('s1', 'monitor', fakeEventSourceFactory));
+    const es = FakeEventSource.instances[0];
+
+    act(() => {
+      es.emit('wave', {
+        type: 'waveChunk',
+        ecg: [0.1, 0.2, 0.3, 0.4],
+        startTick: 10,
+        sampleRateHz: 100,
+        rWaveMarks: [false, true, false, false],
+        pacingSpikes: [0, 0, 5, 0],
+      });
+    });
+
+    await waitFor(() => {
+      expect(result.current.getWaves().ecg).toHaveLength(4);
+    });
+    const waves = result.current.getWaves();
+    expect(waves.rWaveMarks).toEqual([false, true, false, false]);
+    expect(waves.pacingSpikes).toEqual([0, 0, 5, 0]);
+  });
   it('al cambiar de sesión se resetea estado, logs y ondas', async () => {
     const { result, rerender } = renderHook(
       ({ sessionId }: { sessionId: string }) => useRoomStream(sessionId, 'monitor', fakeEventSourceFactory),

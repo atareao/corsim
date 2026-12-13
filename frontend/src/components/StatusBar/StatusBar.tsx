@@ -41,9 +41,15 @@ export function StatusBar({ poweredOn, accessory, gain = 'x2', alert, children }
     return null;
   }
 
+  const alarmLimits = room?.state?.alarmLimits;
+  const alarmLimitsAttr = alarmLimits
+    ? `hr:${alarmLimits.hr[0]}/${alarmLimits.hr[1]} spo2:${alarmLimits.spo2[0]}/${alarmLimits.spo2[1]} resp:${alarmLimits.resp[0]}/${alarmLimits.resp[1]}`
+    : undefined;
+
   return (
     <header
       data-testid="status-bar"
+      data-alarm-limits={alarmLimitsAttr}
       style={{
         display: 'flex',
         alignItems: 'center',

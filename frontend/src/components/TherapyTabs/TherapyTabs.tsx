@@ -1,6 +1,14 @@
 import type { ReactNode } from 'react';
 
+import type { Accessory } from '../../generated/Accessory';
+import type { DeaStateView } from '../../generated/DeaStateView';
+import type { ManualStateView } from '../../generated/ManualStateView';
+import type { PacerStateView } from '../../generated/PacerStateView';
 import { colors, radii, spacing, typography } from '../../theme/tokens';
+import { DeaPanel } from '../DeaPanel/DeaPanel';
+import { ManualPanel } from '../ManualPanel/ManualPanel';
+import { PacerPanel } from '../PacerPanel/PacerPanel';
+import { RcpEventBar } from '../RcpEventBar/RcpEventBar';
 
 import { THERAPY_MODES } from './therapyModes';
 import type { TherapyMode } from './therapyModes';
@@ -12,13 +20,39 @@ export interface TherapyTabsProps {
   mode: TherapyMode;
   onModeChange: (mode: TherapyMode) => void;
   onClose?: () => void;
-  /** Energía seleccionada (J) mostrada en el panel Manual. */
+  /** Energía seleccionada (J) mostrada en el panel Manual (fallback legacy). */
   energyJoules?: number;
-  /** Contenido clínico: en esta fase es placeholder (Fase 7). */
+  /** Contenido clínico explícito; si se omite se renderiza el panel funcional. */
   children?: ReactNode;
+  /** Estado DEA (servidor). */
+  deaState?: DeaStateView | null;
+  /** Estado Manual (servidor). */
+  manualState?: ManualStateView | null;
+  /** Estado Pacer (servidor). */
+  pacerState?: PacerStateView | null;
+  /** Accesorio/fuente actual. */
+  accessory?: Accessory;
+  /** CPM de RCP (solo Manual). */
+  cpm?: number;
+  /** Segundos restantes ciclo RCP 2:00 (solo Manual). */
+  cycleSecondsRemaining?: number;
+  /** Callbacks terapia (opcionales; paneles siguen renderizando sin ellos). */
+  onStartAnalysis?: () => void;
+  onDeaShock?: () => void;
+  onDeaCancel?: () => void;
+  onSetManualEnergy?: (joules: number) => void;
+  onSetManualSync?: (sync: boolean) => void;
+  onManualCharge?: () => void;
+  onManualShock?: () => void;
+  onSetPacerMode?: (mode: 'Fijo' | 'Demanda') => void;
+  onSetPacerRate?: (ratePpm: number) => void;
+  onSetPacerOutput?: (outputMa: number) => void;
+  onSetPacerEnabled?: (enabled: boolean) => void;
+  onPacerBlockScreen?: () => void;
+  onPacerResetAlarm?: () => void;
 }
 
-/** Área inferior de terapia con pestañas DEA/Manual/Marcap (placeholder clínico). */
+/** Área inferior de terapia con pestañas DEA/Manual/Marcap y paneles funcionales. */
 export function TherapyTabs({
   open = true,
   mode,
@@ -26,6 +60,25 @@ export function TherapyTabs({
   onClose,
   energyJoules,
   children,
+  deaState = null,
+  manualState = null,
+  pacerState = null,
+  accessory = 'Elect',
+  cpm,
+  cycleSecondsRemaining,
+  onStartAnalysis,
+  onDeaShock,
+  onDeaCancel,
+  onSetManualEnergy,
+  onSetManualSync,
+  onManualCharge,
+  onManualShock,
+  onSetPacerMode,
+  onSetPacerRate,
+  onSetPacerOutput,
+  onSetPacerEnabled,
+  onPacerBlockScreen,
+  onPacerResetAlarm,
 }: TherapyTabsProps) {
   if (!open) {
     return null;
@@ -107,32 +160,96 @@ export function TherapyTabs({
         aria-labelledby={`therapy-tab-${mode.toLowerCase()}`}
         style={{ marginTop: spacing.md }}
       >
-        {children ?? <TherapyPanelPlaceholder mode={mode} energyJoules={energyJoules} />}
+        {children ?? (
+          <TherapyPanelContent
+            mode={mode}
+            energyJoules={energyJoules}
+            deaState={deaState}
+            manualState={manualState}
+            pacerState={pacerState}
+            accessory={accessory}
+            cpm={cpm}
+            cycleSecondsRemaining={cycleSecondsRemaining}
+            onStartAnalysis={onStartAnalysis}
+            onDeaShock={onDeaShock}
+            onDeaCancel={onDeaCancel}
+            onSetManualEnergy={onSetManualEnergy}
+            onSetManualSync={onSetManualSync}
+            onManualCharge={onManualCharge}
+            onManualShock={onManualShock}
+            onSetPacerMode={onSetPacerMode}
+            onSetPacerRate={onSetPacerRate}
+            onSetPacerOutput={onSetPacerOutput}
+            onSetPacerEnabled={onSetPacerEnabled}
+            onPacerBlockScreen={onPacerBlockScreen}
+            onPacerResetAlarm={onPacerResetAlarm}
+          />
+        )}
       </div>
     </section>
   );
 }
 
-function TherapyPanelPlaceholder({ mode, energyJoules }: { mode: TherapyMode; energyJoules?: number }) {
-  if (mode === 'Manual') {
+function TherapyPanelContent(props: {
+  mode: TherapyMode;
+  energyJoules?: number;
+  deaState: DeaStateView | null;
+  manualState: ManualStateView | null;
+  pacerState: PacerStateView | null;
+  accessory: Accessory;
+  cpm?: number;
+  cycleSecondsRemaining?: number;
+  onStartAnalysis?: () => void;
+  onDeaShock?: () => void;
+  onDeaCancel?: () => void;
+  onSetManualEnergy?: (joules: number) => void;
+  onSetManualSync?: (sync: boolean) => void;
+  onManualCharge?: () => void;
+  onManualShock?: () => void;
+  onSetPacerMode?: (mode: 'Fijo' | 'Demanda') => void;
+  onSetPacerRate?: (ratePpm: number) => void;
+  onSetPacerOutput?: (outputMa: number) => void;
+  onSetPacerEnabled?: (enabled: boolean) => void;
+  onPacerBlockScreen?: () => void;
+  onPacerResetAlarm?: () => void;
+}) {
+  if (props.mode === 'DEA') {
     return (
-      <div>
-        <div style={{ fontSize: typography.fontSize.sm, color: colors.textMuted }}>Selecc energía</div>
-        <div
-          data-testid="therapy-energy"
-          style={{
-            fontSize: typography.fontSize.display,
-            fontWeight: typography.fontWeight.bold,
-          }}
-        >
-          {energyJoules ?? 200} J
-        </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.md }}>
+        <DeaPanel
+          deaState={props.deaState}
+          onStartAnalysis={props.onStartAnalysis}
+          onShock={props.onDeaShock}
+          onCancel={props.onDeaCancel}
+        />
+        <RcpEventBar />
       </div>
     );
   }
+  if (props.mode === 'Manual') {
+    return (
+      <ManualPanel
+        manualState={props.manualState}
+        accessory={props.accessory}
+        cpm={props.cpm}
+        cycleSecondsRemaining={props.cycleSecondsRemaining}
+        onSetEnergy={props.onSetManualEnergy}
+        onSetSync={props.onSetManualSync}
+        onCharge={props.onManualCharge}
+        onShock={props.onManualShock}
+      />
+    );
+  }
   return (
-    <div style={{ fontSize: typography.fontSize.base, color: colors.textMuted }}>
-      {mode === 'DEA' ? 'Modo DEA' : 'Modo Marcapasos'}
-    </div>
+    <PacerPanel
+      pacerState={props.pacerState}
+      accessory={props.accessory}
+      onSetMode={props.onSetPacerMode}
+      onSetRate={props.onSetPacerRate}
+      onSetOutput={props.onSetPacerOutput}
+      onSetEnabled={props.onSetPacerEnabled}
+      onBlockScreen={props.onPacerBlockScreen}
+      onResetAlarm={props.onPacerResetAlarm}
+    />
   );
 }

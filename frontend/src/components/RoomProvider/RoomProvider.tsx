@@ -63,8 +63,10 @@ export function RoomProvider({
       logs: stream.logs,
       connection: stream.connection,
       errorMessage: stream.errorMessage,
+      alarms: stream.alarms,
+      alarmLimits: stream.alarmLimits,
     }),
-    [stream.state, stream.logs, stream.connection, stream.errorMessage],
+    [stream.state, stream.logs, stream.connection, stream.errorMessage, stream.alarms, stream.alarmLimits],
   );
 
   return (

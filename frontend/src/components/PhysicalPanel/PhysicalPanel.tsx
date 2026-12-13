@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 
 import type { ChargeState } from '../../generated/ChargeState';
-import { colors, radii, spacing, typography } from '../../theme/tokens';
+import { colors, layout, radii, spacing, typography } from '../../theme/tokens';
 import { PowerButton } from '../PowerButton/PowerButton';
 import { DEFAULT_ENERGY_JOULES, ENERGY_STEPS } from './energySteps';
 
@@ -18,6 +18,8 @@ export interface PhysicalPanelProps {
   onCharge?: () => void;
   onShock?: () => void;
   onAedSelect?: () => void;
+  /** Regla palas: deshabilita el Shock frontal cuando la fuente es Palas. */
+  shockDisabled?: boolean;
   /** Contenido adicional (raro). */
   children?: ReactNode;
 }
@@ -49,6 +51,7 @@ export function PhysicalPanel({
   onCharge,
   onShock,
   onAedSelect,
+  shockDisabled = false,
   children,
 }: PhysicalPanelProps) {
   const [localEnergy, setLocalEnergy] = useState<number>(DEFAULT_ENERGY_JOULES);
@@ -161,12 +164,16 @@ export function PhysicalPanel({
         aria-label="Shock"
         data-testid="shock-button"
         data-armed={armed ? 'true' : 'false'}
+        data-paddles-rule={shockDisabled ? 'true' : 'false'}
+        disabled={shockDisabled}
         onClick={onShock}
         style={{
           ...buttonBase,
           backgroundColor: colors.shock,
           color: colors.textPrimary,
-          animation: armed ? 'shock-flash 1s infinite' : 'none',
+          cursor: shockDisabled ? 'not-allowed' : 'pointer',
+          opacity: shockDisabled ? layout.opacityDisabled : 1,
+          animation: armed && !shockDisabled ? 'shock-flash 1s infinite' : 'none',
         }}
       >
         <span aria-hidden="true" style={{ marginRight: spacing.xs }}>
@@ -192,7 +199,7 @@ export function PhysicalPanel({
         style={{
           width: '100%',
           aspectRatio: '1 / 1',
-          borderRadius: '50%',
+          borderRadius: radii.round,
           backgroundColor: colors.buttonFace,
           border: `4px solid ${colors.bezel}`,
           display: 'flex',

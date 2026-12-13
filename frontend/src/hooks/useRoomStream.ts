@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
 
 import type { LogEntry } from '../generated/LogEntry';
 import type { Role } from '../generated/Role';
+import type { Alarm } from '../generated/Alarm';
+import type { AlarmLimits } from '../generated/AlarmLimits';
 import type { RoomState } from '../generated/RoomState';
 import type { ServerEvent } from '../generated/ServerEvent';
 
@@ -12,6 +14,10 @@ export interface WaveBuffer {
   ecg: number[];
   startTick: number;
   sampleRateHz: number;
+  /** Marcas de onda R por muestra (Sync cardioversión); alineado con `ecg`. */
+  rWaveMarks: boolean[];
+  /** Picos de pacing por muestra (marcapasos transcutáneo); alineado con `ecg`. */
+  pacingSpikes: number[];
 }
 
 /**
@@ -26,6 +32,10 @@ export interface RoomStreamState {
   logs: LogEntry[];
   connection: ConnectionState;
   errorMessage: string | null;
+  /** Alarmas activas del servidor (evento `alarms` o campo runtime en `state`). */
+  alarms: Alarm[];
+  /** Límites de alarma del servidor (evento `alarmLimits` o `state.alarmLimits`). */
+  alarmLimits: AlarmLimits | null;
 }
 
 /**
@@ -54,13 +64,17 @@ type Action =
   | { type: 'connection'; connection: ConnectionState }
   | { type: 'state'; state: RoomState }
   | { type: 'log'; entry: LogEntry }
-  | { type: 'serverError'; message: string };
+  | { type: 'serverError'; message: string }
+  | { type: 'alarms'; alarms: Alarm[] }
+  | { type: 'alarmLimits'; limits: AlarmLimits };
 
 const initialState: RoomStreamState = {
   state: null,
   logs: [],
   connection: 'connecting',
   errorMessage: null,
+  alarms: [],
+  alarmLimits: null,
 };
 
 function reducer(current: RoomStreamState, action: Action): RoomStreamState {
@@ -82,20 +96,37 @@ function reducer(current: RoomStreamState, action: Action): RoomStreamState {
       return { ...current, logs: [...current.logs, action.entry] };
     case 'serverError':
       return { ...current, errorMessage: action.message };
+    case 'alarms':
+      return { ...current, alarms: action.alarms };
+    case 'alarmLimits':
+      return { ...current, alarmLimits: action.limits };
     default:
       return current;
   }
 }
 
 function emptyWaveBuffer(): WaveBuffer {
-  return { ecg: [], startTick: 0, sampleRateHz: 100 };
+  return { ecg: [], startTick: 0, sampleRateHz: 100, rWaveMarks: [], pacingSpikes: [] };
 }
 
-function appendWave(buffer: WaveBuffer, ecg: number[], startTick: number, sampleRateHz: number): WaveBuffer {
+function appendWave(
+  buffer: WaveBuffer,
+  ecg: number[],
+  rWaveMarks: boolean[],
+  pacingSpikes: number[],
+  startTick: number,
+  sampleRateHz: number,
+): WaveBuffer {
+  const marks = rWaveMarks.length === ecg.length ? rWaveMarks : ecg.map((_, i) => rWaveMarks[i] ?? false);
+  const spikes = pacingSpikes.length === ecg.length ? pacingSpikes : ecg.map((_, i) => pacingSpikes[i] ?? 0);
   const merged = buffer.ecg.length === 0 ? ecg.slice() : buffer.ecg.concat(ecg);
+  const mergedMarks = buffer.rWaveMarks.length === 0 ? marks.slice() : buffer.rWaveMarks.concat(marks);
+  const mergedSpikes = buffer.pacingSpikes.length === 0 ? spikes.slice() : buffer.pacingSpikes.concat(spikes);
   const overflow = merged.length - MAX_WAVE_SAMPLES;
   const ecgCapped = overflow > 0 ? merged.slice(overflow) : merged;
-  return { ecg: ecgCapped, startTick, sampleRateHz };
+  const marksCapped = overflow > 0 ? mergedMarks.slice(overflow) : mergedMarks;
+  const spikesCapped = overflow > 0 ? mergedSpikes.slice(overflow) : mergedSpikes;
+  return { ecg: ecgCapped, startTick, sampleRateHz, rWaveMarks: marksCapped, pacingSpikes: spikesCapped };
 }
 
 function defaultFactory(url: string): EventSourceLike {
@@ -208,6 +239,22 @@ export function useRoomStream(
       const parsed = parseServerEvent(event.data);
       if (parsed && parsed.type === 'state') {
         dispatch({ type: 'state', state: parsed.state });
+        // alarmLimits viaja en el RoomState (join y actualizaciones).
+        dispatch({ type: 'alarmLimits', limits: parsed.state.alarmLimits });
+      }
+    });
+
+    es.addEventListener('alarms', (event) => {
+      const parsed = parseServerEvent(event.data);
+      if (parsed && parsed.type === 'alarms') {
+        dispatch({ type: 'alarms', alarms: parsed.alarms });
+      }
+    });
+
+    es.addEventListener('alarmLimits', (event) => {
+      const parsed = parseServerEvent(event.data);
+      if (parsed && parsed.type === 'alarmLimits') {
+        dispatch({ type: 'alarmLimits', limits: parsed.limits });
       }
     });
 
@@ -217,6 +264,8 @@ export function useRoomStream(
         waveBufferRef.current = appendWave(
           waveBufferRef.current,
           parsed.ecg,
+          parsed.rWaveMarks ?? [],
+          parsed.pacingSpikes ?? [],
           Number(parsed.startTick),
           parsed.sampleRateHz,
         );
@@ -248,6 +297,8 @@ export function useRoomStream(
     logs: state.logs,
     connection: state.connection,
     errorMessage: state.errorMessage,
+    alarms: state.alarms,
+    alarmLimits: state.alarmLimits,
     waveStore,
     getWaves,
   };

@@ -102,10 +102,32 @@ export const radii = {
   sm: 4,
   md: 8,
   lg: 16,
+  round: '50%',
 } as const;
 
 export type RadiiTokens = typeof radii;
 export type RadiiName = keyof RadiiTokens;
+
+/** Medidas de layout/UI reutilizables (evita literales mágicos en componentes). */
+export const layout = {
+  waveformHeight: 120,
+  waveformCanvasHeight: 160,
+  waveformWidth: 800,
+  waveformLineWidth: 2,
+  overlayRWaveLineWidth: 1,
+  overlayPacingLineWidth: 2,
+  brandLetterSpacing: 1,
+  gaugeWidth: 160,
+  gaugeHeight: 100,
+  gaugeStrokeWidth: 10,
+  gaugeLabelFontSize: 20,
+  gaugeUnitFontSize: 10,
+  opacityDisabled: 0.45,
+  opacitySoft: 0.7,
+  opacityPadFill: 0.85,
+} as const;
+
+export type LayoutTokens = typeof layout;
 
 /** Objeto completo de design tokens, para consumo directo por componentes. */
 export const tokens = {
@@ -113,6 +135,7 @@ export const tokens = {
   typography,
   spacing,
   radii,
+  layout,
 } as const;
 
 export type DesignTokens = typeof tokens;

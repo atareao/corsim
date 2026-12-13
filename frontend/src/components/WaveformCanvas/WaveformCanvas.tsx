@@ -1,15 +1,42 @@
-import { colors, radii, spacing, typography } from '../../theme/tokens';
+import { useEffect, useRef } from 'react';
 
-export type WaveformChannel = 'ecg' | 'pleth' | 'resp';
+import uPlot from 'uplot';
+import 'uplot/dist/uPlot.min.css';
 
-export interface WaveformCanvasProps {
+import { colors, layout, radii, spacing, typography } from '../../theme/tokens';
+import type {
+  OverlayContextLike,
+  OverlayTargetLike,
+  PlotFactory,
+  PlotHandleLike,
+  WaveformChannel,
+} from './waveformUtils';
+import { countPacingSpikes, countRWaveMarks, drawOverlayMarkers } from './waveformUtils';
+
+interface WaveformCanvasProps {
   channel: WaveformChannel;
   /** Etiqueta corta del trazado en el equipo (`ECG`, `Plet`, `Resp`). */
   label: string;
   /** Unidad del numérico asociado (`ppm`, `%`, `rpm`). */
   unit: string;
-  /** Valor placeholder mostrado hasta que llegue la Fase 6 (trazados reales). */
+  /** Valor placeholder/numérico mostrado. */
   placeholder?: string;
+  /** Muestras ECG de la ventana visible (opcionales; sin ellas, placeholder). */
+  samples?: number[];
+  /** Marcas de onda R alineadas con `samples` (Sync). */
+  rWaveMarks?: boolean[];
+  /** Spikes de pacing alineados con `samples` (marcapasos). */
+  pacingSpikes?: number[];
+  /** Muestra marcas R solo si Sync está activo. */
+  syncEnabled?: boolean;
+  /** Muestra spikes solo si el pacing está activo. */
+  pacerActive?: boolean;
+  /** Fábrica de gráfico inyectable para tests (mock uPlot). */
+  createPlot?: PlotFactory;
+  /** Severidad de alarma del canal (indicador visual + texto). */
+  alarmSeverity?: 'none' | 'warning' | 'critical';
+  /** Etiqueta accesible de la alarma (se muestra junto al numérico). */
+  alarmLabel?: string | null;
 }
 
 const CHANNEL_COLORS: Record<WaveformChannel, string> = {
@@ -18,15 +45,161 @@ const CHANNEL_COLORS: Record<WaveformChannel, string> = {
   resp: colors.resp,
 };
 
+const defaultCreatePlot: PlotFactory = (el, opts) => {
+  const plot = new uPlot(
+    {
+      width: el.clientWidth || layout.waveformWidth,
+      height: layout.waveformHeight,
+      hooks: {
+        draw: [
+          (u) => {
+            opts.drawHook(u as unknown as OverlayTargetLike);
+          },
+        ],
+      },
+      series: [{}, { stroke: opts.stroke, width: layout.waveformLineWidth }],
+      axes: [{}, {}],
+    },
+    opts.data,
+    el,
+  );
+  return {
+    destroy: () => plot.destroy(),
+    setData: (data) => {
+      plot.setData(data as uPlot.AlignedData);
+    },
+  };
+};
+
 /**
- * Contenedor reservado de un trazado: `<canvas>` etiquetado + numérico
- * placeholder. El dibujo real de la onda es Fase 6; nunca SVG.
+ * Trazado en `<canvas>` (uPlot, nunca SVG). Crea el plot una vez y actualiza
+ * datos con `setData` en los chunks siguientes (sin recrear por frame).
+ * Con fábrica inyectada (tests) usa la misma estrategia si expone `setData`,
+ * y si no, cae a recreación compatible.
  */
-export function WaveformCanvas({ channel, label, unit, placeholder = '--' }: WaveformCanvasProps) {
+export function WaveformCanvas({
+  channel,
+  label,
+  unit,
+  placeholder = '--',
+  samples,
+  rWaveMarks,
+  pacingSpikes,
+  syncEnabled = false,
+  pacerActive = false,
+  createPlot,
+  alarmSeverity = 'none',
+  alarmLabel = null,
+}: WaveformCanvasProps) {
   const color = CHANNEL_COLORS[channel];
+  const hostRef = useRef<HTMLDivElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const plotRef = useRef<PlotHandleLike | null>(null);
+  const lastLenRef = useRef(0);
+
+  const showR = syncEnabled && countRWaveMarks(rWaveMarks) > 0;
+  const showPacing = pacerActive && countPacingSpikes(pacingSpikes) > 0;
+  const sampleCount = samples?.length ?? 0;
+
+  // Overlay refs para que el hook draw lea siempre el estado actual sin
+  // recrear el plot. Se sincroniza en efecto (nunca durante el render).
+  const overlayRef = useRef({ sampleCount, rWaveMarks, pacingSpikes, showR, showPacing });
+  useEffect(() => {
+    overlayRef.current = { sampleCount, rWaveMarks, pacingSpikes, showR, showPacing };
+  }, [sampleCount, rWaveMarks, pacingSpikes, showR, showPacing]);
+
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host || sampleCount === 0 || !samples) return;
+
+    const drawHook = (u: OverlayTargetLike) => {
+      const o = overlayRef.current;
+      drawOverlayMarkers(u, {
+        sampleCount: o.sampleCount,
+        rWaveMarks: o.rWaveMarks,
+        pacingSpikes: o.pacingSpikes,
+        showRWaveMarks: o.showR,
+        showPacingSpikes: o.showPacing,
+      });
+    };
+
+    // En jsdom no hay contexto 2D: solo creamos gráfico si hay fábrica
+    // inyectada (tests) o un canvas real utilizable (navegador).
+    let probeOk = false;
+    if (!createPlot) {
+      try {
+        probeOk = canvasRef.current?.getContext('2d') != null;
+      } catch {
+        probeOk = false;
+      }
+      if (!probeOk) return;
+    }
+
+    const factory = createPlot ?? defaultCreatePlot;
+    const xs = samples.map((_, i) => i);
+    const data: [number[], number[]] = [xs, samples];
+
+    // Actualización en caliente si el plot ya existe y soporta setData.
+    const existing = plotRef.current;
+    if (existing?.setData) {
+      existing.setData(data);
+      lastLenRef.current = sampleCount;
+      return;
+    }
+
+    // Si no hay setData (mock simple) y ya existe un plot, lo recreamos solo
+    // cuando no hay fábrica inyectada; con fábrica inyectada recreamos para
+    // mantener compatibilidad con tests que esperan invocación por render.
+    if (existing && !createPlot) {
+      // sin setData ni factory: destruir y recrear
+      existing.destroy();
+      plotRef.current = null;
+    } else if (existing && createPlot) {
+      // compatibilidad: el mock no soporta setData -> recrear
+      existing.destroy();
+      plotRef.current = null;
+    }
+
+    try {
+      plotRef.current = factory(host, { data, drawHook, stroke: color });
+      lastLenRef.current = sampleCount;
+    } catch {
+      // Fallback: dibujo directo del overlay sobre el <canvas> placeholder.
+      const canvas = canvasRef.current;
+      const ctx = canvas?.getContext('2d');
+      if (canvas && ctx) {
+        drawOverlayMarkers(
+          { ctx: ctx as unknown as OverlayContextLike, bbox: { left: 0, top: 0, width: canvas.width, height: canvas.height } },
+          { sampleCount, rWaveMarks, pacingSpikes, showRWaveMarks: showR, showPacingSpikes: showPacing },
+        );
+      }
+    }
+    return () => {
+      // No destruimos en cada update; solo al desmontar. La limpieza real
+      // ocurre en el efecto de desmontaje abajo.
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [samples, rWaveMarks, pacingSpikes, syncEnabled, pacerActive, createPlot, channel]);
+
+  // Destruir el plot solo al desmontar.
+  useEffect(() => {
+    return () => {
+      plotRef.current?.destroy();
+      plotRef.current = null;
+    };
+  }, []);
+
+  const alarmColor = alarmSeverity === 'critical' ? colors.alarmCritical : alarmSeverity === 'warning' ? colors.alarmYellow : color;
+  const alarmPrefix = alarmSeverity === 'critical' ? '▲ ' : alarmSeverity === 'warning' ? '△ ' : '';
+
   return (
     <section
       data-testid={`waveform-row-${channel}`}
+      data-rwave-count={showR ? countRWaveMarks(rWaveMarks) : 0}
+      data-pacing-count={showPacing ? countPacingSpikes(pacingSpikes) : 0}
+      data-sync={syncEnabled ? 'true' : 'false'}
+      data-pacer-active={pacerActive ? 'true' : 'false'}
+      data-alarm={alarmSeverity}
       style={{ padding: `${spacing.sm}px ${spacing.md}px` }}
     >
       <div
@@ -42,25 +215,40 @@ export function WaveformCanvas({ channel, label, unit, placeholder = '--' }: Wav
           {label}
         </span>
         <span>
-          <span style={{ fontSize: typography.fontSize.numeric, fontWeight: typography.fontWeight.bold }}>
+          {alarmSeverity !== 'none' && alarmLabel ? (
+            <span
+              data-testid={`vital-alarm-${channel}`}
+              aria-label={`Alarma ${label}: ${alarmLabel}`}
+              style={{ color: alarmColor, fontSize: typography.fontSize.sm, fontWeight: typography.fontWeight.bold, marginRight: spacing.sm }}
+            >
+              {alarmPrefix}{alarmLabel}
+            </span>
+          ) : null}
+          <span
+            data-testid={`vital-value-${channel}`}
+            data-alarm={alarmSeverity}
+            style={{ fontSize: typography.fontSize.numeric, fontWeight: typography.fontWeight.bold, color: alarmSeverity !== 'none' ? alarmColor : color }}
+          >
             {placeholder}
           </span>{' '}
           <span style={{ fontSize: typography.fontSize.sm }}>{unit}</span>
         </span>
       </div>
       <canvas
+        ref={canvasRef}
         data-testid={`waveform-${channel}`}
         aria-label={label}
-        width={800}
-        height={160}
+        width={layout.waveformWidth}
+        height={layout.waveformCanvasHeight}
         style={{
           display: 'block',
           width: '100%',
-          height: 120,
+          height: layout.waveformHeight,
           backgroundColor: colors.screenBackground,
           borderRadius: radii.sm,
         }}
       />
+      <div ref={hostRef} data-testid={`waveform-plot-${channel}`} />
     </section>
   );
 }

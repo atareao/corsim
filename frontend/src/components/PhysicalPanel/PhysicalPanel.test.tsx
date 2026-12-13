@@ -44,7 +44,7 @@ describe('PhysicalPanel (bloque 5)', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: /aumentar energía/i }));
-    expect(onSetEnergy).toHaveBeenCalledWith(300);
+    expect(onSetEnergy).toHaveBeenCalledWith(360);
 
     fireEvent.click(screen.getByRole('button', { name: /disminuir energía/i }));
     expect(onSetEnergy).toHaveBeenCalledWith(150);
@@ -68,7 +68,7 @@ describe('PhysicalPanel (bloque 5)', () => {
       <PhysicalPanel
         poweredOn
         onPowerToggle={vi.fn()}
-        energyJoules={1}
+        energyJoules={2}
         onSetEnergy={onSetEnergy}
       />,
     );
@@ -83,7 +83,7 @@ describe('PhysicalPanel (bloque 5)', () => {
     expect(screen.getByTestId('physical-energy')).toHaveTextContent('200');
 
     fireEvent.click(screen.getByRole('button', { name: /aumentar energía/i }));
-    expect(screen.getByTestId('physical-energy')).toHaveTextContent('300');
+    expect(screen.getByTestId('physical-energy')).toHaveTextContent('360');
 
     fireEvent.click(screen.getByRole('button', { name: /disminuir energía/i }));
     expect(screen.getByTestId('physical-energy')).toHaveTextContent('200');
