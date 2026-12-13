@@ -30,7 +30,7 @@ describe('MonitorPage (shell)', () => {
     for (const [testId, label] of [
       ['waveform-ecg', 'ECG'],
       ['waveform-pleth', 'Plet'],
-      ['waveform-resp', 'Resp'],
+      ['waveform-resp', 'Resp Autom II'],
     ] as const) {
       const canvas = screen.getByTestId(testId);
       expect(canvas.tagName).toBe('CANVAS');
@@ -62,7 +62,7 @@ describe('MonitorPage (shell)', () => {
     for (const [testId, label] of [
       ['waveform-ecg', 'ECG'],
       ['waveform-pleth', 'Plet'],
-      ['waveform-resp', 'Resp'],
+      ['waveform-resp', 'Resp Autom II'],
     ] as const) {
       const canvas = screen.getByTestId(testId);
       expect(canvas.tagName).toBe('CANVAS');

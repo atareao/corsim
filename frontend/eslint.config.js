@@ -4,7 +4,8 @@ import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
   {
-    ignores: ['dist', 'node_modules'],
+    // 'tools' (arnés de capturas screenshots.mjs) y 'screenshots' (PNG): dev tool fuera de src/
+    ignores: ['dist', 'node_modules', 'tools', 'screenshots'],
   },
   {
     files: ['src/**/*.{ts,tsx}'],

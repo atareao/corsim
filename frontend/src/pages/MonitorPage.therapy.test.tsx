@@ -337,7 +337,7 @@ describe('MonitorPage flujos terapia Fase 7 (bloque 8.2)', () => {
       manualState: null,
     }));
     await waitFor(() => expect(screen.getByTestId('pacer-panel')).toBeInTheDocument());
-    expect(screen.getByTestId('pacer-electrodes-warning')).toHaveTextContent('Electrodos ECG requeridos');
+    expect(screen.getByTestId('pacer-electrodes-warning')).toHaveTextContent('Aplique electrodos ECG');
 
     act(() => {
       lastFakeEventSource().emitWaveChunk({
@@ -463,7 +463,7 @@ describe('MonitorPage vertical (issue #17): 3 trazados legibles + DEA completo',
     vi.restoreAllMocks();
   });
 
-  it('portrait con DEA abierto: ECG/Plet/Resp con minHeight > 0 y panel de terapia visible', () => {
+  it('portrait con DEA abierto: ECG/Plet/Resp ceden espacio con flex y panel de terapia visible', () => {
     const mql = {
       matches: true,
       media: '(orientation: portrait)',
@@ -481,10 +481,12 @@ describe('MonitorPage vertical (issue #17): 3 trazados legibles + DEA completo',
     fireEvent.click(screen.getByRole('button', { name: 'Encender/Apagar' }));
     fireEvent.click(screen.getByRole('button', { name: 'Función Desfib/Marcap' }));
 
-    // las 3 filas con altura mínima legible (>0), no pegadas a 0
+    // las 3 filas ceden altura vía flex (base 0, minHeight 0); la altura
+    // legible en portrait la garantiza el min-height del contenedor.
     for (const ch of ['ecg', 'pleth', 'resp']) {
       const row = screen.getByTestId(`waveform-row-${ch}`);
-      expect(parseFloat(row.style.minHeight), ch).toBeGreaterThan(0);
+      expect(row.style.flex, ch).toContain('1 1 0');
+      expect(row.style.minHeight, ch).toBe('0px');
     }
     // área de trazados con min-height por token (no 0px pelado)
     expect(screen.getByTestId('waveforms-area').style.minHeight).not.toBe('0px');
@@ -498,5 +500,83 @@ describe('MonitorPage vertical (issue #17): 3 trazados legibles + DEA completo',
 
     // dock físico en rejilla compacta
     expect(screen.getByTestId('physical-panel').style.display).toBe('grid');
+  });
+});
+
+describe('MonitorPage landscape (P0 visual-fidelity): panel de terapia visible', () => {
+  afterEach(() => {
+    cleanup();
+    resetFakeEventSources();
+    _resetChargeToneState();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('panel abierto ocupa franja inferior (minHeight > 0) y las trazas ceden espacio', async () => {
+    const mql = {
+      matches: false,
+      media: '(orientation: portrait)',
+      onchange: null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+      dispatchEvent: () => true,
+    };
+    vi.stubGlobal('matchMedia', vi.fn().mockReturnValue(mql));
+    const { factory } = makeMockUPlotFactory();
+    const fetchFn = vi.fn(async () => ({ ok: true, status: 200 }));
+    render(
+      <MonitorPage sessionId="s1" eventSourceFactory={fakeEventSourceFactory} fetchFn={fetchFn} uPlotFactory={factory} />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Encender/Apagar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Función Desfib/Marcap' }));
+
+    // panel abierto: contenido del modo activo visible
+    const therapyArea = screen.getByTestId('therapy-area');
+    expect(therapyArea).toHaveAttribute('data-open', 'true');
+    expect(screen.getByRole('tabpanel')).toBeInTheDocument();
+
+    // el contenedor de terapia NO colapsa a 0: reserva franja inferior
+    expect(therapyArea.style.minHeight).not.toBe('0px');
+    expect(therapyArea.style.minHeight).not.toBe('0');
+    expect(therapyArea.style.minHeight).toContain('clamp(');
+    expect(Number(therapyArea.style.minHeight.match(/\d+/)?.[0])).toBeGreaterThan(0);
+
+    // las trazas ceden espacio (flex column: grow+shrink, base 0, minHeight 0)
+    for (const ch of ['ecg', 'pleth', 'resp']) {
+      const row = screen.getByTestId(`waveform-row-${ch}`);
+      expect(row.style.flex, ch).toContain('1 1 0');
+      expect(row.style.minHeight, ch).toBe('0px');
+    }
+  });
+
+  it('panel cerrado: las trazas recuperan el alto (sin reserva de terapia)', async () => {
+    const mql = {
+      matches: false,
+      media: '(orientation: portrait)',
+      onchange: null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+      dispatchEvent: () => true,
+    };
+    vi.stubGlobal('matchMedia', vi.fn().mockReturnValue(mql));
+    const { factory } = makeMockUPlotFactory();
+    const fetchFn = vi.fn(async () => ({ ok: true, status: 200 }));
+    render(
+      <MonitorPage sessionId="s1" eventSourceFactory={fakeEventSourceFactory} fetchFn={fetchFn} uPlotFactory={factory} />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Encender/Apagar' }));
+    // panel cerrado por defecto
+    const therapyArea = screen.getByTestId('therapy-area');
+    expect(therapyArea).toHaveAttribute('data-open', 'false');
+    expect(screen.queryByRole('tabpanel')).not.toBeInTheDocument();
+
+    // sin panel abierto no se fuerza la franja de terapia (solo acciones rápidas)
+    expect(therapyArea.style.minHeight).toBe('0px');
   });
 });

@@ -6,11 +6,11 @@ TBD - created by archiving change ui-chassis. Update Purpose after archive.
 ## Requirements
 
 ### Requirement: Equipment composition
-The UI SHALL fill the entire viewport by default, keeping the D30 composition (a touchscreen area and a physical-button area) without a fixed 4:3 letterboxed frame. In landscape orientation the touchscreen SHALL sit on the left and the button panel on the right; in portrait orientation the button panel SHALL dock to the bottom and the touchscreen above. Both areas SHALL scale with the viewport (relative units / `clamp`) with no fixed pixel sizes that overflow.
+La composición SHALL replicar el equipo real: **carcasa/bisel** alrededor de la pantalla táctil (~75 %) con la **columna de botonería física** (~25 %) a la derecha. La UI SHALL llenar todo el viewport sin letterboxing ni scroll. En apaisado, la pantalla táctil va a la izquierda y la botonería a la derecha; en vertical, la botonería se acopla abajo. Cuando el **panel de terapia** está abierto, SHALL ocupar la franja inferior (~40 % de la pantalla) y las trazas SHALL reducirse proporcionalmente (nunca a altura 0).
 
 #### Scenario: Split layout
 - **WHEN** se monta la ruta `/`
-- **THEN** el chasis contiene un área de pantalla táctil (~75% en apaisado) y una columna de botonería física (~25%), con el cuerpo y el bezel alrededor (composición D30, ahora a pantalla completa)
+- **THEN** el chasis contiene un área de pantalla táctil (~75% en apaisado) y una columna de botonería física (~25%), con el cuerpo y el bezel alrededor (composición D30, a pantalla completa)
 
 #### Scenario: Llena la pantalla en apaisado
 - **WHEN** el viewport es apaisado
@@ -20,16 +20,20 @@ The UI SHALL fill the entire viewport by default, keeping the D30 composition (a
 - **WHEN** el viewport es vertical
 - **THEN** el chasis ocupa todo el viewport con la botonería abajo y la pantalla táctil arriba, sin scroll
 
+#### Scenario: Panel de terapia ocupa su franja
+- **WHEN** el usuario abre el panel de terapia (`Función Desfib/Marcap`)
+- **THEN** el panel mide una altura > 0 (franja inferior ~40 %), con su contenido visible, y las trazas se reducen para ceder el espacio
+
 #### Scenario: Sin desbordes por tamaño fijo
 - **WHEN** el viewport cambia de tamaño o se rota el dispositivo
 - **THEN** los elementos se reescalan sin desbordar el viewport
 
 ### Requirement: Device branding
-The chassis SHALL show the `mindray` wordmark at the top-left and the `BeneHeart D30` label at the top-right.
+La marca del equipo (`mindray` a la izquierda, `BeneHeart D30` a la derecha) SHALL mostrarse **sobre el bisel/carcasa**, no como barra dentro de la pantalla.
 
 #### Scenario: Branding visible
-- **WHEN** el equipo está renderizado
-- **THEN** son visibles el texto `mindray` (arriba-izquierda) y `BeneHeart D30` (arriba-derecha)
+- **WHEN** el chasis está montado
+- **THEN** `mindray` (arriba-izquierda) y `BeneHeart D30` (arriba-derecha) aparecen sobre el bisel (marco) del dispositivo
 
 ### Requirement: Power state
 The monitor SHALL start powered off and SHALL toggle to a powered-on state, and back, when the physical Power button is pressed.
@@ -43,11 +47,15 @@ The monitor SHALL start powered off and SHALL toggle to a powered-on state, and 
 - **THEN** el equipo pasa a apagado y la pantalla táctil queda en negro sin la barra de estado
 
 ### Requirement: Top status bar
-While the device is powered on, the chassis SHALL always display a top status bar containing the patient profile, the resuscitation timer, the signal source and gain, a central alert area, and the clock.
+La barra de estado SHALL replicar la del equipo: perfil de paciente, **temporizador de reanimación** destacado, **banner central** (alerta crítica en rojo cuando proceda, con icono de silencio) y batería/reloj a la derecha.
 
 #### Scenario: Status bar always visible
-- **WHEN** el equipo está encendido, en cualquier modo de terapia
-- **THEN** la barra de estado superior está visible con perfil de paciente, temporizador, fuente de señal/gain, área de alerta y reloj
+- **WHEN** el equipo está encendido
+- **THEN** la barra superior muestra perfil, temporizador, banner central y batería/reloj
+
+#### Scenario: Critical alert
+- **WHEN** hay una alerta crítica activa
+- **THEN** el banner central se muestra en rojo con el icono de silencio
 
 ### Requirement: Resuscitation timer
 The resuscitation timer SHALL start at `00:00` when the device is powered on and SHALL increment while the device stays on, in `mm:ss` format.
@@ -111,19 +119,27 @@ The Charge button SHALL display a charging/ready state and the Shock button SHAL
 - **THEN** el botón Shock parpadea y el botón Charge muestra el estado de carga
 
 ### Requirement: Therapy mode tabs
-The bottom therapy area SHALL present three tabs `DEA`, `Manual` and `Marcap`, selectable, and SHALL be closable via an `X` control that hides the therapy panel. **Extended**: each tab now renders its functional panel (not placeholder).
+El panel de terapia SHALL mostrar sus **pestañas** (DEA/Manual/Marcap, cerrables con `×`) y el **contenido fiel** del modo activo, sobre un panel azul inset con cabecera.
 
 #### Scenario: Switch tab
-- **WHEN** el usuario selecciona la pestaña `Manual`
-- **THEN** `Manual` queda activa y las demás inactivas
+- **WHEN** el usuario pulsa una pestaña
+- **THEN** el contenido cambia al modo seleccionado
 
 #### Scenario: Close panel
-- **WHEN** el usuario pulsa la `X` del panel de terapia
-- **THEN** el panel de terapia se oculta y puede reabrirse con `Función Desfib/Marcap`
+- **WHEN** el usuario pulsa `×`
+- **THEN** el panel de terapia se oculta y las trazas recuperan su espacio
 
 #### Scenario: DEA panel renders
-- **WHEN** pestaña `DEA` seleccionada
-- **THEN** `DeaPanel` montado con gráfico, estados, contador, barra RCP
+- **WHEN** el modo es DEA
+- **THEN** se muestran el diagrama de colocación de parches, el prompt guiado, el contador energía/desc y la barra de fármacos
+
+#### Scenario: Manual panel renders
+- **WHEN** el modo es Manual
+- **THEN** se muestran el medidor de CPM, el ciclo RCP, el selector de energía con −/+, la impedancia y el toggle «Activar sinc.»
+
+#### Scenario: Pacer panel renders
+- **WHEN** el modo es Marcap
+- **THEN** se muestran el selector Modo fijo/demanda, la frecuencia (ppm) y la salida (mA) con −/+
 
 ### Requirement: Quick actions
 The chassis SHALL show the bottom quick actions `Rest. alarma`, `Congelar`, `Registro Rescate`, `Imprimir`, `Menú princip` and `Función Desfib/Marcap`.
@@ -133,7 +149,7 @@ The chassis SHALL show the bottom quick actions `Rest. alarma`, `Congelar`, `Reg
 - **THEN** las seis acciones rápidas son visibles y etiquetadas en español
 
 ### Requirement: Waveform placeholders
-The monitoring area SHALL render three labelled `<canvas>` regions — ECG, SpO2/Plet and Resp — that draw the real real-time traces from the room wave buffer and show their numeric vitals.
+The monitoring area SHALL render three labelled `<canvas>` regions — ECG, SpO2/Plet and Resp — that draw the real real-time traces from the room wave buffer and show their numeric vitals. La vista SHALL mostrar las trazas con **eje temporal común**, una **columna izquierda de etiquetas y numéricos** (fuente/ganancia, `ECG ppm`, `Plet %`, `Resp rpm`) y los **límites/barras de alarma** en el borde derecho, sobre fondo casi negro.
 
 #### Scenario: Canvases reserved
 - **WHEN** el equipo está encendido en la vista base
@@ -263,11 +279,19 @@ El chasis SHALL be usable on touch devices: interactive controls SHALL be at lea
 - **THEN** el contenido respeta `safe-area-inset-*` y no queda oculto
 
 ### Requirement: Optional replica mode
-The chassis SHALL offer an optional "replica" mode that restores the faithful centered 4:3 device frame; it SHALL be off by default (full-screen is the default).
+The chassis SHALL offer an optional "replica" mode that restores the faithful centered device frame and hides the app affordances that do not exist on the real device (instructor link/pill, fullscreen control); it SHALL be off by default (full-screen is the default).
 
 #### Scenario: Réplica opcional
 - **WHEN** el usuario activa el modo réplica
-- **THEN** el chasis vuelve al encuadre 4:3 centrado y fiel, y puede desactivarlo para volver a full-screen
+- **THEN** el chasis vuelve al encuadre fiel y puede desactivarlo para volver a full-screen
+
+#### Scenario: Replica hides app affordances
+- **WHEN** el modo réplica está activado
+- **THEN** no se muestran la pill de instructor ni el botón de pantalla completa, y la marca va sobre el bisel
+
+#### Scenario: App affordances available outside replica
+- **WHEN** el modo réplica está desactivado
+- **THEN** las afordancias de app (instructor, fullscreen) vuelven a ser accesibles
 
 ### Requirement: Geometric tokens single source
 Las dimensiones geométricas de los componentes del chasis y paneles SHALL provenir de `tokens.ts` (`layout`/`responsive`), sin literales absolutos (`maxWidth`/`minWidth`/`width`/`height`/`minHeight`) incrustados en el JSX.

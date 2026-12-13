@@ -1,7 +1,9 @@
+import type { CSSProperties } from 'react';
+
 import type { ManualStateView } from '../../generated/ManualStateView';
 import type { Accessory } from '../../generated/Accessory';
 import { colors, layout, radii, spacing, typography } from '../../theme/tokens';
-import { ENERGY_STEPS } from '../PhysicalPanel/energySteps';
+import { ENERGY_VALUES, stepEnergy } from './energyLadder';
 
 export interface ManualPanelProps {
   /** Estado manual actual. */
@@ -21,8 +23,6 @@ export interface ManualPanelProps {
   /** Callback al pulsar Shock. */
   onShock?: () => void;
 }
-
-export const ENERGY_VALUES: readonly number[] = ENERGY_STEPS;
 
 function formatTime(totalSeconds: number): string {
   const clamped = Math.max(0, Math.floor(totalSeconds));
@@ -54,105 +54,142 @@ export function ManualPanel({
   const charged = chargeState === 'charged';
 
   return (
-    <div data-testid="manual-panel" style={{ display: 'flex', flexDirection: 'column', gap: spacing.md }}>
-      <div style={{ display: 'flex', gap: spacing.lg, alignItems: 'flex-start' }}>
-        <CpmGauge cpm={cpm} />
-        <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.sm }}>
-          <div>
-            <div style={{ fontSize: typography.fontSize.sm, color: colors.textMuted }}>Ciclo RCP</div>
+    <div data-testid="manual-panel" style={{ display: 'flex', flexDirection: 'column', gap: spacing.sm }}>
+      <div style={{ display: 'flex', gap: spacing.lg, alignItems: 'flex-start', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.xs, alignItems: 'center' }}>
+          <CpmGauge cpm={cpm} />
+          <div style={{ textAlign: 'center' }}>
+            <div style={{ fontSize: typography.fontSize.sm, color: colors.textMuted }}>Inic. temp.</div>
             <div
               data-testid="manual-cycle-timer"
-              style={{ fontSize: typography.fontSize.display, fontWeight: typography.fontWeight.bold, color: colors.textPrimary }}
+              style={{ fontSize: typography.fontSize.xl, fontWeight: typography.fontWeight.bold, color: colors.textPrimary }}
             >
               {formatTime(cycleSecondsRemaining)}
             </div>
           </div>
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.sm, minWidth: 0, flex: '1 1 220px' }}>
           <div>
-            <div style={{ fontSize: typography.fontSize.sm, color: colors.textMuted }}>Impedancia</div>
-            <div data-testid="manual-impedance" style={{ fontSize: typography.fontSize.lg, fontWeight: typography.fontWeight.bold, color: colors.textPrimary }}>
-              {impedanceOhm} Ω
+            <div style={{ fontSize: typography.fontSize.sm, color: colors.textMuted }}>Selecc energía (J)</div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap', marginTop: spacing.xs }}>
+              <button
+                type="button"
+                aria-label="Bajar energía"
+                data-testid="manual-energy-down"
+                onClick={() => onSetEnergy?.(stepEnergy(energyJ, -1))}
+                style={stepBtnStyle()}
+              >
+                −
+              </button>
+              <span data-testid="therapy-energy" style={{ minWidth: layout.manualEnergyValueMinWidth, textAlign: 'center' }}>
+                <span
+                  data-testid="manual-energy-value"
+                  style={{
+                    fontSize: typography.fontSize.display,
+                    fontWeight: typography.fontWeight.bold,
+                    color: colors.textPrimary,
+                    lineHeight: 1,
+                  }}
+                >
+                  {energyJ} J
+                </span>
+              </span>
+              <button
+                type="button"
+                aria-label="Subir energía"
+                data-testid="manual-energy-up"
+                onClick={() => onSetEnergy?.(stepEnergy(energyJ, 1))}
+                style={stepBtnStyle()}
+              >
+                +
+              </button>
+              <button
+                type="button"
+                aria-label="Charge Manual"
+                data-testid="manual-charge-button"
+                data-charge-state={chargeState}
+                onClick={onCharge}
+                style={{
+                  backgroundColor: colors.charge,
+                  color: colors.chargeTextDark,
+                  border: 'none',
+                  borderRadius: radii.sm,
+                  padding: `${spacing.sm}px ${spacing.lg}px`,
+                  fontFamily: typography.fontFamily,
+                  fontSize: typography.fontSize.base,
+                  fontWeight: typography.fontWeight.bold,
+                  cursor: 'pointer',
+                }}
+              >
+                {charging ? 'Cargando…' : charged || armed ? 'Cargado' : 'Carga'}
+              </button>
+            </div>
+            <select
+              data-testid="manual-energy-select"
+              aria-label="Selección de energía"
+              value={energyJ}
+              onChange={(e) => onSetEnergy?.(Number(e.target.value))}
+              style={{
+                marginTop: spacing.xs,
+                backgroundColor: colors.therapyPanel,
+                color: colors.buttonText,
+                borderRadius: radii.sm,
+                padding: `${spacing.xs}px ${spacing.sm}px`,
+                fontFamily: typography.fontFamily,
+                fontSize: typography.fontSize.sm,
+              }}
+            >
+              {ENERGY_VALUES.map((v) => (
+                <option key={v} value={v}>
+                  {v} J
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div style={{ display: 'flex', gap: spacing.lg, alignItems: 'flex-end', flexWrap: 'wrap' }}>
+            <div>
+              <div style={{ fontSize: typography.fontSize.sm, color: colors.textMuted }}>Impedancia</div>
+              <div
+                data-testid="manual-impedance"
+                style={{ fontSize: typography.fontSize.lg, fontWeight: typography.fontWeight.bold, color: colors.textPrimary }}
+              >
+                {impedanceOhm} Ω
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', gap: spacing.sm, alignItems: 'center', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={sync}
+                aria-label="Sincronizar cardioversión"
+                data-testid="manual-sync-toggle"
+                onClick={() => onSetSync?.(!sync)}
+                style={{
+                  backgroundColor: sync ? colors.success : colors.therapyPanel,
+                  color: sync ? colors.screenBackground : colors.buttonText,
+                  border: 'none',
+                  borderRadius: radii.sm,
+                  padding: `${spacing.sm}px ${spacing.md}px`,
+                  fontFamily: typography.fontFamily,
+                  fontSize: typography.fontSize.base,
+                  fontWeight: typography.fontWeight.semibold,
+                  cursor: 'pointer',
+                }}
+              >
+                {sync ? 'Sync ON' : 'Activar sinc.'}
+              </button>
+              <span data-testid="manual-sync-state" style={{ color: colors.textMuted, fontSize: typography.fontSize.base }}>
+                {sync ? 'Sincronizado' : 'No sincronizado'}
+              </span>
             </div>
           </div>
         </div>
       </div>
 
-      <div>
-        <div style={{ fontSize: typography.fontSize.sm, color: colors.textMuted }}>Selecc energía</div>
-        <select
-          data-testid="manual-energy-select"
-          aria-label="Selección de energía"
-          value={energyJ}
-          onChange={(e) => onSetEnergy?.(Number(e.target.value))}
-          style={{
-            backgroundColor: colors.therapyPanel,
-            color: colors.buttonText,
-            borderRadius: radii.sm,
-            padding: spacing.sm,
-            fontFamily: typography.fontFamily,
-            fontSize: typography.fontSize.base,
-          }}
-        >
-          {ENERGY_VALUES.map((v) => (
-            <option key={v} value={v}>
-              {v} J
-            </option>
-          ))}
-        </select>
-        <span data-testid="therapy-energy" style={{ marginLeft: spacing.sm }}>
-          <span data-testid="manual-energy-value" style={{ fontSize: typography.fontSize.lg, fontWeight: typography.fontWeight.bold, color: colors.textPrimary }}>
-            {energyJ} J
-          </span>
-        </span>
-      </div>
-
-      <div style={{ display: 'flex', gap: spacing.sm, alignItems: 'center' }}>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={sync}
-          aria-label="Sincronizar cardioversión"
-          data-testid="manual-sync-toggle"
-          onClick={() => onSetSync?.(!sync)}
-          style={{
-            backgroundColor: sync ? colors.success : colors.therapyPanel,
-            color: sync ? colors.screenBackground : colors.buttonText,
-            border: 'none',
-            borderRadius: radii.sm,
-            padding: `${spacing.sm}px ${spacing.md}px`,
-            fontFamily: typography.fontFamily,
-            fontSize: typography.fontSize.base,
-            fontWeight: typography.fontWeight.semibold,
-            cursor: 'pointer',
-          }}
-        >
-          Sync {sync ? 'ON' : 'OFF'}
-        </button>
-        <span data-testid="manual-sync-state" style={{ color: colors.textMuted, fontSize: typography.fontSize.base }}>
-          {sync ? 'Sincronizado' : 'No sincronizado'}
-        </span>
-      </div>
-
-      <div style={{ display: 'flex', gap: spacing.sm }}>
-        <button
-          type="button"
-          aria-label="Charge Manual"
-          data-testid="manual-charge-button"
-          data-charge-state={chargeState}
-          onClick={onCharge}
-          style={{
-            backgroundColor: colors.charge,
-            color: colors.bodyCharcoal,
-            border: 'none',
-            borderRadius: radii.sm,
-            padding: `${spacing.sm}px ${spacing.lg}px`,
-            fontFamily: typography.fontFamily,
-            fontSize: typography.fontSize.base,
-            fontWeight: typography.fontWeight.bold,
-            cursor: 'pointer',
-          }}
-        >
-          {charging ? 'Cargando…' : charged || armed ? 'Cargado' : 'Charge'}
-        </button>
+      <div style={{ display: 'flex', gap: spacing.sm, alignItems: 'center', flexWrap: 'wrap' }}>
         <button
           type="button"
           aria-label="Shock Manual"
@@ -176,27 +213,40 @@ export function ManualPanel({
         >
           ⚡ Shock
         </button>
+        {(charged || armed) ? (
+          <div data-testid="manual-ready" style={{ color: colors.success, fontWeight: typography.fontWeight.bold, fontSize: typography.fontSize.base }}>
+            LISTO
+          </div>
+        ) : null}
+        {pendingSyncedShock ? (
+          <div data-testid="manual-pending-synced" style={{ color: colors.alarmYellow, fontSize: typography.fontSize.sm, fontWeight: typography.fontWeight.bold }}>
+            Descarga sincronizada pendiente (próxima onda R)
+          </div>
+        ) : null}
+        {paddlesRule ? (
+          <div data-testid="manual-paddles-warning" style={{ color: colors.alarmYellow, fontSize: typography.fontSize.sm }}>
+            Shock solo con palas (ambos botones)
+          </div>
+        ) : null}
       </div>
-
-      {pendingSyncedShock ? (
-        <div data-testid="manual-pending-synced" style={{ color: colors.alarmYellow, fontSize: typography.fontSize.sm, fontWeight: typography.fontWeight.bold }}>
-          Descarga sincronizada pendiente (próxima onda R)
-        </div>
-      ) : null}
-
-      {paddlesRule ? (
-        <div data-testid="manual-paddles-warning" style={{ color: colors.alarmYellow, fontSize: typography.fontSize.sm }}>
-          Shock solo con palas (ambos botones)
-        </div>
-      ) : null}
-
-      {(charged || armed) ? (
-        <div data-testid="manual-ready" style={{ color: colors.success, fontWeight: typography.fontWeight.bold, fontSize: typography.fontSize.base }}>
-          LISTO
-        </div>
-      ) : null}
     </div>
   );
+}
+
+function stepBtnStyle(): CSSProperties {
+  return {
+    backgroundColor: colors.therapyPanel,
+    color: colors.buttonText,
+    border: `1px solid ${colors.controlBorder}`,
+    borderRadius: radii.sm,
+    minWidth: layout.stepperMinSize,
+    minHeight: layout.stepperMinSize,
+    padding: `${spacing.xs}px ${spacing.sm}px`,
+    fontFamily: typography.fontFamily,
+    fontSize: typography.fontSize.lg,
+    fontWeight: typography.fontWeight.bold,
+    cursor: 'pointer',
+  };
 }
 
 function CpmGauge({ cpm }: { cpm: number }) {
@@ -216,8 +266,8 @@ function CpmGauge({ cpm }: { cpm: number }) {
         {clamped > 0 ? (
           <path d={arc} fill="none" stroke={inTarget ? colors.success : colors.ecg} strokeWidth={layout.gaugeStrokeWidth} strokeLinecap="round" />
         ) : null}
-        <text x="70" y="62" textAnchor="middle" fontSize={layout.gaugeLabelFontSize} fontWeight="bold" fill={colors.textPrimary} fontFamily={typography.fontFamily}>{cpm}</text>
-        <text x="70" y="78" textAnchor="middle" fontSize={layout.gaugeUnitFontSize} fill={colors.textMuted} fontFamily={typography.fontFamily}>cpm</text>
+        <text x="70" y="58" textAnchor="middle" fontSize={layout.gaugeLabelFontSize} fontWeight="bold" fill={colors.textPrimary} fontFamily={typography.fontFamily}>{cpm}</text>
+        <text x="70" y="74" textAnchor="middle" fontSize={layout.gaugeUnitFontSize} fill={colors.textMuted} fontFamily={typography.fontFamily}>Val. cpm</text>
       </svg>
       <div style={{ fontSize: typography.fontSize.xs, color: colors.textMuted }}>0 – 150 cpm · objetivo 100–120</div>
     </div>

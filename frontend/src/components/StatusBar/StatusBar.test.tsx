@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { colors } from '../../theme/tokens';
 import { SignalSource } from './SignalSource';
 import { StatusBar } from './StatusBar';
 import { StatusClock } from './StatusClock';
@@ -60,6 +61,27 @@ describe('StatusBar (bloque 4)', () => {
     const critical = screen.getByTestId('alert-banner');
     expect(critical).toHaveTextContent('Alarm desac');
     expect(critical).toHaveAttribute('data-alert', 'critical');
+  });
+
+  it('(c) banner central: neutro sin alerta (sin «Monitorización») y rojo crítico con icono mute', () => {
+    const { rerender } = render(<StatusBar poweredOn />);
+
+    const neutral = screen.getByTestId('alert-banner');
+    expect(neutral).toHaveAttribute('data-alert', 'neutral');
+    expect(neutral).not.toHaveTextContent('Monitorización');
+    expect(neutral).toHaveStyle({ backgroundColor: colors.bannerInfoBg });
+    expect(screen.queryByTestId('alert-mute-icon')).not.toBeInTheDocument();
+    expect(screen.getByTestId('resuscitation-timer')).toHaveStyle({
+      backgroundColor: colors.screenOff,
+      fontSize: '32px',
+    });
+
+    rerender(<StatusBar poweredOn alert={{ message: 'FC alta', critical: true }} />);
+    const critical = screen.getByTestId('alert-banner');
+    expect(critical).toHaveAttribute('data-alert', 'critical');
+    expect(critical).toHaveTextContent('FC alta');
+    expect(critical).toHaveStyle({ backgroundColor: colors.bannerCriticalBg });
+    expect(screen.getByTestId('alert-mute-icon')).toBeInTheDocument();
   });
 
   it('el reloj avanza', () => {

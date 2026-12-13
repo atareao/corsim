@@ -22,7 +22,7 @@ describe('WaveformCanvas', () => {
     const canvas = screen.getByTestId('waveform-ecg');
     expect(canvas.tagName).toBe('CANVAS');
     expect(canvas).toHaveAttribute('aria-label', 'ECG');
-    // Label now comes from VitalNumber: "HR" for ECG channel
+    // Label comes from the built-in numeric overlay: "HR" for ECG channel
     expect(screen.getByText('HR')).toBeInTheDocument();
     expect(screen.getByText('--')).toBeInTheDocument();
     expect(screen.getByText('ppm')).toBeInTheDocument();
@@ -43,19 +43,19 @@ describe('WaveformCanvas', () => {
     );
 
     const spo2Row = screen.getByTestId('waveform-row-pleth');
-    // Label now comes from VitalNumber: "SpO2" for pleth channel
-    expect(within(spo2Row).getByText('SpO2')).toBeInTheDocument();
+    // Etiqueta de canal fiel al equipo (Plet).
+    expect(within(spo2Row).getByText('Plet')).toBeInTheDocument();
     expect(within(spo2Row).getByText('--')).toBeInTheDocument();
     expect(within(spo2Row).getByText('%')).toBeInTheDocument();
     expect(screen.getByTestId('waveform-pleth')).toHaveAttribute('aria-label', 'Plet');
 
-    rerender(<WaveformCanvas channel="resp" label="Resp" unit="rpm" placeholder="--" uPlotFactory={factory} />);
+    rerender(<WaveformCanvas channel="resp" label="Resp Autom II" unit="rpm" placeholder="--" uPlotFactory={factory} />);
 
     const respRow = screen.getByTestId('waveform-row-resp');
-    expect(within(respRow).getByText('Resp')).toBeInTheDocument();
+    expect(within(respRow).getByText('Resp Autom II')).toBeInTheDocument();
     expect(within(respRow).getByText('--')).toBeInTheDocument();
     expect(within(respRow).getByText('rpm')).toBeInTheDocument();
-    expect(screen.getByTestId('waveform-resp')).toHaveAttribute('aria-label', 'Resp');
+    expect(screen.getByTestId('waveform-resp')).toHaveAttribute('aria-label', 'Resp Autom II');
   });
 
   it('dibuja ECG (verde) desde el buffer con uPlot inyectado y sin SVG', () => {
@@ -213,6 +213,57 @@ describe('WaveformCanvas', () => {
     expect(lastSetData(instances[0])?.[1]).toEqual([0.3, 0.4]);
     expect(container.querySelector('svg')).toBeNull();
     resetFakeEventSources();
+  });
+});
+
+describe('WaveformCanvas P2 — columna izquierda, límites y etiquetas del equipo', () => {
+  afterEach(() => cleanup());
+
+  it('(a) renderiza HR/ppm, Plet/% y Resp Autom II/rpm junto a sus numéricos', () => {
+    const { factory } = makeMockUPlotFactory();
+    render(
+      <>
+        <WaveformCanvas channel="ecg" label="ECG" unit="ppm" limits="120/50" vitalValue={72} gain="1 mV" signalSource="Elect" uPlotFactory={factory} />
+        <WaveformCanvas channel="pleth" label="Plet" unit="%" limits="100/90" vitalValue={98} gain="x2" signalSource="Parche" uPlotFactory={factory} />
+        <WaveformCanvas channel="resp" label="Resp Autom II" unit="rpm" limits="30/8" vitalValue={16} gain="x2" signalSource="Elect" uPlotFactory={factory} />
+      </>,
+    );
+
+    const ecgRow = screen.getByTestId('waveform-row-ecg');
+    expect(within(ecgRow).getByText('HR')).toBeInTheDocument();
+    expect(within(ecgRow).getByTestId('vital-hr-value')).toHaveTextContent('72');
+    expect(within(ecgRow).getByText('ppm')).toBeInTheDocument();
+
+    const plethRow = screen.getByTestId('waveform-row-pleth');
+    expect(within(plethRow).getByText('Plet')).toBeInTheDocument();
+    expect(within(plethRow).getByTestId('vital-spo2-value')).toHaveTextContent('98');
+    expect(within(plethRow).getByText('%')).toBeInTheDocument();
+
+    const respRow = screen.getByTestId('waveform-row-resp');
+    expect(within(respRow).getByText('Resp Autom II')).toBeInTheDocument();
+    expect(within(respRow).getByTestId('vital-resp-value')).toHaveTextContent('16');
+    expect(within(respRow).getByText('rpm')).toBeInTheDocument();
+  });
+
+  it('(b) existe un indicador de límites de alarma por canal en el borde derecho', () => {
+    const { factory } = makeMockUPlotFactory();
+    render(
+      <>
+        <WaveformCanvas channel="ecg" label="ECG" unit="ppm" limits="120/50" vitalValue={72} uPlotFactory={factory} />
+        <WaveformCanvas channel="pleth" label="Plet" unit="%" limits="100/90" vitalValue={98} uPlotFactory={factory} />
+        <WaveformCanvas channel="resp" label="Resp Autom II" unit="rpm" limits="30/8" vitalValue={16} uPlotFactory={factory} />
+      </>,
+    );
+
+    for (const [channel, high, low] of [
+      ['ecg', '120', '50'],
+      ['pleth', '100', '90'],
+      ['resp', '30', '8'],
+    ] as const) {
+      expect(screen.getByTestId(`alarm-limits-${channel}`)).toBeInTheDocument();
+      expect(screen.getByTestId(`alarm-limit-high-${channel}`)).toHaveTextContent(high);
+      expect(screen.getByTestId(`alarm-limit-low-${channel}`)).toHaveTextContent(low);
+    }
   });
 });
 

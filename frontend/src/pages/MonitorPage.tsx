@@ -9,6 +9,7 @@ import { colors, responsive, spacing, typography } from '../theme/tokens';
 import { SignalSource } from '../components/StatusBar/SignalSource';
 import { TherapyArea } from '../components/TherapyArea/TherapyArea';
 import { WaveformCanvas } from '../components/WaveformCanvas/WaveformCanvas';
+import type { AlarmSeverity } from '../components/WaveformCanvas/WaveformCanvas';
 import type { TherapyMode as UiTherapyMode } from '../components/TherapyTabs/therapyModes';
 import { useRoomState, useSendCommand, useWaves } from '../hooks/useRoom';
 import { useAlarms } from '../hooks/useAlarms';
@@ -21,6 +22,7 @@ import { useTherapy } from '../hooks/useTherapy';
 import type { EventSourceFactory } from '../hooks/useRoomStream';
 import type { UPlotFactory } from '../hooks/useUplot';
 import type { TherapyMode as ServerTherapyMode } from '../generated/TherapyMode';
+import type { AlarmLimits } from '../generated/AlarmLimits';
 
 export interface MonitorPageProps {
   /** Sesión SSE. Si se omite, se crea una sesión nueva en el backend (bootstrap). */
@@ -241,12 +243,17 @@ function MonitorScreen({ sessionId, uPlotFactory }: { sessionId: string; uPlotFa
   }, [cprActive]);
   const cpm = cprActive ? 110 : 0;
 
-  const hrAlarmSeverity = alarmSeverityForChannel(alarmView.alarmsByChannel, 'hr');
-  const spo2AlarmSeverity = alarmSeverityForChannel(alarmView.alarmsByChannel, 'spo2');
-  const respAlarmSeverity = alarmSeverityForChannel(alarmView.alarmsByChannel, 'resp');
+  const hrAlarmSeverity = alarmSeverityForChannel(alarmView.alarmsByChannel, 'hr', alarmView.limits);
+  const spo2AlarmSeverity = alarmSeverityForChannel(alarmView.alarmsByChannel, 'spo2', alarmView.limits);
+  const respAlarmSeverity = alarmSeverityForChannel(alarmView.alarmsByChannel, 'resp', alarmView.limits);
   const hrAlarmLabel = alarmLabelForChannel(alarmView.alarmsByChannel, 'hr');
   const spo2AlarmLabel = alarmLabelForChannel(alarmView.alarmsByChannel, 'spo2');
   const respAlarmLabel = alarmLabelForChannel(alarmView.alarmsByChannel, 'resp');
+  // Etiqueta de límites derivada de la MISMA fuente que la severidad
+  // (`alarmView.limits`, del servidor): nunca literales hardcodeados.
+  const hrAlarmLimitsLabel = alarmLimitsLabel(alarmView.limits, 'hr');
+  const spo2AlarmLimitsLabel = alarmLimitsLabel(alarmView.limits, 'spo2');
+  const respAlarmLimitsLabel = alarmLimitsLabel(alarmView.limits, 'resp');
 
   return (
     <Chassis
@@ -276,7 +283,13 @@ function MonitorScreen({ sessionId, uPlotFactory }: { sessionId: string; uPlotFa
                 minHeight: responsive.waveformsMinHeight,
                 overflow: 'hidden',
               }
-            : { display: 'contents' }
+            : {
+                display: 'flex',
+                flexDirection: 'column',
+                flex: '1 1 0',
+                minHeight: 0,
+                overflow: 'hidden',
+              }
         }
       >
         <div
@@ -300,19 +313,20 @@ function MonitorScreen({ sessionId, uPlotFactory }: { sessionId: string; uPlotFa
           pacerActive={pacerActive}
           alarmSeverity={hrAlarmSeverity}
           alarmLabel={hrAlarmLabel}
+          alarmLimits={hrAlarmLimitsLabel}
           uPlotFactory={uPlotFactory}
           rhythm={rhythm}
           poweredOn={poweredOn}
           gain={gain}
           signalSource={signalSource}
-          shrinkable={isPortrait}
+          shrinkable
         />
         <WaveformCanvas
           channel="pleth"
           label="Plet"
           unit="%"
-          limits="100/90"
-          numericLabel="SpO2"
+          limits={spo2AlarmLimitsLabel}
+          numericLabel="Plet"
           alarmSeverity={spo2AlarmSeverity}
           alarmLabel={spo2AlarmLabel}
           uPlotFactory={uPlotFactory}
@@ -321,14 +335,14 @@ function MonitorScreen({ sessionId, uPlotFactory }: { sessionId: string; uPlotFa
           signalSource={signalSource}
           poweredOn={poweredOn}
           rhythm={rhythm}
-          shrinkable={isPortrait}
+          shrinkable
         />
         <WaveformCanvas
           channel="resp"
-          label="Resp"
+          label="Resp Autom II"
           unit="rpm"
-          limits="30/8"
-          numericLabel="Resp"
+          limits={respAlarmLimitsLabel}
+          numericLabel="Resp Autom II"
           alarmSeverity={respAlarmSeverity}
           alarmLabel={respAlarmLabel}
           uPlotFactory={uPlotFactory}
@@ -337,7 +351,7 @@ function MonitorScreen({ sessionId, uPlotFactory }: { sessionId: string; uPlotFa
           signalSource={signalSource}
           poweredOn={poweredOn}
           rhythm={rhythm}
-          shrinkable={isPortrait}
+          shrinkable
         />
       </div>
       <TherapyArea
@@ -374,6 +388,7 @@ function EcgWaveRow(props: {
   pacerActive: boolean;
   alarmSeverity: 'none' | 'warning' | 'critical';
   alarmLabel: string | null;
+  alarmLimits: string;
   uPlotFactory?: UPlotFactory;
   rhythm: NonNullable<ReturnType<typeof useRoomState>['state']>['rhythm'];
   poweredOn: boolean;
@@ -388,7 +403,7 @@ function EcgWaveRow(props: {
       channel="ecg"
       label="ECG"
       unit="ppm"
-      limits="120/50"
+      limits={props.alarmLimits}
       numericLabel="ECG"
       placeholder={props.hrPpm !== undefined ? String(props.hrPpm) : '--'}
       samples={waves.ecg}
@@ -412,12 +427,25 @@ function EcgWaveRow(props: {
 
 type ChannelName = 'hr' | 'spo2' | 'resp';
 
-function alarmSeverityForChannel(channels: AlarmsByChannel, channel: ChannelName): 'none' | 'warning' | 'critical' {
+function alarmSeverityForChannel(channels: AlarmsByChannel, channel: ChannelName, limits: AlarmLimits | null): AlarmSeverity {
   const list = channels[channel];
   if (!list || list.length === 0) return 'none';
-  // Criticidad: si llegó como alarma activa del servidor y el hook la marca,
-  // la representamos como crítica (rojo) para el indicador de canal.
-  return 'critical';
+  const anyCritical = list.some((a) => {
+    if ('hr' in a) return limits ? a.hr.value > limits.hr[0] || a.hr.value < limits.hr[1] : a.hr.high;
+    if ('spo2' in a) return limits ? a.spo2.value > limits.spo2[0] || a.spo2.value < limits.spo2[1] : a.spo2.high;
+    return limits ? a.resp.value > limits.resp[0] || a.resp.value < limits.resp[1] : a.resp.high;
+  });
+  return anyCritical ? 'critical' : 'warning';
+}
+
+/**
+ * Etiqueta `alto/bajo` de un canal derivada de `AlarmLimits` del servidor
+ * (misma fuente que `alarmSeverityForChannel`). Sin límites aún: `--/--`.
+ */
+function alarmLimitsLabel(limits: AlarmLimits | null, channel: ChannelName): string {
+  if (!limits) return '--/--';
+  const [high, low] = limits[channel];
+  return `${high}/${low}`;
 }
 
 function alarmLabelForChannel(channels: AlarmsByChannel, channel: ChannelName): string | null {

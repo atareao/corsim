@@ -9,7 +9,6 @@ import type { WaveBuffer, WaveStore } from '../../hooks/useRoomStream';
 import type { UPlotAlignedData, UPlotFactory } from '../../hooks/useUplot';
 import { useUplot } from '../../hooks/useUplot';
 import { colors, layout, radii, spacing, typography } from '../../theme/tokens';
-import { VitalNumber } from '../VitalNumber/VitalNumber';
 import {
   CHANNEL_COLORS,
   CHANNEL_LABELS,
@@ -33,6 +32,7 @@ import {
 } from './waveformUtils';
 
 export type WaveformChannel = 'ecg' | 'pleth' | 'resp';
+export type AlarmSeverity = 'none' | 'warning' | 'critical';
 
 /** Ventana visible fija del trazado (~6 s; el spec admite 6–8 s). */
 export const WAVEFORM_WINDOW_SECONDS = 6;
@@ -62,7 +62,7 @@ export interface WaveformCanvasProps {
   /** Vertical: la fila puede encogerse (`min-height:0`) para ceder altura a la terapia. */
   shrinkable?: boolean;
   /** Severidad de alarma del canal (indicador visual + texto). */
-  alarmSeverity?: 'none' | 'warning' | 'critical';
+  alarmSeverity?: AlarmSeverity;
   /** Etiqueta accesible de la alarma (se muestra junto al numérico). */
   alarmLabel?: string | null;
   /** Límites de alarma diminutos bajo el numérico (p. ej. `120/50`). */
@@ -395,6 +395,26 @@ function TherapyWaveformCanvas({
           <span style={{ fontSize: layout.vitalLimitsFontSize, color, opacity: layout.opacitySoft }}>{limits}</span>
         ) : null}
       </div>
+      <div
+        data-testid={`alarm-limits-${channel}`}
+        aria-label={`Límites de alarma ${resolvedLabel}`}
+        style={{
+          width: 18,
+          flexShrink: 0,
+          alignSelf: 'stretch',
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: 'space-between',
+          alignItems: 'flex-end',
+          color,
+          fontSize: layout.vitalLimitsFontSize,
+          padding: '2px 0',
+        }}
+      >
+        <span data-testid={`alarm-limit-high-${channel}`} style={{ borderTop: `2px solid ${color}`, minWidth: 14, textAlign: 'right', lineHeight: 1.1 }}>{limits?.split('/')[0] ?? ''}</span>
+        <span style={{ opacity: layout.opacitySoft, fontSize: 8, lineHeight: 1 }}>▬</span>
+        <span data-testid={`alarm-limit-low-${channel}`} style={{ borderBottom: `2px solid ${color}`, minWidth: 14, textAlign: 'right', lineHeight: 1.1 }}>{limits?.split('/')[1] ?? ''}</span>
+      </div>
     </section>
   );
 }
@@ -436,7 +456,7 @@ function RealWaveformCanvas({
   const color = CHANNEL_COLORS[channel];
   const resolvedLabel = label ?? CHANNEL_LABELS[channel];
   const vitalChannel = CHANNEL_TO_VITAL[channel];
-  const vitalLabel = vitalChannel === 'hr' ? 'HR' : vitalChannel === 'spo2' ? 'SpO2' : 'Resp';
+  const vitalLabel = vitalChannel === 'hr' ? 'HR' : vitalChannel === 'spo2' ? 'Plet' : 'Resp Autom II';
 
   const store = useOptionalWaveStore() ?? EMPTY_WAVE_STORE;
   const storeWaves = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
@@ -480,18 +500,19 @@ function RealWaveformCanvas({
   const showPacing = pacerActive && countPacingSpikes(effectivePacingSpikes) > 0;
   const alarmColor = alarmSeverity === 'critical' ? colors.alarmCritical : alarmSeverity === 'warning' ? colors.alarmYellow : color;
   const alarmPrefix = alarmSeverity === 'critical' ? '▲ ' : alarmSeverity === 'warning' ? '△ ' : '';
-  const portraitMinHeight =
-    channel === 'ecg'
-      ? layout.waveformPortraitRowMinHeightEcg
-      : channel === 'pleth'
-        ? layout.waveformPortraitRowMinHeightPleth
-        : layout.waveformPortraitRowMinHeightResp;
   const portraitPlotMinHeight =
     channel === 'ecg'
       ? layout.waveformPortraitPlotMinHeightEcg
       : channel === 'pleth'
         ? layout.waveformPortraitPlotMinHeightPleth
         : layout.waveformPortraitPlotMinHeightResp;
+
+  const vitalTestId = `vital-${vitalChannel}`;
+  const isNullish = vitalValue === null || vitalValue === undefined || (vitalChannel === 'spo2' && vitalValue === 0);
+  const displayVital = isNullish ? '--' : String(vitalValue);
+  const isAlarmVisual = alarmSeverity !== 'none';
+  const vitalValueColor = alarmSeverity === 'critical' ? colors.alarmCritical : alarmSeverity === 'warning' ? colors.alarmYellow : color;
+  const [limitHigh, limitLow] = (limits ?? '').split('/');
 
   return (
     <section
@@ -501,26 +522,90 @@ function RealWaveformCanvas({
       data-sync={syncEnabled ? 'true' : 'false'}
       data-pacer-active={pacerActive ? 'true' : 'false'}
       data-alarm={alarmSeverity}
-      style={{ padding: `${spacing.sm}px ${spacing.md}px`, minHeight: shrinkable ? portraitMinHeight : undefined }}
+      style={{
+        padding: `${spacing.sm}px ${spacing.md}px`,
+        minHeight: shrinkable ? 0 : undefined,
+        flex: shrinkable ? '1 1 0px' : undefined,
+        display: 'flex',
+        gap: spacing.sm,
+        alignItems: 'stretch',
+        overflow: 'hidden',
+      }}
     >
       <div
         style={{
+          width: layout.vitalLabelWidth,
+          flexShrink: 0,
           display: 'flex',
-          alignItems: 'baseline',
-          justifyContent: 'space-between',
-          gap: spacing.sm,
+          flexDirection: 'column',
+          justifyContent: 'flex-start',
+          gap: layout.vitalLabelGap,
           color,
           fontFamily: typography.fontFamily,
         }}
       >
-        <VitalNumber
-          channel={vitalChannel}
-          value={vitalValue}
-          gain={gain}
-          signalSource={signalSource}
-        />
-        <span style={{ display: 'inline-flex', alignItems: 'baseline', gap: spacing.sm }}>
-          {numericLabel && numericLabel !== vitalLabel ? (
+        <div data-testid={`${vitalTestId}-label`} style={{ display: 'flex', flexDirection: 'column', fontSize: typography.fontSize.sm, color }}>
+          <span data-testid={`${vitalTestId}-label-text`} style={{ fontWeight: typography.fontWeight.bold }}>
+            {vitalLabel}
+          </span>
+          {gain ? (
+            <span data-testid={`${vitalTestId}-gain`} style={{ fontSize: typography.fontSize.xs, color: colors.textMuted }}>
+              {gain}
+            </span>
+          ) : null}
+          {signalSource ? (
+            <span data-testid={`${vitalTestId}-source`} style={{ fontSize: typography.fontSize.xs, color: colors.textMuted }}>
+              {signalSource}
+            </span>
+          ) : null}
+        </div>
+      </div>
+
+      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+        <div
+          ref={containerRef}
+          style={{
+            width: '100%',
+            height,
+            minHeight: shrinkable ? portraitPlotMinHeight : undefined,
+            backgroundColor: colors.screenBackground,
+            borderRadius: radii.sm,
+            overflow: 'hidden',
+            flex: shrinkable ? 1 : undefined,
+          }}
+        >
+          <canvas
+            data-testid={`waveform-${channel}`}
+            aria-label={resolvedLabel}
+            width={width}
+            height={height}
+            style={{
+              display: plot ? 'none' : 'block',
+              width: '100%',
+              height,
+              backgroundColor: colors.screenBackground,
+              borderRadius: radii.sm,
+            }}
+          />
+        </div>
+      </div>
+
+      <div
+        data-testid={vitalTestId}
+        role="status"
+        aria-live={isAlarmVisual ? 'assertive' : 'polite'}
+        aria-atomic="true"
+        style={{
+          width: layout.vitalNumericWidth,
+          flexShrink: 0,
+          display: 'flex',
+          alignItems: 'stretch',
+          gap: spacing.xs,
+          fontFamily: typography.fontFamily,
+        }}
+      >
+        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-end', justifyContent: 'center', color }}>
+          {numericLabel ? (
             <span style={{ fontSize: typography.fontSize.xs, fontWeight: typography.fontWeight.semibold, color }}>
               {numericLabel}
             </span>
@@ -534,35 +619,59 @@ function RealWaveformCanvas({
               {alarmPrefix}{alarmLabel}
             </span>
           ) : null}
-          {limits ? (
-            <span style={{ fontSize: layout.vitalLimitsFontSize, color, opacity: layout.opacitySoft }}>{limits}</span>
+          <span>
+            <span
+              data-testid={`${vitalTestId}-value`}
+              data-alarm={alarmSeverity}
+              style={{ fontSize: typography.fontSize.numeric, fontWeight: typography.fontWeight.bold, color: vitalValueColor, lineHeight: 1 }}
+            >
+              {displayVital}
+            </span>{' '}
+            <span data-testid={`${vitalTestId}-unit`} style={{ fontSize: typography.fontSize.xs, color: colors.textMuted }}>
+              {CHANNEL_UNITS[channel]}
+            </span>
+          </span>
+          {isAlarmVisual ? (
+            <span
+              style={{
+                position: 'absolute',
+                width: '1px',
+                height: '1px',
+                padding: 0,
+                margin: '-1px',
+                overflow: 'hidden',
+                clip: 'rect(0, 0, 0, 0)',
+                whiteSpace: 'nowrap',
+                border: 0,
+              }}
+            >
+              {`Alarma ${vitalLabel}: ${alarmLabel ?? 'fuera de rango'} ${displayVital} ${CHANNEL_UNITS[channel]}`}
+            </span>
           ) : null}
-        </span>
-      </div>
-      <div
-        ref={containerRef}
-        style={{
-          width: '100%',
-          height,
-          minHeight: shrinkable ? portraitPlotMinHeight : undefined,
-          backgroundColor: colors.screenBackground,
-          borderRadius: radii.sm,
-          overflow: 'hidden',
-        }}
-      >
-        <canvas
-          data-testid={`waveform-${channel}`}
-          aria-label={resolvedLabel}
-          width={width}
-          height={height}
+        </div>
+        <div
+          data-testid={`alarm-limits-${channel}`}
+          aria-label={`Límites de alarma ${vitalLabel}`}
           style={{
-            display: plot ? 'none' : 'block',
-            width: '100%',
-            height,
-            backgroundColor: colors.screenBackground,
-            borderRadius: radii.sm,
+            width: layout.alarmLimitsWidth,
+            flexShrink: 0,
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'space-between',
+            alignItems: 'flex-end',
+            color,
+            fontSize: layout.vitalLimitsFontSize,
+            padding: `${layout.alarmLimitsPaddingY}px 0`,
           }}
-        />
+        >
+          <span data-testid={`alarm-limit-high-${channel}`} style={{ borderTop: `2px solid ${color}`, minWidth: layout.alarmLimitMarkWidth, textAlign: 'right', lineHeight: 1.1 }}>
+            {limitHigh}
+          </span>
+          <span style={{ opacity: layout.opacitySoft, fontSize: layout.tickFontSize, lineHeight: 1 }}>▬</span>
+          <span data-testid={`alarm-limit-low-${channel}`} style={{ borderBottom: `2px solid ${color}`, minWidth: layout.alarmLimitMarkWidth, textAlign: 'right', lineHeight: 1.1 }}>
+            {limitLow}
+          </span>
+        </div>
       </div>
     </section>
   );
@@ -574,7 +683,7 @@ function RealWaveformCanvas({
  * - Modo terapia directo (`samples`/`createPlot` sin factoría de sala): trazo
  *   uPlot con overlay de marcas R/spikes y numérico de alarma propio.
  * - Modo sala (por defecto, o con `uPlotFactory`/`waves`): buffer de la sala
- *   vía `useUplot` + `VitalNumber`, conservando los indicadores de terapia
+ *   vía `useUplot` + numérico integrado, conservando los indicadores de terapia
  *   (atributos `data-rwave-count`/`data-pacing-count`/`data-sync`/`data-alarm`
  *   y `vital-alarm-*`) cuando llegan por props.
  */
