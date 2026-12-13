@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { Button, InputNumber } from 'antd';
 
 import type { Accessory } from '../../generated/Accessory';
@@ -46,6 +46,23 @@ export const IMPEDANCE_MIN = 0;
 export const IMPEDANCE_MAX = 300;
 
 /**
+ * Estilo de control sobre el fondo oscuro de las tarjetas (`therapyPanel`):
+ * el inactivo lleva fondo/borde/texto legibles y el activo destaca con el
+ * fondo primario de antd y texto claro. Todo vía tokens (sin literales).
+ */
+const CONTROL_BUTTON_STYLE_INACTIVE: CSSProperties = {
+  backgroundColor: colors.controlBg,
+  borderColor: colors.controlBorder,
+  color: colors.controlText,
+};
+
+const CONTROL_BUTTON_STYLE_ACTIVE: CSSProperties = {
+  backgroundColor: colors.controlBgActive,
+  borderColor: colors.controlBgActive,
+  color: colors.controlTextActive,
+};
+
+/**
  * Superficie de control del instructor: ritmo, accesorio, impedancia del
  * paciente y registro de eventos de rescate. Las opciones activas se derivan
  * del `state` recibido (no de estado local) y se marcan con
@@ -59,7 +76,13 @@ export function InstructorControls({ state: stateProp, logs: logsProp, sendComma
   const logs = logsProp ?? room?.logs ?? [];
   const sendCommand: SendCommand | undefined = sendProp ?? contextSend ?? undefined;
 
+  // Lectura viva: el backend solo serializa `manualState` en modo Manual.
   const currentImpedance = state?.manualState?.impedanceOhm ?? null;
+  // Último valor comandado con éxito: se muestra (con sufijo «(fijada)») cuando
+  // no hay lectura viva, en vez de «-- Ω».
+  const [lastCommandedImpedance, setLastCommandedImpedance] = useState<number | null>(null);
+  const displayedImpedance = currentImpedance ?? lastCommandedImpedance;
+  const isCommandedImpedanceOnly = currentImpedance === null && lastCommandedImpedance !== null;
   // Borrador de edición: se descarta automáticamente cuando el valor confirmado cambia.
   const [draft, setDraft] = useState<{ forOhm: number | null; value: number | null }>({
     forOhm: null,
@@ -71,10 +94,13 @@ export function InstructorControls({ state: stateProp, logs: logsProp, sendComma
   // se limpia al siguiente envío correcto.
   const [dispatchError, setDispatchError] = useState<string | null>(null);
 
-  const dispatch = (command: ClientCommand) => {
+  const dispatch = (command: ClientCommand, onSuccess?: () => void) => {
     if (!sendCommand) return;
     void sendCommand(command)
-      .then(() => setDispatchError(null))
+      .then(() => {
+        setDispatchError(null);
+        onSuccess?.();
+      })
       .catch((err: unknown) => {
         setDispatchError(err instanceof Error ? err.message : 'No se pudo enviar el comando');
       });
@@ -84,7 +110,8 @@ export function InstructorControls({ state: stateProp, logs: logsProp, sendComma
     if (!Number.isFinite(ohm) || ohm < IMPEDANCE_MIN || ohm > IMPEDANCE_MAX) {
       return;
     }
-    dispatch({ type: 'setImpedance', ohm: Math.round(ohm) });
+    const rounded = Math.round(ohm);
+    dispatch({ type: 'setImpedance', ohm: rounded }, () => setLastCommandedImpedance(rounded));
   };
 
   const sectionStyle = {
@@ -122,6 +149,7 @@ export function InstructorControls({ state: stateProp, logs: logsProp, sendComma
               <Button
                 key={option.value}
                 type={active ? 'primary' : 'default'}
+                style={active ? CONTROL_BUTTON_STYLE_ACTIVE : CONTROL_BUTTON_STYLE_INACTIVE}
                 aria-pressed={active}
                 data-active={active ? 'true' : 'false'}
                 data-testid={`rhythm-${option.value}`}
@@ -143,6 +171,7 @@ export function InstructorControls({ state: stateProp, logs: logsProp, sendComma
               <Button
                 key={accessory}
                 type={active ? 'primary' : 'default'}
+                style={active ? CONTROL_BUTTON_STYLE_ACTIVE : CONTROL_BUTTON_STYLE_INACTIVE}
                 aria-pressed={active}
                 data-active={active ? 'true' : 'false'}
                 data-testid={`accessory-${accessory}`}
@@ -160,7 +189,9 @@ export function InstructorControls({ state: stateProp, logs: logsProp, sendComma
         <p style={{ margin: 0, color: colors.textMuted, fontSize: typography.fontSize.sm }}>
           Valor actual:{' '}
           <span data-testid="impedance-current">
-            {currentImpedance !== null ? `${currentImpedance} Ω` : '-- Ω'}
+            {displayedImpedance !== null
+              ? `${displayedImpedance} Ω${isCommandedImpedanceOnly ? ' (fijada)' : ''}`
+              : '-- Ω'}
           </span>
         </p>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: spacing.sm, alignItems: 'center' }}>
@@ -168,12 +199,14 @@ export function InstructorControls({ state: stateProp, logs: logsProp, sendComma
             aria-label="Impedancia (Ω)"
             min={IMPEDANCE_MIN}
             max={IMPEDANCE_MAX}
-            value={impedanceInput ?? currentImpedance ?? undefined}
+            value={impedanceInput ?? displayedImpedance ?? undefined}
             onChange={(value) =>
               setDraft({ forOhm: currentImpedance, value: typeof value === 'number' ? value : null })
             }
           />
           <Button
+            type="default"
+            style={CONTROL_BUTTON_STYLE_INACTIVE}
             onClick={() => {
               if (impedanceInput !== null) {
                 handleSetImpedanceValue(impedanceInput);
@@ -185,9 +218,15 @@ export function InstructorControls({ state: stateProp, logs: logsProp, sendComma
           </Button>
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: spacing.sm }}>
-          <Button onClick={() => handleSetImpedanceValue(51)}>Normal (51)</Button>
-          <Button onClick={() => handleSetImpedanceValue(250)}>Mala (250)</Button>
-          <Button onClick={() => handleSetImpedanceValue(0)}>Circuito abierto (0)</Button>
+          <Button type="default" style={CONTROL_BUTTON_STYLE_INACTIVE} onClick={() => handleSetImpedanceValue(51)}>
+            Normal (51)
+          </Button>
+          <Button type="default" style={CONTROL_BUTTON_STYLE_INACTIVE} onClick={() => handleSetImpedanceValue(250)}>
+            Mala (250)
+          </Button>
+          <Button type="default" style={CONTROL_BUTTON_STYLE_INACTIVE} onClick={() => handleSetImpedanceValue(0)}>
+            Circuito abierto (0)
+          </Button>
         </div>
       </section>
 
@@ -199,6 +238,8 @@ export function InstructorControls({ state: stateProp, logs: logsProp, sendComma
           {RESCUE_EVENT_BUTTONS.map((button) => (
             <Button
               key={button.kind}
+              type="default"
+              style={CONTROL_BUTTON_STYLE_INACTIVE}
               onClick={() => dispatch({ type: 'logEvent', kind: button.kind })}
             >
               {button.label}

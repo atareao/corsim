@@ -3,7 +3,33 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { LogEntry } from '../../generated/LogEntry';
 import { makeFakeRoomState } from '../../test/fakeEventSource';
+import { colors } from '../../theme/tokens';
 import { InstructorControls } from './InstructorControls';
+
+/** Convierte un hex `#rrggbb` del token a `rgb(r,g,b)` (forma que devuelve jsdom). */
+function hexToRgb(hex: string): string {
+  const value = hex.replace('#', '');
+  const r = Number.parseInt(value.slice(0, 2), 16);
+  const g = Number.parseInt(value.slice(2, 4), 16);
+  const b = Number.parseInt(value.slice(4, 6), 16);
+  return `rgb(${r},${g},${b})`;
+}
+
+function normalizeStyle(value: string): string {
+  return value.replace(/\s+/g, '');
+}
+
+function expectControlStyle(button: HTMLElement, active: boolean): void {
+  expect(normalizeStyle(button.style.backgroundColor)).toBe(
+    normalizeStyle(hexToRgb(active ? colors.controlBgActive : colors.controlBg)),
+  );
+  expect(normalizeStyle(button.style.color)).toBe(
+    normalizeStyle(hexToRgb(active ? colors.controlTextActive : colors.controlText)),
+  );
+  if (!active) {
+    expect(normalizeStyle(button.style.borderColor)).toBe(normalizeStyle(hexToRgb(colors.controlBorder)));
+  }
+}
 
 describe('InstructorControls', () => {
   afterEach(() => {
@@ -107,6 +133,73 @@ describe('InstructorControls', () => {
     });
     // la UI sigue operable: los demás botones siguen presentes/clicables
     expect(screen.getByRole('button', { name: 'FV' })).toBeInTheDocument();
+  });
+
+  it('los botones usan los tokens de control sobre fondo oscuro: inactivo legible y activo destacado', () => {
+    expect(colors.controlBg).toBeDefined();
+    expect(colors.controlBgActive).toBeDefined();
+    expect(colors.controlBorder).toBeDefined();
+    expect(colors.controlText).toBeDefined();
+    expect(colors.controlTextActive).toBeDefined();
+
+    const sendCommand = vi.fn(async () => undefined);
+    const state = makeFakeRoomState({ rhythm: 'Fv', accessory: 'Elect' });
+    render(<InstructorControls state={state} logs={[]} sendCommand={sendCommand} />);
+
+    // Ritmo: activo destacado, inactivo legible.
+    expectControlStyle(screen.getByRole('button', { name: 'FV' }), true);
+    expectControlStyle(screen.getByRole('button', { name: 'TV' }), false);
+
+    // Accesorio: activo destacado, inactivo legible.
+    expectControlStyle(screen.getByRole('button', { name: 'Elect' }), true);
+    expectControlStyle(screen.getByRole('button', { name: 'Palas' }), false);
+
+    // Impedancia (atajos) y eventos: estilo inactivo de control.
+    expectControlStyle(screen.getByRole('button', { name: 'Mala (250)' }), false);
+    expectControlStyle(screen.getByRole('button', { name: 'Fijar impedancia' }), false);
+    expectControlStyle(screen.getByRole('button', { name: 'Adrenalina 1 mg' }), false);
+  });
+
+  it('tras fijar 250 sin manualState se muestra el último valor fijado con sufijo (fijada)', async () => {
+    const sendCommand = vi.fn(async () => undefined);
+    const state = makeFakeRoomState({ manualState: null });
+    render(<InstructorControls state={state} logs={[]} sendCommand={sendCommand} />);
+
+    expect(screen.getByTestId('impedance-current').textContent?.trim()).toBe('-- Ω');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Mala (250)' }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('impedance-current')).toHaveTextContent('250 Ω (fijada)');
+    });
+    expect(sendCommand).toHaveBeenCalledWith({ type: 'setImpedance', ohm: 250 });
+  });
+
+  it('con lectura viva en Manual se muestra el valor sin sufijo (fijada)', () => {
+    const sendCommand = vi.fn(async () => undefined);
+    const state = makeFakeRoomState({
+      manualState: { energyJ: 200, chargeState: 'idle', sync: false, impedanceOhm: 51 },
+    });
+    render(<InstructorControls state={state} logs={[]} sendCommand={sendCommand} />);
+
+    const current = screen.getByTestId('impedance-current');
+    expect(current.textContent?.trim()).toBe('51 Ω');
+    expect(current.textContent).not.toContain('fijada');
+  });
+
+  it('si fijar la impedancia falla no se recuerda el valor como fijado', async () => {
+    const sendCommand = vi.fn(async () => {
+      throw new Error('red caída');
+    });
+    const state = makeFakeRoomState({ manualState: null });
+    render(<InstructorControls state={state} logs={[]} sendCommand={sendCommand} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Mala (250)' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(/red caída/);
+    });
+    expect(screen.getByTestId('impedance-current').textContent?.trim()).toBe('-- Ω');
   });
 
   it('los demás eventos de rescate envían su kind exacto en inglés', () => {

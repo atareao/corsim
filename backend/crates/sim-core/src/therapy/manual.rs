@@ -122,7 +122,7 @@ impl ManualEngine {
     /// Valid range is 0..=300 (0 = open circuit / bad contact).
     /// Values outside this range are rejected without modifying state.
     pub fn set_impedance(&mut self, ohm: u16) -> Result<(), ImpedanceOutOfRange> {
-        if !(MIN_IMPEDANCE_OHM..=MAX_IMPEDANCE_OHM).contains(&ohm) {
+        if ohm > MAX_IMPEDANCE_OHM {
             return Err(ImpedanceOutOfRange { value: ohm });
         }
         self.state.impedance_ohm = ohm;
@@ -288,12 +288,6 @@ pub struct ImpedanceOutOfRange {
 impl std::fmt::Display for ImpedanceOutOfRange {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "impedance out of range: {}", self.value)
-    }
-}
-
-impl std::error::Error for ImpedanceOutOfRange {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        None
     }
 }
 

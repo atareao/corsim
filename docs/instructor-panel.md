@@ -52,6 +52,7 @@ Página `/instructor` que se une a la **misma sesión** que el monitor mediante 
 
 ## Follow-ups
 
-- La impedancia solo se refleja en el estado (`manualState.impedanceOhm`) cuando el monitor está en modo **Manual**; en otros modos el panel muestra `--`.
+- **Impedancia fuera de Manual:** `manualState.impedanceOhm` solo llega en modo Manual; el panel recuerda el último valor fijado y lo muestra con sufijo «(fijada)», o `--` si no hay ninguno.
+- **Contraste de botones:** los botones del panel usan tokens `colors.controlBg/controlBgActive/controlBorder/controlText/controlTextActive` (legibles sobre el fondo oscuro).
 - Los medicamentos usan `LogEvent` genérico (kinds conocidos en `store::EventKind`); no hay validación de dosis.
 - Observaciones de estilo del `@rust-reviewer` (redundancias en `ImpedanceOutOfRange::source()` / cota inferior de `u16`) — no bloqueantes.
