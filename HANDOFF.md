@@ -27,7 +27,8 @@ Fases 1–8 completadas. Fase 8 (panel de instructor) en `feature/instructor-pan
 
 ## Próximos pasos / follow-ups
 - Retargetear PRs #18 y #19 a `development` cuando se fusione la base.
-- Menores: contraste de botones antd sobre fondo oscuro; impedancia solo visible en modo Manual; literales geométricos residuales; instalación PWA/fullscreen real.
+- Menores: literales geométricos residuales; instalación PWA/fullscreen real.
+- Follow-ups Fase 8 (#21) **resueltos**: contraste de botones (tokens `colors.control*`), impedancia «(fijada)» fuera de Manual, limpieza backend. Change `instructor-panel-polish` archivado.
 
 ## Convenciones (no negociables)
 - SDD (OpenSpec) + TDD estricto con **evidencia RED** por requisito.
