@@ -4,7 +4,9 @@ import type { ReactNode } from 'react';
 import type { Accessory } from '../../generated/Accessory';
 import type { ChargeState } from '../../generated/ChargeState';
 import { useOptionalRoomState } from '../../hooks/useRoom';
-import { colors, effects, layout, radii, spacing, typography } from '../../theme/tokens';
+import type { Orientation } from '../../hooks/useOrientation';
+import { useOrientation } from '../../hooks/useOrientation';
+import { colors, effects, layout, radii, responsive, spacing, typography } from '../../theme/tokens';
 import { PhysicalPanel } from '../PhysicalPanel/PhysicalPanel';
 import type { StatusAlert } from '../StatusBar/StatusBar';
 import { StatusBar } from '../StatusBar/StatusBar';
@@ -20,6 +22,8 @@ export interface ChassisProps {
   onShock?: () => void;
   onAedSelect?: () => void;
   shockDisabled?: boolean;
+  /** Orientación forzada (tests/controles); si se omite se detecta vía `matchMedia`. */
+  orientation?: Orientation;
 }
 
 export function Chassis({
@@ -33,8 +37,13 @@ export function Chassis({
   onShock,
   onAedSelect,
   shockDisabled = false,
+  orientation: orientationProp,
 }: ChassisProps) {
   const [poweredOn, setPoweredOn] = useState(false);
+  const [replicaMode, setReplicaMode] = useState(false);
+  const detectedOrientation = useOrientation();
+  const orientation = orientationProp ?? detectedOrientation;
+  const isPortrait = orientation === 'portrait';
   const room = useOptionalRoomState();
 
   const source: Accessory = accessory ?? room?.state?.accessory ?? 'Elect';
@@ -44,30 +53,47 @@ export function Chassis({
   return (
     <div
       data-testid="chassis-body"
+      data-orientation={orientation}
+      data-replica={replicaMode ? 'true' : 'false'}
       style={{
-        minHeight: '100vh',
+        height: responsive.fullViewportHeight,
+        width: responsive.fullViewportWidth,
+        overflow: 'hidden',
+        overscrollBehavior: 'none',
+        touchAction: 'manipulation',
         backgroundColor: colors.deskBackground,
         color: colors.textPrimary,
         fontFamily: typography.fontFamily,
-        padding: spacing.lg,
+        paddingTop: `calc(${responsive.chassisPadding} + ${responsive.safeAreaTop})`,
+        paddingRight: `calc(${responsive.chassisPadding} + ${responsive.safeAreaRight})`,
+        paddingBottom: `calc(${responsive.chassisPadding} + ${responsive.safeAreaBottom})`,
+        paddingLeft: `calc(${responsive.chassisPadding} + ${responsive.safeAreaLeft})`,
         display: 'flex',
         flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
+        alignItems: replicaMode ? 'center' : 'stretch',
+        justifyContent: replicaMode ? 'center' : 'stretch',
+        boxSizing: 'border-box',
       }}
     >
       <div
+        data-testid="chassis-frame"
+        data-orientation={orientation}
+        data-replica={replicaMode ? 'true' : 'false'}
         style={{
           width: '100%',
-          maxWidth: 1100,
-          aspectRatio: '4 / 3',
-          maxHeight: '92vh',
+          height: replicaMode ? undefined : '100%',
+          flex: replicaMode ? undefined : '1 1 auto',
+          minHeight: 0,
+          maxWidth: replicaMode ? responsive.replicaMaxWidth : 'none',
+          aspectRatio: replicaMode ? responsive.replicaAspectRatio : undefined,
+          maxHeight: replicaMode ? responsive.replicaMaxHeight : undefined,
           display: 'flex',
           flexDirection: 'column',
           backgroundColor: colors.bodyCharcoal,
           borderRadius: radii.lg,
           padding: spacing.md,
           boxShadow: effects.chassisShadow,
+          boxSizing: 'border-box',
         }}
       >
         <div
@@ -92,6 +118,31 @@ export function Chassis({
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: spacing.xs, fontSize: typography.fontSize.lg, fontWeight: typography.fontWeight.semibold, color: colors.textPrimary }}>
             BeneHeart D30
             <span style={{ backgroundColor: colors.badgeOrange, color: colors.screenOff, fontSize: typography.fontSize.xs, fontWeight: typography.fontWeight.bold, borderRadius: radii.sm, padding: `0 ${spacing.xs}px`, lineHeight: 1.4 }}>360</span>
+            <button
+              type="button"
+              aria-label="Modo réplica"
+              aria-pressed={replicaMode}
+              data-testid="replica-toggle"
+              onClick={() => setReplicaMode((on) => !on)}
+              style={{
+                minWidth: responsive.minTouchTarget,
+                minHeight: responsive.minTouchTarget,
+                touchAction: 'manipulation',
+                userSelect: 'none',
+                marginLeft: spacing.sm,
+                padding: `${spacing.xs}px ${spacing.sm}px`,
+                border: 'none',
+                borderRadius: radii.sm,
+                backgroundColor: colors.buttonFace,
+                color: colors.buttonText,
+                fontFamily: typography.fontFamily,
+                fontSize: typography.fontSize.xs,
+                fontWeight: typography.fontWeight.semibold,
+                cursor: 'pointer',
+              }}
+            >
+              Réplica
+            </button>
           </span>
         </div>
 
@@ -101,6 +152,7 @@ export function Chassis({
             display: 'flex',
             flex: 1,
             minHeight: 0,
+            flexDirection: isPortrait ? 'column' : 'row',
             alignItems: 'stretch',
             backgroundColor: colors.bezel,
             borderRadius: radii.md,
@@ -113,9 +165,9 @@ export function Chassis({
             data-powered={poweredOn ? 'on' : 'off'}
             aria-label="Pantalla táctil"
             style={{
-              flexBasis: '72%',
-              flexGrow: 0,
-              flexShrink: 0,
+              flexBasis: isPortrait ? 'auto' : responsive.landscapeTouchscreenBasis,
+              flexGrow: isPortrait ? 1 : 0,
+              flexShrink: isPortrait ? 1 : 0,
               minWidth: 0,
               display: 'flex',
               flexDirection: 'column',
@@ -137,6 +189,7 @@ export function Chassis({
           </section>
 
           <PhysicalPanel
+            orientation={orientation}
             poweredOn={poweredOn}
             onPowerToggle={() => setPoweredOn((on) => !on)}
             energyJoules={energy}

@@ -146,3 +146,49 @@ describe('PhysicalPanel (bloque 5)', () => {
     expect(onAedSelect).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('PhysicalPanel responsive / touch (issue #17)', () => {
+  afterEach(() => cleanup());
+
+  it('controles operables >= 44x44 con touch-manipulation y sin selección', () => {
+    render(<PhysicalPanel poweredOn onPowerToggle={vi.fn()} />);
+    const min = 44;
+    const styled = [
+      screen.getByRole('button', { name: 'Encender/Apagar' }),
+      screen.getByRole('button', { name: /disminuir energía/i }),
+      screen.getByRole('button', { name: /aumentar energía/i }),
+      screen.getByRole('button', { name: /charge/i }),
+      screen.getByRole('button', { name: /shock/i }),
+      screen.getByRole('button', { name: /aed/i }),
+    ];
+    for (const el of styled) {
+      // minHeight/minWidth explícitos (o tamaño fijo >=44 en Shock)
+      const h = parseFloat(el.style.minHeight || el.style.height || '0');
+      const w = parseFloat(el.style.minWidth || el.style.width || '0');
+      const effectiveH = el.style.minHeight ? h : h;
+      const effectiveW = el.style.minWidth ? w : w;
+      expect(effectiveH, el.getAttribute('aria-label') ?? '').toBeGreaterThanOrEqual(min);
+      expect(effectiveW, el.getAttribute('aria-label') ?? '').toBeGreaterThanOrEqual(min);
+      expect(el.style.touchAction).toBe('manipulation');
+      expect(el.style.userSelect).toBe('none');
+    }
+    const dial = screen.getByTestId('nav-dial');
+    expect(parseFloat(dial.style.minHeight || dial.style.height || '0')).toBeGreaterThanOrEqual(min);
+    expect(parseFloat(dial.style.minWidth || dial.style.width || '0')).toBeGreaterThanOrEqual(min);
+  });
+
+  it('vertical (portrait): panel horizontal abajo, sin columna estrecha 28%', () => {
+    render(<PhysicalPanel poweredOn onPowerToggle={vi.fn()} orientation="portrait" />);
+    const panel = screen.getByTestId('physical-panel');
+    expect(panel).toHaveAttribute('data-orientation', 'portrait');
+    expect(panel.style.flexDirection).toBe('row');
+    expect(panel.style.flexBasis).not.toBe('28%');
+  });
+
+  it('apaisado (landscape): panel en columna a la derecha', () => {
+    render(<PhysicalPanel poweredOn onPowerToggle={vi.fn()} orientation="landscape" />);
+    const panel = screen.getByTestId('physical-panel');
+    expect(panel).toHaveAttribute('data-orientation', 'landscape');
+    expect(panel.style.flexDirection).toBe('column');
+  });
+});

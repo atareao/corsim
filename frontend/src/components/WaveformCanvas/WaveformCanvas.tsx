@@ -9,9 +9,16 @@ import type {
   OverlayTargetLike,
   PlotFactory,
   PlotHandleLike,
+  ResizeObserverFactory,
   WaveformChannel,
 } from './waveformUtils';
-import { buildUPlotOptions, countPacingSpikes, countRWaveMarks, drawOverlayMarkers } from './waveformUtils';
+import {
+  buildUPlotOptions,
+  countPacingSpikes,
+  countRWaveMarks,
+  createNativeResizeObserver,
+  drawOverlayMarkers,
+} from './waveformUtils';
 
 interface WaveformCanvasProps {
   channel: WaveformChannel;
@@ -33,6 +40,8 @@ interface WaveformCanvasProps {
   pacerActive?: boolean;
   /** Fábrica de gráfico inyectable para tests (mock uPlot). */
   createPlot?: PlotFactory;
+  /** Fábrica de `ResizeObserver` inyectable para tests; por defecto, el nativo. */
+  resizeObserverFactory?: ResizeObserverFactory;
   /** Severidad de alarma del canal (indicador visual + texto). */
   alarmSeverity?: 'none' | 'warning' | 'critical';
   /** Etiqueta accesible de la alarma (se muestra junto al numérico). */
@@ -73,6 +82,9 @@ const defaultCreatePlot: PlotFactory = (el, opts) => {
     setData: (data) => {
       plot.setData(data as uPlot.AlignedData);
     },
+    setSize: (size) => {
+      plot.setSize(size);
+    },
   };
 };
 
@@ -93,6 +105,7 @@ export function WaveformCanvas({
   syncEnabled = false,
   pacerActive = false,
   createPlot,
+  resizeObserverFactory,
   alarmSeverity = 'none',
   alarmLabel = null,
   limits,
@@ -188,6 +201,26 @@ export function WaveformCanvas({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [samples, rWaveMarks, pacingSpikes, syncEnabled, pacerActive, createPlot, channel]);
 
+  // Responsive: al cambiar el tamaño del host (rotación/redimensión) se
+  // redimensiona el plot con `setSize` (sin recrearlo) y se sincroniza el
+  // canvas de overlay. Sin `ResizeObserver` disponible no hace nada.
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+    const factory = resizeObserverFactory ?? createNativeResizeObserver;
+    const observer = factory((size) => {
+      plotRef.current?.setSize?.(size);
+      const canvas = canvasRef.current;
+      if (canvas) {
+        canvas.width = size.width;
+        canvas.height = size.height;
+      }
+    });
+    if (!observer) return;
+    observer.observe(host);
+    return () => observer.disconnect();
+  }, [resizeObserverFactory]);
+
   // Destruir el plot solo al desmontar.
   useEffect(() => {
     return () => {
@@ -247,7 +280,7 @@ export function WaveformCanvas({
             borderRadius: radii.sm,
           }}
         />
-        <div ref={hostRef} data-testid={`waveform-plot-${channel}`} />
+        <div ref={hostRef} data-testid={`waveform-plot-${channel}`} style={{ width: '100%', minHeight: rowHeight }} />
       </div>
       <div
         data-testid={`vital-numeric-${channel}`}

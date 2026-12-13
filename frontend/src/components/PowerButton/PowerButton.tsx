@@ -1,4 +1,4 @@
-import { colors, radii, spacing, typography } from '../../theme/tokens';
+import { colors, radii, responsive, spacing, typography } from '../../theme/tokens';
 
 export interface PowerButtonProps {
   poweredOn: boolean;
@@ -18,6 +18,10 @@ export function PowerButton({ poweredOn, onToggle }: PowerButtonProps) {
         justifyContent: 'center',
         gap: spacing.sm,
         width: '100%',
+        minWidth: responsive.minTouchTarget,
+        minHeight: responsive.minTouchTarget,
+        touchAction: 'manipulation',
+        userSelect: 'none',
         padding: `${spacing.md}px ${spacing.sm}px`,
         border: 'none',
         borderRadius: radii.md,

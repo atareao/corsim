@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { buildUPlotOptions, drawOverlayMarkers } from './waveformUtils';
+import { buildUPlotOptions, createNativeResizeObserver, drawOverlayMarkers, resolveSize } from './waveformUtils';
 
 describe('drawOverlayMarkers (bloque 6.2/7.2)', () => {
   it('dibuja marcas R y spikes (smoke)', () => {
@@ -31,5 +31,21 @@ describe('buildUPlotOptions', () => {
     expect(opts.cursor).toEqual({ show: false });
     expect(opts.scales).toEqual({ x: { time: false }, y: { auto: true } });
     expect(opts.series).toHaveLength(2);
+  });
+});
+
+describe('resolveSize / ResizeObserver (issue #17)', () => {
+  it('usa contentRect y redondea; ignora tamaños vacíos', () => {
+    expect(resolveSize({ width: 321.6, height: 110.2 })).toEqual({ width: 322, height: 110 });
+    expect(resolveSize({ width: 0, height: 0 })).toBeNull();
+    expect(resolveSize(undefined)).toBeNull();
+  });
+
+  it('createNativeResizeObserver devuelve null sin ResizeObserver global', () => {
+    const prev = (globalThis as { ResizeObserver?: unknown }).ResizeObserver;
+    // @ts-expect-error probe
+    delete globalThis.ResizeObserver;
+    expect(createNativeResizeObserver(() => undefined)).toBeNull();
+    if (prev) (globalThis as { ResizeObserver?: unknown }).ResizeObserver = prev;
   });
 });

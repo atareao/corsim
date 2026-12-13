@@ -3,7 +3,7 @@
 _Actualizado: 2026-12-13_
 
 ## Estado
-Fases 1–6 mergeadas en `development`. Fase 7 (modos clínicos DEA/Manual/Marcap + alarmas reales) **implementada en `feature/therapy-modes`** (PR a `development`). CI/`just check` verde.
+Fases 1–6 mergeadas en `development`. Fase 7 (modos clínicos DEA/Manual/Marcap + alarmas reales) **implementada en `feature/therapy-modes`** (PR #16 a `development`). Layout **responsive full-screen para tablet** implementado en `feature/responsive-layout` (PR apilada sobre #16, issue #17). CI/`just check` verde.
 - Fase 1 scaffold (#2/#3) · Fase 2 sim-core (#4/#5) · Fase 3 store (#6/#7) · Fase 4 server SSE (#8/#9) · Fase 5 UI chasis (#11/#12) · Fase 6 waveforms-vitals (#13/#14) · Fase 7 therapy-modes (issue #15).
 
 ## Specs vivas (openspec/specs/)
@@ -13,7 +13,8 @@ Fases 1–6 mergeadas en `development`. Fase 7 (modos clínicos DEA/Manual/Marca
 - `backend/` workspace Rust: `sim-core` (puro/determinista; ECG+Plet+Resp+vitales; terapia `dea/manual/pacer/audio`), `protocol` (serde+ts-rs → `frontend/src/generated/`), `store` (sqlx/SQLite), `server` (axum; SSE + POST; `RoomActor` por sala, tick 40 ms / 4 muestras @100 Hz; alarmas y límites por protocolo).
 - `frontend/` Vite+React 19+antd 6+TS 5.9.3. Chasis + trazados uPlot + paneles DEA/Manual/Pacer + alarmas reales. Rutas `/` y `/instructor` (placeholder).
 - `just check` verde; CI en `.github/workflows/ci.yml`. Detalle: `docs/ui-chassis.md`, `docs/waveforms-vitals.md`, `docs/therapy-modes.md`.
-- **Fidelidad visual D30** (iteración 2 tras revisión contra `docs/referencia/`) y **bootstrap de sesión** en el frontend (la vista `/` crea la sesión sola) ya aplicados en la misma rama/PR #16.
+- **Fidelidad visual D30** (iteración 2 tras revisión contra `docs/referencia/`) y **bootstrap de sesión** en el frontend (la vista `/` crea la sesión sola) ya aplicados en la rama/PR #16.
+- **Responsive full-screen** (`docs/responsive-layout.md`): chasis full-viewport por defecto (apaisado botonería derecha / vertical abajo), targets ≥44px, safe-area, `ResizeObserver` en uPlot y modo réplica opcional (off). Rama `feature/responsive-layout`.
 
 ## Comandos
 - Backend (desde `backend/`): `cargo test --workspace`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo fmt --check`.

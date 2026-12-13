@@ -11,12 +11,26 @@
 html,
 body,
 #root {
-  min-height: 100vh;
+  height: 100%;
+}
+
+html,
+body {
+  overflow: hidden;
+  overscroll-behavior: none;
 }
 
 body {
   margin: 0;
   background-color: var(--corsim-desk-background, var(--corsim-screen-background, transparent));
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button {
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 @keyframes shock-flash {

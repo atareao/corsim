@@ -187,3 +187,49 @@ describe('WaveformCanvas overlay R-wave/pacing (bloque 6.2/7.2)', () => {
     expect(setData).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('WaveformCanvas responsive ResizeObserver (issue #17)', () => {
+  afterEach(() => cleanup());
+
+  it('al redimensionar el host llama setSize sin recrear el plot y sincroniza overlay', () => {
+    // Mock ResizeObserver global capturando callback/instancias
+    type Entry = { contentRect: { width: number; height: number } };
+    const holder: { cb: ((entries: Entry[]) => void) | null } = { cb: null };
+    const observed: unknown[] = [];
+    class MockRO {
+      constructor(cb: (entries: Entry[]) => void) { holder.cb = cb; }
+      observe(el: unknown) { observed.push(el); }
+      unobserve() {}
+      disconnect() {}
+    }
+    vi.stubGlobal('ResizeObserver', MockRO);
+
+    const createSpy = vi.fn<PlotFactory>();
+    const setData = vi.fn();
+    const setSize = vi.fn();
+    const destroy = vi.fn();
+    const createPlot: PlotFactory = (el, opts) => {
+      createSpy(el, opts);
+      return { destroy, setData, setSize };
+    };
+
+    render(
+      <WaveformCanvas channel="ecg" label="ECG" unit="ppm" samples={[0, 1, 0]} createPlot={createPlot} />,
+    );
+    expect(createSpy).toHaveBeenCalledTimes(1);
+    expect(holder.cb).not.toBeNull();
+    expect(observed.length).toBeGreaterThan(0);
+
+    // disparar observer (rotación)
+    holder.cb?.([{ contentRect: { width: 640, height: 120 } }]);
+
+    expect(setSize).toHaveBeenCalledWith({ width: 640, height: 120 });
+    expect(createSpy).toHaveBeenCalledTimes(1);
+    // overlay canvas sincronizado
+    const canvas = screen.getByTestId('waveform-ecg') as HTMLCanvasElement;
+    expect(canvas.width).toBe(640);
+    expect(canvas.height).toBe(120);
+
+    vi.unstubAllGlobals();
+  });
+});

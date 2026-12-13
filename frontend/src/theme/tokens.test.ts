@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { colors, radii, spacing, tokens, typography } from './tokens';
+import { colors, radii, responsive, spacing, tokens, typography } from './tokens';
 
 describe('tokens', () => {
   it('exporta la paleta completa del chasis', () => {
@@ -51,5 +51,19 @@ describe('tokens', () => {
     expect(tokens.typography).toBe(typography);
     expect(tokens.spacing).toBe(spacing);
     expect(tokens.radii).toBe(radii);
+  });
+});
+
+describe('tokens responsive (issue #17)', () => {
+  it('define mínimo táctil 44, alturas full-viewport y safe-area', () => {
+    expect(responsive.minTouchTarget).toBe(44);
+    expect(responsive.minTouchTargetCss).toBe('44px');
+    expect(responsive.fullViewportHeight).toBe('100dvh');
+    expect(responsive.replicaAspectRatio).toBe('4 / 3');
+    expect(responsive.landscapeTouchscreenBasis).toContain('72%');
+    expect(responsive.landscapePanelBasis).toContain('28%');
+    expect(responsive.safeAreaTop).toContain('env(safe-area-inset-top');
+    expect(responsive.safeAreaBottom).toContain('env(safe-area-inset-bottom');
+    expect(tokens.responsive).toBe(responsive);
   });
 });

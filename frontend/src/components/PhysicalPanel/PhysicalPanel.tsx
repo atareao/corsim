@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 
 import type { ChargeState } from '../../generated/ChargeState';
-import { colors, effects, layout, radii, spacing, typography } from '../../theme/tokens';
+import { colors, effects, layout, radii, responsive, spacing, typography } from '../../theme/tokens';
+import type { Orientation } from '../../hooks/useOrientation';
 import { PowerButton } from '../PowerButton/PowerButton';
 import { DEFAULT_ENERGY_JOULES, ENERGY_STEPS } from './energySteps';
 
@@ -16,6 +17,8 @@ export interface PhysicalPanelProps {
   onShock?: () => void;
   onAedSelect?: () => void;
   shockDisabled?: boolean;
+  /** Orientación del chasis: columna a la derecha o fila inferior. */
+  orientation?: Orientation;
   children?: ReactNode;
 }
 
@@ -46,8 +49,10 @@ export function PhysicalPanel({
   onShock,
   onAedSelect,
   shockDisabled = false,
+  orientation = 'landscape',
   children,
 }: PhysicalPanelProps) {
+  const isPortrait = orientation === 'portrait';
   const [localEnergy, setLocalEnergy] = useState<number>(DEFAULT_ENERGY_JOULES);
   const energy = energyJoules ?? localEnergy;
 
@@ -71,6 +76,10 @@ export function PhysicalPanel({
       alignItems: 'center',
       justifyContent: 'center',
       width: '100%',
+      minWidth: responsive.minTouchTarget,
+      minHeight: responsive.minTouchTarget,
+      touchAction: 'manipulation' as const,
+      userSelect: 'none' as const,
       padding: `${spacing.sm}px ${spacing.xs}px`,
       border: 'none',
       borderRadius: radii.md,
@@ -87,18 +96,24 @@ export function PhysicalPanel({
   return (
     <aside
       data-testid="physical-panel"
+      data-orientation={orientation}
       aria-label="Botonera física"
       style={{
-        flexBasis: '28%',
+        flexBasis: isPortrait ? 'auto' : responsive.landscapePanelBasis,
         flexGrow: 0,
         flexShrink: 0,
         minWidth: 0,
+        minHeight: isPortrait ? responsive.portraitPanelMinHeight : undefined,
+        width: isPortrait ? '100%' : undefined,
         display: 'flex',
-        flexDirection: 'column',
+        flexDirection: isPortrait ? 'row' : 'column',
+        flexWrap: isPortrait ? 'wrap' : 'nowrap',
         gap: spacing.sm,
         backgroundColor: colors.physicalPanel,
         padding: spacing.md,
         alignItems: 'center',
+        touchAction: 'manipulation',
+        userSelect: 'none',
       }}
     >
       <PowerButton poweredOn={poweredOn} onToggle={onPowerToggle} />
@@ -162,6 +177,10 @@ export function PhysicalPanel({
         style={{
           width: layout.shockButtonSize,
           height: layout.shockButtonSize,
+          minWidth: responsive.minTouchTarget,
+          minHeight: responsive.minTouchTarget,
+          touchAction: 'manipulation',
+          userSelect: 'none',
           borderRadius: '50%',
           border: 'none',
           backgroundColor: colors.shock,
@@ -202,6 +221,10 @@ export function PhysicalPanel({
         style={{
           width: layout.dialSize,
           height: layout.dialSize,
+          minWidth: responsive.minTouchTarget,
+          minHeight: responsive.minTouchTarget,
+          touchAction: 'manipulation',
+          userSelect: 'none',
           borderRadius: '50%',
           background: effects.dialGradient,
           border: `6px solid ${colors.dialBorder}`,

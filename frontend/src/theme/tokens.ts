@@ -112,6 +112,26 @@ export const layout = {
   speakerDotSpacing: 6,
 } as const;
 
+export const responsive = {
+  minTouchTarget: 44,
+  minTouchTargetCss: '44px',
+  fullViewportHeight: '100dvh',
+  fullViewportWidth: '100%',
+  fullHeight: '100%',
+  replicaAspectRatio: '4 / 3',
+  replicaMaxWidth: '1100px',
+  replicaMaxHeight: '92dvh',
+  landscapeTouchscreenBasis: 'clamp(60%, 72%, 78%)',
+  landscapePanelBasis: 'clamp(22%, 28%, 40%)',
+  portraitPanelMinHeight: 'clamp(96px, 18dvh, 180px)',
+  safeAreaTop: 'env(safe-area-inset-top, 0px)',
+  safeAreaRight: 'env(safe-area-inset-right, 0px)',
+  safeAreaBottom: 'env(safe-area-inset-bottom, 0px)',
+  safeAreaLeft: 'env(safe-area-inset-left, 0px)',
+  chassisPadding: 'clamp(4px, 1.2vmin, 24px)',
+  bezelGap: 'clamp(6px, 1vmin, 12px)',
+} as const;
+
 export type LayoutTokens = typeof layout;
 
 export const effects = {
@@ -135,6 +155,7 @@ export const tokens = {
   radii,
   layout,
   effects,
+  responsive,
 } as const;
 
 export type DesignTokens = typeof tokens;
