@@ -3,7 +3,7 @@
 _Actualizado: 2026-12-13_
 
 ## Estado
-Fases 1–7 integradas en `development` (Fase 6 waveforms-vitals #13/#14, Fase 7 therapy-modes issue #15/PR #16) + layout **responsive (#18, issue #17)**. Fase 8 (**panel de instructor**, issue #19/PR #20) implementada en `feature/instructor-panel` y **app-shell/PWA** (issue #22): unión semántica de las features en curso (waveforms + therapy/responsive + instructor). CI/`just check` verde.
+Fases 1–8 **integradas en `development`**: PRs **#14** (waveforms), **#16** (therapy), **#18** (responsive) y **#20** (panel de instructor) fusionadas tras unión semántica de las features en conflicto. `just check` verde (**backend 190 / frontend 281** tests). Phase 9 (resumen de rescate + export) entregada en #19/#20. Solo queda la **Fase 10** (empaquetado binario único).
 - Fase 1 scaffold (#2/#3) · Fase 2 sim-core (#4/#5) · Fase 3 store (#6/#7) · Fase 4 server SSE (#8/#9) · Fase 5 UI chasis (#11/#12) · Fase 6 waveforms-vitals (#13/#14) · Fase 7 therapy-modes (issue #15, PR #16) · Responsive (issue #17, PR #18) · Fase 8 instructor (issue #19, PR #20) · App-shell/PWA (issue #22).
 
 ## Specs vivas (openspec/specs/)
@@ -22,11 +22,11 @@ Fases 1–7 integradas en `development` (Fase 6 waveforms-vitals #13/#14, Fase 7
 - Raíz: `just check`, `just --list`.
 
 ## Estado de tareas
-Fases 1–8 completadas. Fase 8 (panel de instructor, issue #19/PR #20) en `feature/instructor-panel`, integrada con waveforms (#14), therapy (#16) y responsive (#18) en esta unión. Pendiente: completar el merge en `development` y archivar el change (`openspec/changes/instructor-panel`) si falta.
+Fases 1–9 completadas e **integradas en `development`** (PRs #14/#16/#18/#20). Checklist del épico #1 actualizado (solo queda Fase 10).
 
 ## Próximos pasos / follow-ups
-- Completar el merge de la unión en `development`.
-- Menores: literales geométricos residuales; instalación PWA/fullscreen real.
+- **Fase 10**: empaquetado (binario único Rust + SPA) + docs + archivado del plan.
+- Menores: literales geométricos residuales restantes (si aparecen).
 - Follow-ups Fase 8 (#21) **resueltos**: contraste de botones, impedancia «(fijada)», limpieza backend (`instructor-panel-polish` archivado).
 - **App shell / PWA** (issue #22, `docs/app-shell.md`): instalable (manifest + iconos PNG/SVG + theme-color), service worker offline (app-shell), fullscreen real (`useFullscreen`+`FullscreenToggle`) y tokenización geométrica. Change `app-shell` archivado.
 
