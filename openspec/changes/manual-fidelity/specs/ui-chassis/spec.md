@@ -62,3 +62,14 @@ La UI SHALL implementar el modal **Registro Rescate** con la composición de la 
 #### Scenario: Resus record opens
 - **WHEN** el usuario pulsa la acción rápida `Registro Rescate`
 - **THEN** se muestra el modal con la parrilla de fármacos/eventos replicando la foto `menu-05`
+
+### Requirement: DEA voice prompts
+El panel DEA SHALL mostrar el mensaje de voz correspondiente al estado del flujo (`DeaState`), según el manual §5.7, en español: «Conecte cable eléctr.» (sin cable), «Aplique parches.» (parches sin colocar), «Analizando. No toque al paciente.», «Descarga recomendada.», «Descarga no recomendada.», «No toque al paciente. Pulse «Shock».», «Descarga aplicada.» y «Carga anulada.».
+
+#### Scenario: Prompt por estado
+- **WHEN** el `DeaState` cambia (conectar → aplicar parches → analizar → asesorar → cargar → descargar)
+- **THEN** el panel muestra el mensaje correspondiente según el manual §5.7
+
+#### Scenario: Carga anulada
+- **WHEN** se cancela la carga
+- **THEN** el panel muestra «Carga anulada.»

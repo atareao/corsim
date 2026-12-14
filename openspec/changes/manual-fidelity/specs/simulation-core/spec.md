@@ -47,17 +47,6 @@ El modo de marcapasos por defecto SHALL ser **Demanda** (manual §22.7.2.3). La 
 - **WHEN** se ajusta la salida del marcap
 - **THEN** el rango es 0–200 mA, el defecto 30 mA y el paso 5 mA
 
-### Requirement: DEA voice prompts
-El flujo DEA SHALL emitir los ocho mensajes de voz del manual §5.7, en español y coherentes con la terminología del equipo: «Conecte cable eléctr.», «Aplique parches.», «Analizando. No toque al paciente.», «Descarga recomendada.», «Descarga no recomendada.», «No toque al paciente. Pulse «Shock».», «Descarga aplicada.» y «Carga anulada.».
-
-#### Scenario: Prompt en cada transición
-- **WHEN** el flujo DEA transita entre estados (conectar cable → aplicar parches → analizar → asesorar → cargar → descargar)
-- **THEN** se emite el prompt correspondiente a esa transición según el manual §5.7
-
-#### Scenario: Carga anulada
-- **WHEN** se cancela la carga
-- **THEN** se emite «Carga anulada.»
-
 ### Requirement: Patient category Neonate
 Las categorías de paciente SHALL ser tres — `Adult`, `Pediatric` y `Neonate` — como en el equipo (manual §3.6.1). La categoría `Neonate` SHALL aplicar su propia energía por defecto y sus límites de alarma.
 

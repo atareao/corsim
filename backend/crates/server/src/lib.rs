@@ -28,7 +28,8 @@ use dashmap::DashMap;
 use futures::StreamExt as _;
 use protocol::{
     Accessory, Alarm, AlarmLimits, ChargeState, ClientCommand, DeaStateView, Energy, LogEntry,
-    ManualStateView, PacerMode, PacerStateView, Rhythm, Role, RoomState, ServerEvent, TherapyMode,
+    ManualStateView, PacerMode, PacerStateView, PatientProfile, Rhythm, Role, RoomState,
+    ServerEvent, TherapyMode,
 };
 use serde::{Deserialize, Serialize};
 use sim_core::therapy::dea::DeaState as CoreDeaState;
@@ -161,6 +162,7 @@ fn room_state(engine: &SimEngine, accessory: CoreAccessory) -> RoomState {
     RoomState {
         rhythm: Rhythm::from(engine.rhythm()),
         accessory: Accessory::from(accessory),
+        patient_profile: PatientProfile::from(engine.patient_profile()),
         energy: Energy {
             joules: engine.energy_j(),
         },
@@ -365,6 +367,15 @@ async fn handle_command(
             }
             *accessory = CoreAccessory::from(new_accessory);
             engine.set_accessory(*accessory);
+            make_state_event(engine, *accessory)
+        }
+        ClientCommand::SetPatientProfile { profile } => {
+            if role != Role::Instructor {
+                return ServerEvent::Error {
+                    message: "only instructor can change patient profile".to_string(),
+                };
+            }
+            engine.set_patient_profile(sim_core::PatientProfile::from(profile));
             make_state_event(engine, *accessory)
         }
         ClientCommand::Charge => {
@@ -1506,6 +1517,101 @@ mod tests {
             generate_alarms(&engine).is_empty(),
             "sinus vitals must produce an empty (clearing) alarm list"
         );
+    }
+
+    #[tokio::test]
+    async fn set_patient_profile_updates_state_and_recalculates_default_energy() {
+        let state = test_state().await;
+        let sid = create_session_id(&state).await;
+        let mut engine = SimEngine::new();
+        let mut accessory = CoreAccessory::Elect;
+
+        // Default profile is Adult.
+        let snap = make_state_event(&engine, accessory);
+        match snap {
+            ServerEvent::State { state } => {
+                assert_eq!(state.patient_profile, PatientProfile::Adult);
+            }
+            other => panic!("expected State, got {other:?}"),
+        }
+
+        // Switch to Manual so we can observe the manual energy default.
+        let resp = handle_command(
+            &state.pool,
+            &sid,
+            &mut engine,
+            &mut accessory,
+            Role::Instructor,
+            ClientCommand::SetTherapyMode {
+                mode: TherapyMode::Manual,
+            },
+        )
+        .await;
+        assert!(matches!(resp, ServerEvent::State { .. }), "got {resp:?}");
+
+        // Change profile to Pediatric: engine recalculates default energy (100 J).
+        let resp = handle_command(
+            &state.pool,
+            &sid,
+            &mut engine,
+            &mut accessory,
+            Role::Instructor,
+            ClientCommand::SetPatientProfile {
+                profile: PatientProfile::Pediatric,
+            },
+        )
+        .await;
+        match resp {
+            ServerEvent::State { state } => {
+                assert_eq!(state.patient_profile, PatientProfile::Pediatric);
+                assert_eq!(state.energy.joules, 100);
+                let manual = state.manual_state.expect("manual state");
+                assert_eq!(manual.energy_j, 100);
+            }
+            other => panic!("expected State, got {other:?}"),
+        }
+
+        // Neonate keeps pediatric-equivalent default (100 J).
+        let resp = handle_command(
+            &state.pool,
+            &sid,
+            &mut engine,
+            &mut accessory,
+            Role::Instructor,
+            ClientCommand::SetPatientProfile {
+                profile: PatientProfile::Neonate,
+            },
+        )
+        .await;
+        match resp {
+            ServerEvent::State { state } => {
+                assert_eq!(state.patient_profile, PatientProfile::Neonate);
+                assert_eq!(state.energy.joules, 100);
+            }
+            other => panic!("expected State, got {other:?}"),
+        }
+    }
+
+    #[tokio::test]
+    async fn set_patient_profile_rejected_for_monitor() {
+        let state = test_state().await;
+        let sid = create_session_id(&state).await;
+        let mut engine = SimEngine::new();
+        let mut accessory = CoreAccessory::Elect;
+
+        let resp = handle_command(
+            &state.pool,
+            &sid,
+            &mut engine,
+            &mut accessory,
+            Role::Monitor,
+            ClientCommand::SetPatientProfile {
+                profile: PatientProfile::Pediatric,
+            },
+        )
+        .await;
+        assert!(matches!(resp, ServerEvent::Error { .. }), "got {resp:?}");
+        assert_eq!(engine.patient_profile(), sim_core::PatientProfile::Adult);
     }
 
     #[tokio::test]

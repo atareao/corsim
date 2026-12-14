@@ -563,6 +563,11 @@ pub enum ClientCommand {
         /// New accessory source.
         accessory: Accessory,
     },
+    /// Set the patient category/profile (instructor only).
+    SetPatientProfile {
+        /// New patient profile.
+        profile: PatientProfile,
+    },
     /// Start charging to the selected energy.
     ///
     /// Routing: in `Manual` mode only from `Idle`; in `Dea` mode only from
@@ -650,6 +655,8 @@ pub struct RoomState {
     pub rhythm: Rhythm,
     /// Current therapy/accessory source.
     pub accessory: Accessory,
+    /// Active patient category/profile.
+    pub patient_profile: PatientProfile,
     /// Currently selected manual energy.
     pub energy: Energy,
     /// Charge state machine.
@@ -957,6 +964,7 @@ mod tests {
             state: RoomState {
                 rhythm: Rhythm::Sinusal,
                 accessory: Accessory::Parche,
+                patient_profile: PatientProfile::Adult,
                 energy: Energy { joules: 200 },
                 charge_state: ChargeState::Idle,
                 time_ticks: 42,
@@ -1115,12 +1123,27 @@ mod tests {
             ClientCommand::SetPacerOutput { output_ma: 50 },
             ClientCommand::SetPacerEnabled { enabled: true },
             ClientCommand::SetImpedance { ohm: 250 },
+            ClientCommand::SetPatientProfile {
+                profile: PatientProfile::Pediatric,
+            },
         ];
         for cmd in cmds {
             let json = serde_json::to_string(&cmd).expect("serialize command");
             let back: ClientCommand = serde_json::from_str(&json).expect("deserialize command");
             assert_eq!(back, cmd, "roundtrip for {json}");
         }
+    }
+
+    #[test]
+    fn set_patient_profile_serializes_as_expected_tag() {
+        let cmd = ClientCommand::SetPatientProfile {
+            profile: PatientProfile::Neonate,
+        };
+        let json = serde_json::to_string(&cmd).expect("serialize SetPatientProfile");
+        assert_eq!(json, r#"{"type":"setPatientProfile","profile":"Neonate"}"#);
+        let back: ClientCommand =
+            serde_json::from_str(&json).expect("deserialize SetPatientProfile");
+        assert_eq!(back, cmd);
     }
 
     #[test]
@@ -1222,6 +1245,7 @@ mod tests {
             state: RoomState {
                 rhythm: Rhythm::Sinusal,
                 accessory: Accessory::Parche,
+                patient_profile: PatientProfile::Adult,
                 energy: Energy { joules: 200 },
                 charge_state: ChargeState::Idle,
                 time_ticks: 42,

@@ -21,6 +21,16 @@ pub const MAX_ENERGY_J: u16 = 360;
 pub const DEFAULT_PACER_RATE_PPM: u16 = 70;
 /// Default pacer output in mA.
 pub const DEFAULT_PACER_OUTPUT_MA: u16 = 30;
+/// Minimum pacer rate in ppm (manual §22.7.2.3).
+pub const MIN_PACER_RATE_PPM: u16 = 30;
+/// Maximum pacer rate in ppm (manual §22.7.2.3).
+pub const MAX_PACER_RATE_PPM: u16 = 210;
+/// Minimum pacer output in mA.
+pub const MIN_PACER_OUTPUT_MA: u16 = 0;
+/// Maximum pacer output in mA (manual §22.7.2.3).
+pub const MAX_PACER_OUTPUT_MA: u16 = 200;
+/// Pacer output step in mA (manual §22.7.2.3).
+pub const PACER_OUTPUT_STEP_MA: u16 = 5;
 /// Default manual energy selection in joules.
 pub const DEFAULT_ENERGY_J: u16 = 200;
 /// Default charge time in seconds (deterministic).
@@ -557,8 +567,22 @@ impl SimEngine {
     }
 
     /// Updates pacer settings.
+    ///
+    /// Rate is clamped into 30..=210 ppm and output is clamped into
+    /// 0..=200 mA and rounded down to the nearest 5 mA step
+    /// (manual §22.7.2.3).
     pub fn set_pacer_settings(&mut self, settings: PacerSettings) {
-        self.pacer_settings = settings;
+        let rate_ppm = settings
+            .rate_ppm
+            .clamp(MIN_PACER_RATE_PPM, MAX_PACER_RATE_PPM);
+        let clamped = settings
+            .output_ma
+            .clamp(MIN_PACER_OUTPUT_MA, MAX_PACER_OUTPUT_MA);
+        let output_ma = clamped - (clamped % PACER_OUTPUT_STEP_MA);
+        self.pacer_settings = PacerSettings {
+            rate_ppm,
+            output_ma,
+        };
     }
 
     /// Enables or disables pacing.
@@ -1009,8 +1033,9 @@ mod tests {
     use super::{
         Accessory, AlarmLimits, ChargeState, EnergyOutOfRange, PacerMode, PacerSettings,
         PatientProfile, Rhythm, ShockError, ShockRequest, SimEngine, TherapyMode, CHARGE_SECS,
-        DEFAULT_PACER_OUTPUT_MA, DEFAULT_PACER_RATE_PPM, HR_LIMITS, MAX_ENERGY_J, MIN_ENERGY_J,
-        RESP_LIMITS, TICK_SECS,
+        DEFAULT_PACER_OUTPUT_MA, DEFAULT_PACER_RATE_PPM, HR_LIMITS, MAX_ENERGY_J,
+        MAX_PACER_OUTPUT_MA, MAX_PACER_RATE_PPM, MIN_ENERGY_J, MIN_PACER_OUTPUT_MA,
+        MIN_PACER_RATE_PPM, PACER_OUTPUT_STEP_MA, RESP_LIMITS, TICK_SECS,
     };
 
     fn approx_eq(a: f64, b: f64, eps: f64) -> bool {
@@ -1250,6 +1275,76 @@ mod tests {
         assert_eq!(settings.output_ma, DEFAULT_PACER_OUTPUT_MA);
         assert_eq!(settings.output_ma, 30);
         assert_eq!(PacerSettings::default(), settings);
+    }
+
+    #[test]
+    fn pacer_range_constants_match_manual() {
+        assert_eq!(MIN_PACER_RATE_PPM, 30);
+        assert_eq!(MAX_PACER_RATE_PPM, 210);
+        assert_eq!(MIN_PACER_OUTPUT_MA, 0);
+        assert_eq!(MAX_PACER_OUTPUT_MA, 200);
+        assert_eq!(PACER_OUTPUT_STEP_MA, 5);
+    }
+
+    #[test]
+    fn pacer_settings_clamp_out_of_range_values() {
+        let mut eng = SimEngine::new();
+        eng.set_pacer_settings(PacerSettings {
+            rate_ppm: 10,
+            output_ma: 250,
+        });
+        let s = eng.pacer_settings();
+        assert_eq!(s.rate_ppm, 30);
+        assert_eq!(s.output_ma, 200);
+
+        eng.set_pacer_settings(PacerSettings {
+            rate_ppm: 300,
+            output_ma: 0,
+        });
+        let s = eng.pacer_settings();
+        assert_eq!(s.rate_ppm, 210);
+        assert_eq!(s.output_ma, 0);
+    }
+
+    #[test]
+    fn pacer_settings_round_output_down_to_step_5ma() {
+        let mut eng = SimEngine::new();
+        eng.set_pacer_settings(PacerSettings {
+            rate_ppm: 70,
+            output_ma: 33,
+        });
+        assert_eq!(eng.pacer_settings().output_ma, 30);
+
+        eng.set_pacer_settings(PacerSettings {
+            rate_ppm: 70,
+            output_ma: 199,
+        });
+        assert_eq!(eng.pacer_settings().output_ma, 195);
+
+        eng.set_pacer_settings(PacerSettings {
+            rate_ppm: 70,
+            output_ma: 200,
+        });
+        assert_eq!(eng.pacer_settings().output_ma, 200);
+    }
+
+    #[test]
+    fn pacer_rate_at_boundaries_is_accepted_by_therapy_engine() {
+        let mut eng = SimEngine::new();
+        assert!(eng.set_pacer_rate(30).is_ok());
+        assert!(eng.set_pacer_rate(210).is_ok());
+        assert!(eng.set_pacer_rate(29).is_err());
+        assert!(eng.set_pacer_rate(211).is_err());
+    }
+
+    #[test]
+    fn pacer_output_out_of_range_and_off_step_are_rejected() {
+        let mut eng = SimEngine::new();
+        assert!(eng.set_pacer_output(0).is_ok());
+        assert!(eng.set_pacer_output(30).is_ok());
+        assert!(eng.set_pacer_output(200).is_ok());
+        assert!(eng.set_pacer_output(33).is_err());
+        assert!(eng.set_pacer_output(201).is_err());
     }
 
     #[test]
