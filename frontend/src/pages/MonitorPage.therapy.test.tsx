@@ -54,7 +54,7 @@ describe('MonitorPage terapia (bloques 5-6 cableados a la sala)', () => {
     expect(screen.getByRole('tab', { name: 'Manual' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Función Desfib/Marcap' })).toBeInTheDocument();
 
-    // + sube un peldaño (200 -> 360, escalera D30 única), envía energía y ambos selectores la reflejan.
+    // + sube un peldaño (200 -> 300, escalera D30 del manual), envía energía y ambos selectores la reflejan.
     fireEvent.click(screen.getByRole('button', { name: /aumentar energía/i }));
 
     await waitFor(() => {
@@ -63,9 +63,9 @@ describe('MonitorPage terapia (bloques 5-6 cableados a la sala)', () => {
     const bodies = (fetchFn as unknown as ReturnType<typeof vi.fn>).mock.calls.map((c) =>
       JSON.parse((c[1] as RequestInit).body as string),
     );
-    expect(bodies.some((b: { command: { type: string; joules?: number } }) => b.command.type === 'setEnergy' && b.command.joules === 360)).toBe(true);
-    expect(screen.getByTestId('therapy-energy')).toHaveTextContent('360');
-    expect(screen.getByTestId('physical-energy')).toHaveAttribute('data-energy', '360');
+    expect(bodies.some((b: { command: { type: string; joules?: number } }) => b.command.type === 'setEnergy' && b.command.joules === 300)).toBe(true);
+    expect(screen.getByTestId('therapy-energy')).toHaveTextContent('300');
+    expect(screen.getByTestId('physical-energy')).toHaveAttribute('data-energy', '300');
 
     // La sala confirma el estado armado: Shock parpadea y Charge muestra Charged.
     act(() => {
@@ -243,7 +243,7 @@ describe('MonitorPage flujos terapia Fase 7 (bloque 8.2)', () => {
       manualState: null,
     }));
     await waitFor(() => expect(screen.getByTestId('dea-panel')).toBeInTheDocument());
-    expect(screen.getByTestId('dea-state-text')).toHaveTextContent('Conectar parches');
+    expect(screen.getByTestId('dea-state-text').textContent).toBe('Aplique parches.');
 
     fireEvent.click(screen.getByRole('button', { name: 'Analizar ritmo' }));
     await waitFor(() => expect(fetchFn).toHaveBeenCalled());
@@ -255,14 +255,14 @@ describe('MonitorPage flujos terapia Fase 7 (bloque 8.2)', () => {
       deaState: { state: 'analyzing', shockCount: 0, isShockable: true },
       manualState: null,
     }));
-    await waitFor(() => expect(screen.getByTestId('dea-state-text')).toHaveTextContent('Analizando...'));
+    await waitFor(() => expect(screen.getByTestId('dea-state-text').textContent).toBe('Analizando. No toque al paciente.'));
 
     emitState(makeFakeRoomState({
       therapyMode: 'dea',
       deaState: { state: 'armed', shockCount: 0, isShockable: true },
       manualState: null,
     }));
-    await waitFor(() => expect(screen.getByTestId('dea-state-text')).toHaveTextContent('Pulse Shock'));
+    await waitFor(() => expect(screen.getByTestId('dea-state-text').textContent).toBe('No toque al paciente. Pulse «Shock».'));
     expect(screen.getByTestId('dea-shock-count')).toHaveTextContent('0');
 
     fireEvent.click(screen.getByTestId('dea-shock-button'));
@@ -384,7 +384,7 @@ describe('MonitorPage flujos terapia Fase 7 (bloque 8.2)', () => {
       manualState: null,
     }));
     await waitFor(() => {
-      expect(screen.getByTestId('dea-state-text')).toHaveTextContent('Descarga aconsejada');
+      expect(screen.getByTestId('dea-state-text').textContent).toBe('Descarga recomendada.');
     });
 
     emitState(makeFakeRoomState({
@@ -393,7 +393,7 @@ describe('MonitorPage flujos terapia Fase 7 (bloque 8.2)', () => {
       manualState: null,
     }));
     await waitFor(() => {
-      expect(screen.getByTestId('dea-state-text')).toHaveTextContent('No aconseja descarga');
+      expect(screen.getByTestId('dea-state-text').textContent).toBe('Descarga no recomendada.');
     });
   });
 
@@ -417,11 +417,11 @@ describe('MonitorPage flujos terapia Fase 7 (bloque 8.2)', () => {
     }));
     await waitFor(() => expect(screen.getByTestId('manual-panel')).toBeInTheDocument());
 
-    // físico + : 200 -> 360 (D30), el selector manual lo refleja
+    // físico + : 200 -> 300 (escalera D30 manual), el selector manual lo refleja
     fireEvent.click(screen.getByRole('button', { name: /aumentar energía/i }));
     await waitFor(() => {
-      expect(screen.getByTestId('physical-energy')).toHaveAttribute('data-energy', '360');
-      expect(screen.getByTestId('therapy-energy')).toHaveTextContent('360');
+      expect(screen.getByTestId('physical-energy')).toHaveAttribute('data-energy', '300');
+      expect(screen.getByTestId('therapy-energy')).toHaveTextContent('300');
     });
 
     // selector manual a 150 J, la botonería física lo refleja
@@ -432,6 +432,45 @@ describe('MonitorPage flujos terapia Fase 7 (bloque 8.2)', () => {
     });
     expect((fetchFn as unknown as ReturnType<typeof vi.fn>).mock.calls.length).toBeGreaterThan(0);
   });
+  it('Caso 2: la energía del servidor manda al cambiar categoría/SYNC (descarta optimista)', async () => {
+    renderOn();
+    emitState(makeFakeRoomState({
+      patientProfile: 'Adult',
+      energy: { joules: 200 },
+      manualState: { energyJ: 200, chargeState: 'idle', sync: false, impedanceOhm: 51 },
+    }));
+    await waitFor(() => expect(screen.getByTestId('manual-panel')).toBeInTheDocument());
+    expect(screen.getByTestId('physical-energy')).toHaveAttribute('data-energy', '200');
+
+    // Optimista local: + sube a 300 antes de que confirme el servidor.
+    fireEvent.click(screen.getByRole('button', { name: /aumentar energía/i }));
+    await waitFor(() => expect(screen.getByTestId('physical-energy')).toHaveAttribute('data-energy', '300'));
+
+    // El servidor cambia a Pediátrico (defecto 100 J): el optimista se descarta.
+    emitState(makeFakeRoomState({
+      patientProfile: 'Pediatric',
+      energy: { joules: 100 },
+      manualState: { energyJ: 100, chargeState: 'idle', sync: false, impedanceOhm: 51 },
+    }));
+    await waitFor(() => {
+      expect(screen.getByTestId('physical-energy')).toHaveAttribute('data-energy', '100');
+      expect(screen.getByTestId('therapy-energy')).toHaveTextContent('100');
+      expect(screen.getByTestId('patient-profile')).toHaveAttribute('data-profile', 'Pediatric');
+      expect(screen.getByTestId('patient-profile')).toHaveTextContent('Ped.');
+    });
+
+    // SYNC pediátrico: el servidor impone 25 J.
+    emitState(makeFakeRoomState({
+      patientProfile: 'Pediatric',
+      energy: { joules: 25 },
+      manualState: { energyJ: 25, chargeState: 'idle', sync: true, impedanceOhm: 51 },
+    }));
+    await waitFor(() => {
+      expect(screen.getByTestId('physical-energy')).toHaveAttribute('data-energy', '25');
+      expect(screen.getByTestId('therapy-energy')).toHaveTextContent('25');
+    });
+  });
+
   it('alarma HR crítica real del servidor → banner rojo + indicador HR marcado; límites desde servidor', async () => {
     renderOn();
     emitState(makeFakeRoomState({
@@ -578,5 +617,42 @@ describe('MonitorPage landscape (P0 visual-fidelity): panel de terapia visible',
 
     // sin panel abierto no se fuerza la franja de terapia (solo acciones rápidas)
     expect(therapyArea.style.minHeight).toBe('0px');
+  });
+
+  it('acciones rápidas: «Menú princip» abre el panel de menú principal y «Registro Rescate» abre el registro', async () => {
+    const { factory } = makeMockUPlotFactory();
+    const fetchFn = vi.fn(async () => ({ ok: true, status: 200 }));
+    render(
+      <MonitorPage sessionId="s1" eventSourceFactory={fakeEventSourceFactory} fetchFn={fetchFn} uPlotFactory={factory} />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Encender/Apagar' }));
+
+    // Sin menú abierto no debe existir la capa overlay (no bloquea la pantalla táctil).
+    expect(screen.queryByTestId('touchscreen-overlay')).not.toBeInTheDocument();
+
+    // Menú principal: aparece el panel y la X lo cierra.
+    fireEvent.click(screen.getByRole('button', { name: 'Menú princip' }));
+    await waitFor(() => {
+      expect(screen.getByTestId('main-menu-panel')).toBeInTheDocument();
+    });
+    expect(screen.queryByTestId('rescue-record-modal')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('main-menu-close'));
+    await waitFor(() => {
+      expect(screen.queryByTestId('main-menu-panel')).not.toBeInTheDocument();
+    });
+
+    // Registro Rescate: aparece el modal y «Guardar» lo cierra.
+    fireEvent.click(screen.getByRole('button', { name: 'Registro Rescate' }));
+    await waitFor(() => {
+      expect(screen.getByTestId('rescue-record-modal')).toBeInTheDocument();
+    });
+    expect(screen.queryByTestId('main-menu-panel')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => {
+      expect(screen.queryByTestId('rescue-record-modal')).not.toBeInTheDocument();
+    });
   });
 });

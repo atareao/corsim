@@ -16,6 +16,7 @@ describe('useTherapy (bloque 4.1)', () => {
     return {
       rhythm: 'Sinusal',
       accessory: 'Elect',
+      patientProfile: 'Adult',
       energy: { joules: 200 },
       chargeState: 'Idle',
       timeTicks: 0n,

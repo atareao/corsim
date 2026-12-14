@@ -34,6 +34,8 @@ export interface ChassisProps {
   instructorHref?: string;
   /** Id de la sesión del monitor, expuesto junto al enlace de instructor. */
   instructorSessionId?: string;
+  /** Capa superpuesta sobre la pantalla táctil (menús/modales). */
+  overlay?: ReactNode;
 }
 
 export function Chassis({
@@ -52,6 +54,7 @@ export function Chassis({
   orientation: orientationProp,
   instructorHref,
   instructorSessionId,
+  overlay,
 }: ChassisProps) {
   const [internalPoweredOn, setInternalPoweredOn] = useState(false);
   const [replicaMode, setReplicaMode] = useState(false);
@@ -268,6 +271,7 @@ export function Chassis({
             data-powered={poweredOn ? 'on' : 'off'}
             aria-label="Pantalla táctil"
             style={{
+              position: 'relative',
               flexBasis: isPortrait ? 'auto' : responsive.landscapeTouchscreenBasis,
               flexGrow: isPortrait ? 1 : 0,
               flexShrink: isPortrait ? 1 : 0,
@@ -289,6 +293,22 @@ export function Chassis({
                   {children}
                 </div>
               </>
+            ) : null}
+            {overlay ? (
+              <div
+                data-testid="touchscreen-overlay"
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  backgroundColor: 'rgba(0, 0, 0, 0.45)',
+                  display: 'flex',
+                  padding: spacing.md,
+                  boxSizing: 'border-box',
+                  zIndex: 10,
+                }}
+              >
+                {overlay}
+              </div>
             ) : null}
           </section>
 
