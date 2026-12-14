@@ -40,6 +40,13 @@ export const colors = {
   dialLight: '#5a6068',
   dialDark: '#22262c',
   dialBorder: '#2a2e34',
+
+  // External paddles
+  paddleBody: '#2a2f36',
+  paddleGrip: '#3a3f47',
+  paddleButton: '#f07a20',
+  paddleButtonHover: '#ff8c2a',
+  paddleLabel: '#8fa3b8',
 } as const;
 
 export type ColorTokens = typeof colors;
@@ -151,6 +158,18 @@ export const layout = {
   deaPadGraphicWidth: 136,
   deaPadGraphicHeight: 106,
   deaPadLabelFontSize: 8,
+
+  // External paddles (palas externas)
+  paddleDockHeight: 120,
+  paddleBodyWidth: 42,
+  paddleBodyHeight: 90,
+  paddleGripWidth: 18,
+  paddleGripHeight: 28,
+  paddleButtonSize: 24,
+  paddleButtonOffsetX: 8,
+  paddleButtonOffsetY: 30,
+  paddleGap: 24,
+  paddleLabelFontSize: 10,
 } as const;
 
 export const responsive = {
