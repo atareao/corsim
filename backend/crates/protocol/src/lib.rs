@@ -57,6 +57,8 @@ pub enum PatientProfile {
     Adult,
     /// Pediatric patient (attenuated energies).
     Pediatric,
+    /// Neonatal patient (pediatric-equivalent energies).
+    Neonate,
 }
 
 impl PatientProfile {
@@ -66,6 +68,27 @@ impl PatientProfile {
         match self {
             Self::Adult => "Adulto",
             Self::Pediatric => "Pediátrico",
+            Self::Neonate => "Neon.",
+        }
+    }
+}
+
+impl From<sim_core::PatientProfile> for PatientProfile {
+    fn from(core: sim_core::PatientProfile) -> Self {
+        match core {
+            sim_core::PatientProfile::Adult => Self::Adult,
+            sim_core::PatientProfile::Pediatric => Self::Pediatric,
+            sim_core::PatientProfile::Neonate => Self::Neonate,
+        }
+    }
+}
+
+impl From<PatientProfile> for sim_core::PatientProfile {
+    fn from(wire: PatientProfile) -> Self {
+        match wire {
+            PatientProfile::Adult => Self::Adult,
+            PatientProfile::Pediatric => Self::Pediatric,
+            PatientProfile::Neonate => Self::Neonate,
         }
     }
 }
@@ -469,7 +492,7 @@ pub enum Alarm {
 #[ts(export, export_to = "../../../frontend/src/generated/")]
 pub struct EnergyLadder {
     /// Energy values in joules.
-    pub values: [u16; 13],
+    pub values: [u16; 14],
 }
 
 impl EnergyLadder {
@@ -493,6 +516,7 @@ impl EnergyLadder {
                 sim_core::ENERGY_LADDER[10],
                 sim_core::ENERGY_LADDER[11],
                 sim_core::ENERGY_LADDER[12],
+                sim_core::ENERGY_LADDER[13],
             ],
         }
     }
@@ -756,6 +780,33 @@ mod tests {
     fn patient_profile_labels_are_spanish() {
         assert_eq!(PatientProfile::Adult.label(), "Adulto");
         assert_eq!(PatientProfile::Pediatric.label(), "Pediátrico");
+        assert_eq!(PatientProfile::Neonate.label(), "Neon.");
+    }
+
+    #[test]
+    fn patient_profile_roundtrips_with_sim_core() {
+        for core in [
+            sim_core::PatientProfile::Adult,
+            sim_core::PatientProfile::Pediatric,
+            sim_core::PatientProfile::Neonate,
+        ] {
+            let wire = PatientProfile::from(core);
+            assert_eq!(sim_core::PatientProfile::from(wire), core);
+        }
+    }
+
+    #[test]
+    fn patient_profile_has_three_variants() {
+        // This test ensures all three variants exist and are distinct
+        let profiles = [
+            PatientProfile::Adult,
+            PatientProfile::Pediatric,
+            PatientProfile::Neonate,
+        ];
+        assert_eq!(profiles.len(), 3);
+        assert_ne!(profiles[0], profiles[1]);
+        assert_ne!(profiles[1], profiles[2]);
+        assert_ne!(profiles[0], profiles[2]);
     }
 
     #[test]
@@ -1032,9 +1083,9 @@ mod tests {
     #[test]
     fn energy_ladder_standard_values() {
         let ladder = EnergyLadder::standard();
-        assert_eq!(ladder.values.len(), 13);
-        assert_eq!(ladder.values[0], 2);
-        assert_eq!(ladder.values[12], 360);
+        assert_eq!(ladder.values.len(), 14);
+        assert_eq!(ladder.values[0], 10);
+        assert_eq!(ladder.values[13], 360);
     }
 
     #[test]

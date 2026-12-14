@@ -14,7 +14,7 @@ pub const SPO2_LIMITS: (u16, u16) = (100, 90);
 /// Respiration alarm limits: (high, low) in rpm.
 pub const RESP_LIMITS: (u16, u16) = (30, 8);
 /// Minimum manual defibrillation energy in joules.
-pub const MIN_ENERGY_J: u16 = 1;
+pub const MIN_ENERGY_J: u16 = 10;
 /// Maximum manual defibrillation energy in joules.
 pub const MAX_ENERGY_J: u16 = 360;
 /// Default pacer rate in ppm.
@@ -149,6 +149,44 @@ pub enum Accessory {
     Parche,
     /// Manual paddles.
     Palas,
+}
+
+/// Patient category/profile as shown in the monitor top status bar.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum PatientProfile {
+    /// Adult patient (default defibrillation energies).
+    #[default]
+    Adult,
+    /// Pediatric patient (attenuated energies).
+    Pediatric,
+    /// Neonatal patient (pediatric-equivalent energies).
+    Neonate,
+}
+
+impl PatientProfile {
+    /// Short Spanish label for UI display (matches device terminology).
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Adult => "Adulto",
+            Self::Pediatric => "Pediátrico",
+            Self::Neonate => "Neon.",
+        }
+    }
+
+    /// Returns the default manual defibrillation energy for this category and sync mode.
+    ///
+    /// Normal: Adult 200 J, Pediatric 100 J, Neonate 100 J.
+    /// Sync:   Adult 120 J, Pediatric 25 J, Neonate 25 J.
+    #[must_use]
+    pub const fn default_energy_j(self, sync: bool) -> u16 {
+        match (self, sync) {
+            (Self::Adult, false) => 200,
+            (Self::Adult, true) => 120,
+            (Self::Pediatric | Self::Neonate, false) => 100,
+            (Self::Pediatric | Self::Neonate, true) => 25,
+        }
+    }
 }
 
 /// Charge/discharge state machine.
@@ -315,6 +353,8 @@ pub struct SimEngine {
     audio_engine: therapy::audio::AudioEngine,
     /// Current accessory source.
     accessory: Accessory,
+    /// Current patient category/profile.
+    patient_profile: PatientProfile,
 }
 
 impl Default for SimEngine {
@@ -343,6 +383,7 @@ impl SimEngine {
             pacer_engine: therapy::pacer::PacerEngine::new(),
             audio_engine: therapy::audio::AudioEngine::new(),
             accessory: Accessory::Elect,
+            patient_profile: PatientProfile::default(),
         }
     }
 
@@ -355,6 +396,26 @@ impl SimEngine {
     /// Sets the current rhythm (instructor control).
     pub fn set_rhythm(&mut self, rhythm: Rhythm) {
         self.rhythm = rhythm;
+    }
+
+    /// Current patient category/profile.
+    #[must_use]
+    pub fn patient_profile(&self) -> PatientProfile {
+        self.patient_profile
+    }
+
+    /// Sets the patient category/profile and recalculates default energy
+    /// according to the new category and current sync state.
+    pub fn set_patient_profile(&mut self, profile: PatientProfile) {
+        self.patient_profile = profile;
+        // Recalculate default energy based on new category and current sync state.
+        let sync = self.manual_engine.state().sync;
+        let default_energy = profile.default_energy_j(sync);
+        self.energy_j = default_energy;
+        // Also update the manual engine's energy if in manual mode.
+        if self.therapy_mode == TherapyMode::Manual {
+            let _ = self.manual_engine.set_energy(default_energy);
+        }
     }
 
     /// Current simulation time in ticks.
@@ -727,9 +788,13 @@ impl SimEngine {
         Ok(())
     }
 
-    /// Sets manual sync mode.
+    /// Sets manual sync mode and recalculates default energy
+    /// based on current patient profile and new sync state.
     pub fn set_manual_sync(&mut self, sync: bool) {
         self.manual_engine.set_sync(sync);
+        let default_energy = self.patient_profile.default_energy_j(sync);
+        self.energy_j = default_energy;
+        let _ = self.manual_engine.set_energy(default_energy);
     }
 
     /// Sets manual impedance (validated against range 0..=300 Ω).
@@ -942,9 +1007,10 @@ mod tests {
     use super::therapy::manual::{ManualChargeState, ENERGY_LADDER};
     use super::therapy::pacer::{PacerEngine as TherapyPacerEngine, PacerMode as TherapyPacerMode};
     use super::{
-        Accessory, AlarmLimits, ChargeState, EnergyOutOfRange, PacerMode, PacerSettings, Rhythm,
-        ShockError, ShockRequest, SimEngine, TherapyMode, CHARGE_SECS, DEFAULT_PACER_OUTPUT_MA,
-        DEFAULT_PACER_RATE_PPM, HR_LIMITS, RESP_LIMITS, TICK_SECS,
+        Accessory, AlarmLimits, ChargeState, EnergyOutOfRange, PacerMode, PacerSettings,
+        PatientProfile, Rhythm, ShockError, ShockRequest, SimEngine, TherapyMode, CHARGE_SECS,
+        DEFAULT_PACER_OUTPUT_MA, DEFAULT_PACER_RATE_PPM, HR_LIMITS, MAX_ENERGY_J, MIN_ENERGY_J,
+        RESP_LIMITS, TICK_SECS,
     };
 
     fn approx_eq(a: f64, b: f64, eps: f64) -> bool {
@@ -1100,8 +1166,9 @@ mod tests {
     fn energy_out_of_range_is_rejected() {
         let mut eng = SimEngine::new();
         assert_eq!(eng.set_energy_j(0), Err(EnergyOutOfRange { value: 0 }));
+        assert_eq!(eng.set_energy_j(9), Err(EnergyOutOfRange { value: 9 }));
         assert_eq!(eng.set_energy_j(361), Err(EnergyOutOfRange { value: 361 }));
-        assert!(eng.set_energy_j(1).is_ok());
+        assert!(eng.set_energy_j(10).is_ok());
         assert!(eng.set_energy_j(360).is_ok());
     }
 
@@ -1223,6 +1290,131 @@ mod tests {
     fn alarm_limits_match_domain_constants() {
         assert_eq!(HR_LIMITS, (120, 50));
         assert_eq!(RESP_LIMITS, (30, 8));
+    }
+
+    #[test]
+    fn energy_constants_match_manual_ladder() {
+        assert_eq!(MIN_ENERGY_J, 10);
+        assert_eq!(MAX_ENERGY_J, 360);
+    }
+
+    #[test]
+    fn default_energy_adult_without_sync_is_200() {
+        let mut eng = SimEngine::new();
+        eng.set_patient_profile(PatientProfile::Adult);
+        eng.set_therapy_mode(TherapyMode::Manual);
+        assert_eq!(eng.energy_j(), 200);
+        assert_eq!(eng.manual_state().energy_j, 200);
+    }
+
+    #[test]
+    fn default_energy_pediatric_without_sync_is_100() {
+        let mut eng = SimEngine::new();
+        eng.set_patient_profile(PatientProfile::Pediatric);
+        eng.set_therapy_mode(TherapyMode::Manual);
+        assert_eq!(eng.energy_j(), 100);
+        assert_eq!(eng.manual_state().energy_j, 100);
+    }
+
+    #[test]
+    fn default_energy_neonate_without_sync_is_100() {
+        let mut eng = SimEngine::new();
+        eng.set_patient_profile(PatientProfile::Neonate);
+        eng.set_therapy_mode(TherapyMode::Manual);
+        assert_eq!(eng.energy_j(), 100);
+        assert_eq!(eng.manual_state().energy_j, 100);
+    }
+
+    #[test]
+    fn default_energy_adult_with_sync_is_120() {
+        let mut eng = SimEngine::new();
+        eng.set_patient_profile(PatientProfile::Adult);
+        eng.set_therapy_mode(TherapyMode::Manual);
+        eng.set_manual_sync(true);
+        assert_eq!(eng.energy_j(), 120);
+        assert_eq!(eng.manual_state().energy_j, 120);
+    }
+
+    #[test]
+    fn default_energy_pediatric_with_sync_is_25() {
+        let mut eng = SimEngine::new();
+        eng.set_patient_profile(PatientProfile::Pediatric);
+        eng.set_therapy_mode(TherapyMode::Manual);
+        eng.set_manual_sync(true);
+        assert_eq!(eng.energy_j(), 25);
+        assert_eq!(eng.manual_state().energy_j, 25);
+    }
+
+    #[test]
+    fn default_energy_neonate_with_sync_is_25() {
+        let mut eng = SimEngine::new();
+        eng.set_patient_profile(PatientProfile::Neonate);
+        eng.set_therapy_mode(TherapyMode::Manual);
+        eng.set_manual_sync(true);
+        assert_eq!(eng.energy_j(), 25);
+        assert_eq!(eng.manual_state().energy_j, 25);
+    }
+
+    #[test]
+    fn changing_category_recalculates_default_energy() {
+        let mut eng = SimEngine::new();
+        eng.set_therapy_mode(TherapyMode::Manual);
+        // Start as Adult (default) - 200 J
+        assert_eq!(eng.energy_j(), 200);
+
+        eng.set_patient_profile(PatientProfile::Pediatric);
+        assert_eq!(eng.energy_j(), 100);
+        assert_eq!(eng.manual_state().energy_j, 100);
+
+        eng.set_patient_profile(PatientProfile::Neonate);
+        assert_eq!(eng.energy_j(), 100);
+        assert_eq!(eng.manual_state().energy_j, 100);
+
+        eng.set_patient_profile(PatientProfile::Adult);
+        assert_eq!(eng.energy_j(), 200);
+        assert_eq!(eng.manual_state().energy_j, 200);
+    }
+
+    #[test]
+    fn toggling_sync_recalculates_default_energy() {
+        let mut eng = SimEngine::new();
+        eng.set_patient_profile(PatientProfile::Adult);
+        eng.set_therapy_mode(TherapyMode::Manual);
+        assert_eq!(eng.energy_j(), 200);
+
+        eng.set_manual_sync(true);
+        assert_eq!(eng.energy_j(), 120);
+        assert_eq!(eng.manual_state().energy_j, 120);
+
+        eng.set_manual_sync(false);
+        assert_eq!(eng.energy_j(), 200);
+        assert_eq!(eng.manual_state().energy_j, 200);
+    }
+
+    #[test]
+    fn toggling_sync_pediatric_recalculates_default_energy() {
+        let mut eng = SimEngine::new();
+        eng.set_patient_profile(PatientProfile::Pediatric);
+        eng.set_therapy_mode(TherapyMode::Manual);
+        assert_eq!(eng.energy_j(), 100);
+
+        eng.set_manual_sync(true);
+        assert_eq!(eng.energy_j(), 25);
+
+        eng.set_manual_sync(false);
+        assert_eq!(eng.energy_j(), 100);
+    }
+
+    #[test]
+    fn neonate_energy_defaults_are_pediatric_equivalents() {
+        // Neonate reuses pediatric energies per user decision
+        let mut eng = SimEngine::new();
+        eng.set_patient_profile(PatientProfile::Neonate);
+        eng.set_therapy_mode(TherapyMode::Manual);
+        assert_eq!(eng.energy_j(), 100, "Neonate unsynced = 100 J (pediatric)");
+
+        eng.set_manual_sync(true);
+        assert_eq!(eng.energy_j(), 25, "Neonate sync = 25 J (pediatric)");
     }
 
     #[test]
@@ -1372,8 +1564,10 @@ mod tests {
     fn manual_sync_shock_waits_for_r_wave() {
         let mut eng = SimEngine::new();
         eng.set_therapy_mode(TherapyMode::Manual);
-        eng.set_manual_energy(200).unwrap();
         eng.set_manual_sync(true);
+        // Setting sync recalculates default energy (Adult+sync => 120 J).
+        // This test is about sync timing, so set desired energy explicitly.
+        eng.set_manual_energy(200).unwrap();
 
         eng.start_charge_therapy();
         for _ in 0..301 {
@@ -1561,10 +1755,14 @@ mod tests {
             assert_eq!(eng.manual_state().energy_j, e);
         }
 
-        // Invalid energies
+        // Invalid energies (no longer on ladder / out of range)
         assert!(eng.set_manual_energy(1).is_err());
+        assert!(eng.set_manual_energy(2).is_err());
+        assert!(eng.set_manual_energy(3).is_err());
         assert!(eng.set_manual_energy(4).is_err());
-        assert!(eng.set_manual_energy(15).is_err());
+        assert!(eng.set_manual_energy(5).is_err());
+        assert!(eng.set_manual_energy(7).is_err());
+        assert!(eng.set_manual_energy(12).is_err());
         assert!(eng.set_manual_energy(400).is_err());
     }
 
