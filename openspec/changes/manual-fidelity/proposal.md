@@ -13,7 +13,7 @@ El simulador debe ser una **réplica fiel** del monitor BeneHeart D30/D20 (crite
 - **Caso 5 — Neonate**: añadir la tercera categoría de paciente.
 - **Caso 6 — Prompts DEA**: adoptar los 8 mensajes del manual §5.7 (ES).
 - **Caso 7 — Menús**: replicar el Menú principal y el Registro Rescate según fotos `menu-06`/`menu-05`.
-- **Material de referencia**: versionar `docs/manual.pdf` e `docs/imagenes-menu.pdf` y las 11 fotos en `docs/referencia/`.
+- **Material de referencia**: el manual y las fotos tienen copyright de Mindray y **no se versionan** (`.gitignore`); los valores y etiquetas oficiales se transcriben a `docs/manual-fidelity.md`.
 
 ## Capabilities
 
@@ -26,7 +26,7 @@ El simulador debe ser una **réplica fiel** del monitor BeneHeart D30/D20 (crite
 
 - `backend/crates/sim-core/src/lib.rs`, `backend/crates/protocol/src/lib.rs`.
 - `frontend/src/components/PhysicalPanel/energySteps.ts`, `frontend/src/components/ManualPanel/ManualPanel.tsx`, `frontend/src/components/PacerPanel/PacerPanel.tsx`, `frontend/src/components/DeaPanel/DeaPanel.tsx`, `frontend/src/components/StatusBar/PatientProfile.tsx`, `frontend/src/components/QuickActions/QuickActions.tsx` (+ componentes de menú nuevos), `frontend/src/theme/tokens.ts`.
-- `frontend/tools/screenshots.mjs` (capturas de menús), `docs/manual-fidelity.md`, `docs/referencia/`.
+- `frontend/tools/screenshots.mjs` (capturas de menús), `docs/manual-fidelity.md`, `.gitignore`.
 
 ## Non-Goals
 

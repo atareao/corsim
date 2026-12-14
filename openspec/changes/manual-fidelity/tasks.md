@@ -1,9 +1,9 @@
 # Tasks — manual-fidelity
 
 ## 0. Material de referencia (docs)
-- [ ] 0.1 Versionar `docs/manual.pdf` e `docs/imagenes-menu.pdf` (ya en `docs/`, sin trackear).
-- [ ] 0.2 Extraer las 11 fotos de menú a `docs/referencia/` como `menu-01.png`…`menu-11.png` (sin colisionar con las 01–07 existentes).
-- [ ] 0.3 Verificar: `docs/referencia/` contiene las 11 imágenes.
+- [ ] 0.1 Excluir del repo el material con copyright (`docs/manual.pdf`, `docs/imagenes-menu.pdf` y fotos de menú) vía `.gitignore`; se conserva solo en local.
+- [ ] 0.2 Transcribir a `docs/manual-fidelity.md` los valores y etiquetas oficiales usados (sin incluir imágenes del manual).
+- [ ] 0.3 Verificar: `git status` no lista los PDFs.
 
 ## 1. Escalera de energía (Caso 1)
 - [ ] 1.1 RED: test (backend `sim-core` + frontend) que exige los escalones `{10,15,20,25,30,50,70,100,120,150,170,200,300,360}` J → falla con la actual `{2,3,5,7,10,20,30,50,70,100,150,200,360}`.

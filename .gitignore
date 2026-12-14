@@ -24,3 +24,8 @@ frontend/screenshots/
 .idea/
 .vscode/
 *.swp
+
+# Material de referencia con copyright (solo local, no versionar)
+docs/manual.pdf
+docs/imagenes-menu.pdf
+docs/referencia/menu-*.png
