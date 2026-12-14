@@ -1,30 +1,42 @@
-# HANDOFF — corsim
+# HANDOFF — corsim · feature/manual-fidelity (P5)
 
 ## Estado
 
-- **Fidelidad visual del chasis D30 (P0–P3)**: implementada, auditada y en **PR #28** → `development` (rama `feature/visual-fidelity`, pendiente de merge).
-- Issue #27 cerrado por el PR. Change OpenSpec `visual-fidelity` **archivado** y delta aplicado a `openspec/specs/ui-chassis/`.
+Feature **P5 — Fidelidad al manual oficial D30** (issue **#31**), rama **`feature/manual-fidelity`** (base `development`).
+Change OpenSpec **`manual-fidelity`** aprobado y validado. **Backend completado** (Casos 1–5). **Frontend pendiente** (Casos 1–7).
 
-## Qué se hizo (resumen)
+## Hecho (backend, commits da81589 / c7e3fb1)
 
-- **P0 (bug)**: el panel de terapia (DEA/Manual/Marcap) colapsaba a altura 0 → corregido el reparto flex (franja inferior ~46%).
-- **P1**: carcasa con bisel + marca sobre el bisel; modo réplica oculta afordancias de app.
-- **P2**: monitorización con `Plet`/`Resp Autom II`, límites/barras de alarma (fuente única del servidor), fondo casi negro, banner central de alerta.
-- **P3**: paneles DEA (diagrama parches + barra de fármacos), Manual (gauge CPM + energía −/+/Carga + Activar sinc.), Marcap (Modo Fijo/Demand + Frec/Salida).
-- **Auditoría React**: hallazgos ALTA/MEDIA resueltos (fuente única de alarma, live region única, botón Menú principal, SSOT energía, touch targets, tokens).
-- **Dev tool**: arnés `frontend/tools/screenshots.mjs` + `just shots` (render vs `docs/referencia/`). Doc: `docs/visual-fidelity.md`.
+- **Caso 1 — Escalera de energía**: `sim-core::ENERGY_LADDER` a 14 valores `{10,15,20,25,30,50,70,100,120,150,170,200,300,360}`; `MIN_ENERGY_J=10`, `MAX_ENERGY_J=360`. `protocol::EnergyLadder.values: [u16;14]`.
+- **Caso 2 — Energía por defecto por categoría/SYNC**: en `sim-core` (`PatientProfile::default_energy_j(sync)`): Adult 200/120, Ped 100/25, Neon 100/25. Se recalcula en `set_patient_profile()` y `set_manual_sync()`.
+- **Caso 3 — Modo marcap**: ya por defecto **Demanda** (sin cambio backend).
+- **Caso 4 — Rango marcap**: constantes `MIN/MAX_PACER_RATE_PPM=30/210`, `MIN/MAX_PACER_OUTPUT_MA=0/200`, `PACER_OUTPUT_STEP_MA=5`; validación en setters.
+- **Caso 5 — Neonate**: `PatientProfile {Adult,Pediatric,Neonate}` en `sim-core` y `protocol` (label `Neon.`). Límites de alarma: mismo set (el manual no da valores neonatales en el material).
+- **Perfil end-to-end**: `RoomState.patient_profile` + `ClientCommand::SetPatientProfile{profile}` (solo instructor); servidor aplica `engine.set_patient_profile` y recalcula energía.
+- Bindings TS regenerados: `cd frontend && pnpm gen:types`.
+- Puertas backend verdes: `cargo fmt` / `clippy -D warnings` / `cargo test --workspace` (sim-core 125, protocol 52, server 30, store 9).
 
-## Verificación
+## Pendiente (frontend — Casos 1–7)
 
-- `just check` verde (backend clippy+tests + frontend). Frontend: **269 tests**, typecheck/lint 0 warnings.
+> `cd frontend && pnpm typecheck` **hoy falla a propósito** (3 errores por tipos nuevos). Arreglar primero.
 
-## Pendiente / siguientes pasos
+- **Fix tipos**: `src/components/StatusBar/PatientProfile.tsx` (falta `Neonate` en `Record<PatientProfile,string>`); mocks `RoomState` sin `patientProfile` en `src/hooks/useTherapy.test.ts` y `src/test/fakeEventSource.ts`.
+- **Caso 1**: `src/components/PhysicalPanel/energySteps.ts` → `ENERGY_STEPS` de 14 valores (alinear con `generated/EnergyLadder`).
+- **Caso 2**: mostrar la energía por defecto que envía el servidor al cambiar categoría/SYNC.
+- **Caso 3**: `src/components/PacerPanel/PacerPanel.tsx` — fallback `?? 'Fijo'` → `'Demanda'`.
+- **Caso 4**: `PacerPanel.tsx` — `PACER_RATE_MIN=30`, `PACER_RATE_MAX=210` (hoy 40/170); output 0–200 paso 5.
+- **Caso 5**: selector `PatientProfile.tsx` con 3 categorías (`Adulto`/`Ped.`/`Neon.`) y **enviar** `sendCommand({ type:'setPatientProfile', profile })`.
+- **Caso 6**: `src/components/DeaPanel/DeaPanel.tsx` — los 8 mensajes del manual §5.7 (hoy 'Conectar parches', 'Analizando...', 'Descarga aconsejada'…).
+- **Caso 7**: Menú principal (`menu-06`) y modal Registro Rescate (`menu-05`) en `QuickActions` + componentes nuevos; tokens, textos ES; ítems fuera de alcance no operativos; capturas en `frontend/tools/screenshots.mjs`.
+- **Puertas**: `pnpm typecheck` · `lint` (0 warnings) · `test` · `build` · `just check`.
+- **Cierre**: `docs/manual-fidelity.md`; auditoría `@react-reviewer`; PR a `development` (squash); `openspec archive manual-fidelity`.
 
-1. Mergear **PR #28** (squash) a `development`.
-2. **P4 (opcional, fuera de alcance)**: representación de accesorios físicos externos (palas `02-palas-manuales.png`, parches).
-3. Fidelidad absoluta de iconografía/micro-tipografía si se desea.
+## Material de referencia (SOLO LOCAL, con copyright — no versionado)
+
+`docs/manual.pdf` e `docs/imagenes-menu.pdf` (gitignored). Valores transcritos ya en el change y este HANDOFF. Fotos de menú renderizadas en `/tmp/opencode/corsim-docs/` (efímero).
 
 ## Contexto útil
 
-- Arnés: `just shots` (server `:3998`, `STATIC_DIR=frontend/dist`); PNG en `frontend/screenshots/` (gitignored).
-- Referencias: `docs/referencia/01..07-*.png` (criterio de aceptación).
+- Comando de shock: `sendCommand`. Accesorio: `[data-testid="accessory-*"]`. Sesión instructor: `/instructor?session=<id>`.
+- Arnés: `just shots` (server `:3998`, `STATIC_DIR=frontend/dist`).
+- Regenerar tipos: `cd frontend && pnpm gen:types`.
