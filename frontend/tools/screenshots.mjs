@@ -2,7 +2,7 @@
 /**
  * Arnés de capturas visuales (herramienta de desarrollo local, NO gate de CI).
  *
- * Renderiza los 5 estados de la UI del BeneHeart D30 y guarda un PNG por
+ * Renderiza los 7 estados de la UI del BeneHeart D30 y guarda un PNG por
  * estado en `frontend/screenshots/` para compararlos contra las fotos reales
  * de `docs/referencia/`:
  *
@@ -11,6 +11,8 @@
  *   04-dea.png             pestaña DEA
  *   05-manual.png          pestaña Manual
  *   06-marcap.png          pestaña Marcap
+ *   08-palas.png           accesorio Palas (dock de palas externas)
+ *   09-parches.png         accesorio Parche (guía de colocación)
  *
  * Uso:
  *   pnpm --dir frontend shots        (o `just shots` desde la raíz)
@@ -28,6 +30,7 @@ import { accessSync, constants, existsSync, mkdirSync, readdirSync, statSync } f
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { URL as URLClass } from 'node:url';
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url)); // frontend/tools/
 const frontendDir = path.dirname(scriptDir); // frontend/
@@ -242,6 +245,47 @@ async function clickTab(page, tabName, file) {
   await shoot(page, file);
 }
 
+async function captureAccessory(browser, page, accessoryTestId, file) {
+  // 1. Leer el session-id del monitor
+  const sessionIdEl = page.locator('[data-testid="instructor-session-id"]');
+  await sessionIdEl.waitFor({ state: 'attached', timeout: SHOT_TIMEOUT });
+  const sessionText = await sessionIdEl.textContent();
+  // El texto viene como " (s1)" o similar, extraer el id
+  const match = sessionText?.match(/\(([^)]+)\)/);
+  const sessionId = match ? match[1] : 'default';
+  console.log(`  → Sesión instructor detectada: ${sessionId}`);
+
+  // 2. Abrir panel de instructor en una NUEVA pestaña (browser.newPage)
+  // para mantener la página del monitor viva con su conexión SSE
+  const instructorUrl = new URLClass(`/instructor?session=${sessionId}`, URL).href;
+  const instructorPage = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  await instructorPage.goto(instructorUrl, { waitUntil: 'load', timeout: 25_000 });
+
+  // 3. Pulsar el botón del accesorio en la pestaña de instructor
+  const accessoryBtn = instructorPage.getByTestId(accessoryTestId);
+  await accessoryBtn.waitFor({ state: 'visible', timeout: SHOT_TIMEOUT });
+  await accessoryBtn.click();
+
+  // 4. Esperar a que el comando se procese en el backend y se propague por SSE
+  await instructorPage.waitForTimeout(2_000);
+
+  // 5. Cerrar pestaña de instructor
+  await instructorPage.close();
+
+  // 6. En la pestaña original (monitor), esperar a que el dock del accesorio sea visible
+  // El monitor nunca perdió su conexión SSE, así que debería recibir el evento pronto
+  await page.waitForTimeout(3_000);
+  if (accessoryTestId === 'accessory-Palas') {
+    await page.locator('[data-testid="external-paddles"]').waitFor({ state: 'visible', timeout: SHOT_TIMEOUT });
+  } else if (accessoryTestId === 'accessory-Parche') {
+    await page.locator('[data-testid="pad-placement-dock"]').waitFor({ state: 'visible', timeout: SHOT_TIMEOUT });
+  }
+  await page.waitForTimeout(1_500); // asienta render
+
+  // 7. Capturar
+  await shoot(page, file);
+}
+
 async function main() {
   const executablePath = detectChromeExecutable();
   const chromium = await loadChromium();
@@ -296,6 +340,14 @@ async function main() {
     await clickTab(page, 'DEA', '04-dea');
     await clickTab(page, 'Manual', '05-manual');
     await clickTab(page, 'Marcap', '06-marcap');
+
+    // --- Accesorios: Palas y Parche ---
+    // Para capturar los accesorios, necesitamos una sesión activa.
+    // El panel de instructor crea la sesión; leemos su id y cambiamos el accesorio.
+    // Usamos una pestaña separada (browser.newPage) para no romper la SSE del monitor.
+    console.log('shots: capturando accesorios...');
+    await captureAccessory(browser, page, 'accessory-Palas', '08-palas');
+    await captureAccessory(browser, page, 'accessory-Parche', '09-parches');
   } finally {
     await browser.close().catch(() => undefined);
   }

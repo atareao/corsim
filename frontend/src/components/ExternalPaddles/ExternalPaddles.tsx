@@ -1,6 +1,13 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { colors, layout, radii, spacing, typography } from '../../theme/tokens';
+import {
+  colors,
+  effects,
+  layout,
+  radii,
+  spacing,
+  typography,
+} from '../../theme/tokens';
 
 export interface ExternalPaddlesProps {
   /** El equipo está armado (cargado) y listo para descargar. */
@@ -23,6 +30,11 @@ export interface ExternalPaddlesProps {
  * Accesibilidad: cada botón es `<button>` con `aria-label` y soporta teclado
  * (Space/Enter). Nota: en web no existe "prensa simultánea real"; el modelo de
  * conjunto pulsado es una aproximación válida para entrenamiento.
+ *
+ * Limitación móvil: en pantallas táctiles no se garantiza detección simultánea real
+ * de dos dedos en botones distintos; el modelo de conjunto pulsado (pointerdown/up)
+ * es la mejor aproximación portable. Se añade `touch-action: manipulation` en el
+ * contenedor para evitar zoom/pan accidental durante la interacción.
  */
 export function ExternalPaddles({ armed, visible, onPaddleShock }: ExternalPaddlesProps) {
   const [pressed, setPressed] = useState<Set<'left' | 'right'>>(new Set());
@@ -42,6 +54,16 @@ export function ExternalPaddles({ armed, visible, onPaddleShock }: ExternalPaddl
     setShowHint(true);
     hintTimeoutRef.current = window.setTimeout(clearHint, ms);
   }, [clearHint]);
+
+  // Limpieza del timeout al desmontar
+  useEffect(() => {
+    return () => {
+      if (hintTimeoutRef.current !== null) {
+        clearTimeout(hintTimeoutRef.current);
+        hintTimeoutRef.current = null;
+      }
+    };
+  }, []);
 
   const handlePointerDown = useCallback((side: 'left' | 'right') => {
     setPressed((prev) => {
@@ -127,13 +149,13 @@ export function ExternalPaddles({ armed, visible, onPaddleShock }: ExternalPaddl
     backgroundColor: colors.paddleGrip,
     border: `1px solid ${colors.textMuted}`,
     marginTop: -layout.paddleGripHeight / 2,
-    zIndex: 1,
+    zIndex: layout.paddleDockZIndex,
   };
 
   const buttonStyle = {
     width: layout.paddleButtonSize,
     height: layout.paddleButtonSize,
-    borderRadius: '50%',
+    borderRadius: radii.round,
     backgroundColor: colors.paddleButton,
     border: 'none',
     cursor: 'pointer',
@@ -142,13 +164,11 @@ export function ExternalPaddles({ armed, visible, onPaddleShock }: ExternalPaddl
     justifyContent: 'center',
     touchAction: 'manipulation' as const,
     userSelect: 'none' as const,
-    boxShadow: `0 2px 4px rgba(0,0,0,0.4)`,
+    boxShadow: effects.paddleButtonShadow,
     position: 'absolute' as const,
     top: layout.paddleButtonOffsetY,
     left: '50%',
     transform: 'translateX(-50%)',
-    minWidth: layout.paddleButtonSize,
-    minHeight: layout.paddleButtonSize,
   };
 
   const labelStyle = {
@@ -157,6 +177,21 @@ export function ExternalPaddles({ armed, visible, onPaddleShock }: ExternalPaddl
     fontFamily: typography.fontFamily,
     textAlign: 'center' as const,
     whiteSpace: 'nowrap' as const,
+  };
+
+  const hintStyle = {
+    position: 'absolute' as const,
+    bottom: layout.paddleHintBottomOffset,
+    left: '50%',
+    transform: 'translateX(-50%)',
+    backgroundColor: colors.bannerCriticalBg,
+    color: colors.textPrimary,
+    padding: `${spacing.xs}px ${spacing.sm}px`,
+    borderRadius: radii.sm,
+    fontSize: typography.fontSize.sm,
+    fontFamily: typography.fontFamily,
+    whiteSpace: 'nowrap' as const,
+    zIndex: layout.paddleHintZIndex,
   };
 
   return (
@@ -171,6 +206,8 @@ export function ExternalPaddles({ armed, visible, onPaddleShock }: ExternalPaddl
         backgroundColor: colors.chassisStrip,
         borderRadius: radii.md,
         border: `1px solid ${colors.textMuted}`,
+        position: 'relative',
+        touchAction: 'manipulation',
       }}
       role="group"
       aria-label="Palas externas de desfibrilación"
@@ -195,27 +232,14 @@ export function ExternalPaddles({ armed, visible, onPaddleShock }: ExternalPaddl
             }}
             tabIndex={0}
           >
-            <span aria-hidden="true" style={{ fontSize: 14, lineHeight: 1 }}>
+            <span aria-hidden="true" style={{ fontSize: layout.paddleIconFontSize, lineHeight: 1 }}>
               ⚡
             </span>
           </button>
           {/* Asa / grip superior */}
           <div style={gripStyle} aria-hidden="true" />
           {/* Marca "3" y triángulo representativo */}
-          <div
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              gap: 2,
-            }}
-            aria-hidden="true"
-          >
-            <span style={{ fontSize: 18, fontWeight: typography.fontWeight.bold, color: colors.textPrimary }}>3</span>
-            <svg width={16} height={12} viewBox="0 0 16 12" fill="none">
-              <path d="M8 1 L15 11 L1 11 Z" stroke={colors.textMuted} strokeWidth={1.5} />
-            </svg>
-          </div>
+          <PaddleMark />
         </div>
         <span style={labelStyle}>Apex</span>
       </div>
@@ -239,51 +263,58 @@ export function ExternalPaddles({ armed, visible, onPaddleShock }: ExternalPaddl
             }}
             tabIndex={0}
           >
-            <span aria-hidden="true" style={{ fontSize: 14, lineHeight: 1 }}>
+            <span aria-hidden="true" style={{ fontSize: layout.paddleIconFontSize, lineHeight: 1 }}>
               ⚡
             </span>
           </button>
           <div style={gripStyle} aria-hidden="true" />
-          <div
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              gap: 2,
-            }}
-            aria-hidden="true"
-          >
-            <span style={{ fontSize: 18, fontWeight: typography.fontWeight.bold, color: colors.textPrimary }}>3</span>
-            <svg width={16} height={12} viewBox="0 0 16 12" fill="none">
-              <path d="M8 1 L15 11 L1 11 Z" stroke={colors.textMuted} strokeWidth={1.5} />
-            </svg>
-          </div>
+          <PaddleMark />
         </div>
         <span style={labelStyle}>Esternón</span>
       </div>
 
       {showHint && (
-        <div
-          style={{
-            position: 'absolute',
-            bottom: layout.paddleDockHeight + spacing.md,
-            left: '50%',
-            transform: 'translateX(-50%)',
-            backgroundColor: colors.bannerCriticalBg,
-            color: colors.textPrimary,
-            padding: `${spacing.xs}px ${spacing.sm}px`,
-            borderRadius: radii.sm,
-            fontSize: typography.fontSize.sm,
-            fontFamily: typography.fontFamily,
-            whiteSpace: 'nowrap',
-            zIndex: 10,
-          }}
-          role="status"
-          aria-live="polite"
-        >
+        <div style={hintStyle} role="status" aria-live="polite">
           Pulse ambos botones para descargar
         </div>
       )}
+    </div>
+  );
+}
+
+/** Sub-componente local reutilizable: marca "3" + triángulo en cada pala. */
+function PaddleMark() {
+  return (
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        gap: layout.paddleMarkGap,
+      }}
+      aria-hidden="true"
+    >
+      <span
+        style={{
+          fontSize: layout.paddleMarkNumberFontSize,
+          fontWeight: typography.fontWeight.bold,
+          color: colors.textPrimary,
+        }}
+      >
+        3
+      </span>
+      <svg
+        width={layout.paddleMarkSvgWidth}
+        height={layout.paddleMarkSvgHeight}
+        viewBox="0 0 16 12"
+        fill="none"
+      >
+        <path
+          d="M8 1 L15 11 L1 11 Z"
+          stroke={colors.textMuted}
+          strokeWidth={layout.paddleMarkSvgStrokeWidth}
+        />
+      </svg>
     </div>
   );
 }

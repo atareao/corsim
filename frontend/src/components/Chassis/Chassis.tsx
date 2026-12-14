@@ -77,6 +77,16 @@ export function Chassis({
   const showPaddleDock = source === 'Palas' && poweredOn && onPaddleShock;
   const showPadDock = source === 'Parche' && poweredOn;
 
+  // Estilos del dock de parches (tokens, sin literales en JSX)
+  const padDockStyle = {
+    display: 'flex',
+    justifyContent: 'center',
+    padding: `${spacing.md}px ${spacing.lg}px`,
+    backgroundColor: colors.chassisStrip,
+    borderRadius: radii.md,
+    border: `1px solid ${colors.textMuted}`,
+  } as const;
+
   return (
     <div
       data-testid="chassis-body"
@@ -270,14 +280,7 @@ export function Chassis({
           {showPadDock && (
             <div
               data-testid="pad-placement-dock"
-              style={{
-                display: 'flex',
-                justifyContent: 'center',
-                padding: `${spacing.md}px ${spacing.lg}px`,
-                backgroundColor: colors.chassisStrip,
-                borderRadius: radii.md,
-                border: `1px solid ${colors.textMuted}`,
-              }}
+              style={padDockStyle}
               role="group"
               aria-label="Guía de colocación de parches"
             >

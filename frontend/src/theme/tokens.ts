@@ -170,6 +170,16 @@ export const layout = {
   paddleButtonOffsetY: 30,
   paddleGap: 24,
   paddleLabelFontSize: 10,
+  paddleMarkNumberFontSize: 18,
+  paddleMarkSvgWidth: 16,
+  paddleMarkSvgHeight: 12,
+  paddleMarkSvgStrokeWidth: 1.5,
+  paddleMarkGap: 2,
+  paddleHintBottomOffset: 120 + 12, // paddleDockHeight + spacing.md
+  paddleIconFontSize: 14,
+  paddleButtonShadow: '0 2px 4px rgba(0,0,0,0.4)',
+  paddleDockZIndex: 1,
+  paddleHintZIndex: 10,
 } as const;
 
 export const responsive = {
@@ -217,6 +227,7 @@ export const effects = {
   chassisShadow: '0 8px 32px rgba(0,0,0,0.5)',
   buttonShadow: '0 2px 6px rgba(0,0,0,0.4)',
   dialInsetShadow: 'inset 0 2px 4px rgba(255,255,255,0.1), 0 3px 8px rgba(0,0,0,0.5)',
+  paddleButtonShadow: '0 2px 4px rgba(0,0,0,0.4)',
 } as const;
 
 export const tokens = {
