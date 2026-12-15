@@ -25,8 +25,8 @@ export interface PacerPanelProps {
   onMainMenu?: () => void;
 }
 
-export const PACER_RATE_MIN = 40;
-export const PACER_RATE_MAX = 170;
+export const PACER_RATE_MIN = 30;
+export const PACER_RATE_MAX = 210;
 export const PACER_OUTPUT_MIN = 0;
 export const PACER_OUTPUT_MAX = 200;
 export const PACER_RATE_DEFAULT = 70;
@@ -48,7 +48,7 @@ export function PacerPanel({
   onResetAlarm,
   onMainMenu,
 }: PacerPanelProps) {
-  const mode = pacerState?.mode ?? 'Fijo';
+  const mode = pacerState?.mode ?? 'Demanda';
   const ratePpm = pacerState?.ratePpm ?? PACER_RATE_DEFAULT;
   const outputMa = pacerState?.outputMa ?? PACER_OUTPUT_DEFAULT;
   const enabled = pacerState?.enabled ?? false;
@@ -142,7 +142,7 @@ export function PacerPanel({
           onClick={() => onSetMode?.('Demanda')}
           style={mode === 'Demanda' ? activeBtnStyle : btnStyle}
         >
-          Demand
+          Demanda
         </button>
       </div>
 
@@ -156,7 +156,7 @@ export function PacerPanel({
             </span>
             <button type="button" aria-label="Aumentar frecuencia marcapasos" data-testid="pacer-rate-up" onClick={handleRateUp} style={btnStyle}>+</button>
           </div>
-          <div style={{ fontSize: typography.fontSize.xs, color: colors.textMuted }}>40–170 ppm</div>
+          <div style={{ fontSize: typography.fontSize.xs, color: colors.textMuted }}>30–210 ppm</div>
         </div>
 
         <div>

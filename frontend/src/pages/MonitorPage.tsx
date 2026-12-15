@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { Chassis } from '../components/Chassis/Chassis';
 import { ConnectionIndicator } from '../components/ConnectionIndicator/ConnectionIndicator';
+import { MainMenuPanel } from '../components/MainMenu/MainMenuPanel';
+import { RescueRecordModal } from '../components/RescueRecord/RescueRecordModal';
 import { RoomProvider } from '../components/RoomProvider/RoomProvider';
 import type { FetchLike } from '../components/RoomProvider/RoomProvider';
 import type { StatusAlert } from '../components/StatusBar/StatusBar';
@@ -153,6 +155,9 @@ function MonitorScreen({ sessionId, uPlotFactory }: { sessionId: string; uPlotFa
     setPoweredOn((on) => !on);
   }, []);
 
+  const [mainMenuOpen, setMainMenuOpen] = useState(false);
+  const [rescueRecordOpen, setRescueRecordOpen] = useState(false);
+
   // Audio: tono de carga mientras el estado sea Charging; parar al salir.
   useEffect(() => {
     if (chargeState === 'Charging' || therapy.manualState?.chargeState === 'charging') {
@@ -269,6 +274,14 @@ function MonitorScreen({ sessionId, uPlotFactory }: { sessionId: string; uPlotFa
       shockDisabled={accessory === 'Palas'}
       poweredOn={poweredOn}
       onPowerToggle={handlePowerToggle}
+      overlay={
+        mainMenuOpen || rescueRecordOpen ? (
+          <>
+            {mainMenuOpen && <MainMenuPanel onClose={() => setMainMenuOpen(false)} />}
+            {rescueRecordOpen && <RescueRecordModal onClose={() => setRescueRecordOpen(false)} />}
+          </>
+        ) : undefined
+      }
     >
       <ConnectionIndicator />
       <div
@@ -358,6 +371,8 @@ function MonitorScreen({ sessionId, uPlotFactory }: { sessionId: string; uPlotFa
         energyJoules={energyJoules}
         orientation={orientation}
         onSilenceAlarm={silenceAlarm}
+        onMainMenu={() => { setRescueRecordOpen(false); setMainMenuOpen(true); }}
+        onRescueRecord={() => { setMainMenuOpen(false); setRescueRecordOpen(true); }}
         mode={uiMode}
         onModeChange={handleModeChange}
         deaState={therapy.deaState}

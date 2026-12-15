@@ -296,6 +296,20 @@ async function main() {
     await clickTab(page, 'DEA', '04-dea');
     await clickTab(page, 'Manual', '05-manual');
     await clickTab(page, 'Marcap', '06-marcap');
+
+    // Menú principal («Menú princip») y registro de rescate.
+    const menuPrincip = page.getByRole('button', { name: 'Menú princip', exact: true });
+    await menuPrincip.waitFor({ state: 'visible', timeout: SHOT_TIMEOUT });
+    await menuPrincip.click();
+    await page.waitForTimeout(1_800);
+    await shoot(page, '12-menu-principal');
+
+    await page.getByTestId('main-menu-close').click();
+    const rescue = page.getByRole('button', { name: 'Registro Rescate', exact: true });
+    await rescue.waitFor({ state: 'visible', timeout: SHOT_TIMEOUT });
+    await rescue.click();
+    await page.waitForTimeout(1_800);
+    await shoot(page, '13-registro-rescate');
   } finally {
     await browser.close().catch(() => undefined);
   }

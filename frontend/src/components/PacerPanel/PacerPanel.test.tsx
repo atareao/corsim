@@ -53,18 +53,43 @@ describe('PacerPanel (bloque 7.1)', () => {
     expect(onSetRate).toHaveBeenCalledWith(65);
   });
 
-  it('stepper Rate respeta mínimo 40', () => {
+  it('stepper Rate respeta mínimo 30', () => {
     const onSetRate = vi.fn();
-    render(<PacerPanel pacerState={makeState({ ratePpm: 40 })} accessory="Elect" onSetRate={onSetRate} />);
+    render(<PacerPanel pacerState={makeState({ ratePpm: 30 })} accessory="Elect" onSetRate={onSetRate} />);
     fireEvent.click(screen.getByTestId('pacer-rate-down'));
-    expect(onSetRate).toHaveBeenCalledWith(40);
+    expect(onSetRate).toHaveBeenCalledWith(30);
   });
 
-  it('stepper Rate respeta máximo 170', () => {
+  it('stepper Rate desde 35 baja a 30 (mínimo del manual)', () => {
     const onSetRate = vi.fn();
-    render(<PacerPanel pacerState={makeState({ ratePpm: 170 })} accessory="Elect" onSetRate={onSetRate} />);
+    render(<PacerPanel pacerState={makeState({ ratePpm: 35 })} accessory="Elect" onSetRate={onSetRate} />);
+    fireEvent.click(screen.getByTestId('pacer-rate-down'));
+    expect(onSetRate).toHaveBeenCalledWith(30);
+  });
+
+  it('stepper Rate respeta máximo 210', () => {
+    const onSetRate = vi.fn();
+    render(<PacerPanel pacerState={makeState({ ratePpm: 210 })} accessory="Elect" onSetRate={onSetRate} />);
     fireEvent.click(screen.getByTestId('pacer-rate-up'));
-    expect(onSetRate).toHaveBeenCalledWith(170);
+    expect(onSetRate).toHaveBeenCalledWith(210);
+  });
+
+  it('stepper Rate desde 205 sube a 210 (máximo del manual)', () => {
+    const onSetRate = vi.fn();
+    render(<PacerPanel pacerState={makeState({ ratePpm: 205 })} accessory="Elect" onSetRate={onSetRate} />);
+    fireEvent.click(screen.getByTestId('pacer-rate-up'));
+    expect(onSetRate).toHaveBeenCalledWith(210);
+  });
+
+  it('muestra el rango de frecuencia 30–210 ppm', () => {
+    render(<PacerPanel pacerState={makeState()} accessory="Elect" />);
+    expect(screen.getByText('30–210 ppm')).toBeInTheDocument();
+  });
+
+  it('el botón de demanda se etiqueta «Demanda»', () => {
+    render(<PacerPanel pacerState={makeState({ mode: 'Demanda' })} accessory="Elect" />);
+    expect(screen.getByTestId('pacer-mode-demand')).toHaveTextContent('Demanda');
+    expect(screen.getByTestId('pacer-mode-demand')).toHaveAttribute('aria-label', 'Pacer demanda');
   });
 
   it('stepper Output + incrementa en 5 mA', () => {
@@ -131,10 +156,12 @@ describe('PacerPanel (bloque 7.1)', () => {
     expect(screen.getByTestId('pacer-output-value')).toHaveTextContent('30 mA');
   });
 
-  it('con pacerState null usa defaults Fijo 70/30', () => {
+  it('con pacerState null usa defaults Demanda 70/30', () => {
     render(<PacerPanel pacerState={null} accessory="Elect" />);
     expect(screen.getByTestId('pacer-rate-value')).toHaveTextContent('70 ppm');
     expect(screen.getByTestId('pacer-output-value')).toHaveTextContent('30 mA');
-    expect(screen.getByTestId('pacer-mode-fixed')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('pacer-mode-demand')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('pacer-mode-fixed')).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByTestId('pacer-mode-demand')).toHaveTextContent('Demanda');
   });
 });

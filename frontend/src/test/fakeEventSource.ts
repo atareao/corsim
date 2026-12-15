@@ -17,6 +17,7 @@ export function makeFakeRoomState(overrides: Partial<RoomState> = {}): RoomState
   return {
     rhythm: 'Sinusal',
     accessory: 'Elect',
+    patientProfile: 'Adult',
     energy: { joules: 200 },
     chargeState: 'Idle',
     timeTicks: 0n,

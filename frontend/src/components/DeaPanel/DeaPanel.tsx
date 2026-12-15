@@ -12,15 +12,15 @@ export interface DeaPanelProps {
 }
 
 const STATE_TEXT: Record<DeaState, string> = {
-  idle: 'Conectar parches',
-  padsConnect: 'Conectar parches',
-  analyzing: 'Analizando...',
-  shockAdvised: 'Descarga aconsejada',
-  noShockAdvised: 'No aconseja descarga',
-  charging: 'Descarga aconsejada',
-  armed: 'Pulse Shock',
-  delivered: 'Descarga aplicada',
-  cancelled: 'Conectar parches',
+  idle: 'Conecte cable eléctr.',
+  padsConnect: 'Aplique parches.',
+  analyzing: 'Analizando. No toque al paciente.',
+  shockAdvised: 'Descarga recomendada.',
+  noShockAdvised: 'Descarga no recomendada.',
+  charging: 'Descarga recomendada.',
+  armed: 'No toque al paciente. Pulse «Shock».',
+  delivered: 'Descarga aplicada.',
+  cancelled: 'Carga anulada.',
 };
 
 export function DeaPanel({ deaState, onStartAnalysis, onShock, onCancel }: DeaPanelProps) {

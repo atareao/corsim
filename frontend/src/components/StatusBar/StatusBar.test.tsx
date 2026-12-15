@@ -25,17 +25,29 @@ describe('StatusBar (bloque 4)', () => {
     expect(screen.getByTestId('status-clock')).toHaveTextContent(/\d{2}-\d{2}-\d{4}\s+\d{2}:\d{2}/);
   });
 
-  it('4.1 el perfil es conmutable Adulto/Pediátrico', () => {
+  it('4.1 el perfil muestra Adulto por defecto y permite cambiar entre 3 categorías', () => {
     render(<StatusBar poweredOn />);
 
-    const profile = screen.getByRole('button', { name: /perfil de paciente/i });
+    const profile = screen.getByTestId('patient-profile');
     expect(profile).toHaveTextContent('Adulto');
     expect(profile).toHaveAttribute('aria-label', 'Perfil de paciente: Adulto');
+    expect(profile).toHaveAttribute('data-profile', 'Adult');
+
     fireEvent.click(profile);
-    expect(profile).toHaveTextContent('Pediátrico');
-    expect(profile).toHaveAttribute('aria-label', 'Perfil de paciente: Pediátrico');
-    fireEvent.click(profile);
-    expect(profile).toHaveTextContent('Adulto');
+    expect(screen.getByTestId('patient-profile-options')).toBeInTheDocument();
+    expect(screen.getByTestId('patient-profile-option-Adult')).toBeInTheDocument();
+    expect(screen.getByTestId('patient-profile-option-Pediatric')).toBeInTheDocument();
+    expect(screen.getByTestId('patient-profile-option-Neonate')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('patient-profile-option-Pediatric'));
+    expect(screen.getByTestId('patient-profile')).toHaveTextContent('Ped.');
+    expect(screen.getByTestId('patient-profile')).toHaveAttribute('data-profile', 'Pediatric');
+    expect(screen.getByTestId('patient-profile')).toHaveAttribute('aria-label', 'Perfil de paciente: Ped.');
+
+    fireEvent.click(screen.getByTestId('patient-profile'));
+    fireEvent.click(screen.getByTestId('patient-profile-option-Neonate'));
+    expect(screen.getByTestId('patient-profile')).toHaveTextContent('Neon.');
+    expect(screen.getByTestId('patient-profile')).toHaveAttribute('data-profile', 'Neonate');
   });
 
   it('4.3 la etiqueta de fuente refleja accessory (Elect/Parche/Palas) y muestra x2', () => {

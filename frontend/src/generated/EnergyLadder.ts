@@ -7,4 +7,4 @@ export type EnergyLadder = {
 /**
  * Energy values in joules.
  */
-values: [number, number, number, number, number, number, number, number, number, number, number, number, number], };
+values: [number, number, number, number, number, number, number, number, number, number, number, number, number, number], };

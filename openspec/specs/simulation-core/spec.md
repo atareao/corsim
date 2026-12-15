@@ -193,6 +193,7 @@ El motor Manual SHALL exponer la impedancia del paciente como un valor **configu
 #### Scenario: Default impedance
 - **WHEN** se crea un motor Manual nuevo
 - **THEN** `impedance_ohm == 51`
+
 ### Requirement: Plethysmography waveform generation
 The engine SHALL generate a bounded plethysmography (SpO2/Plet) sample for a given rhythm and time, producing an organized pulsatile waveform only for perfusing rhythms — those with a palpable pulse per `Rhythm::has_pulse()` (i.e. Sinusal) — and a flat line for every non-perfusing rhythm (Asistolia, FV, TV, PEA).
 
@@ -232,3 +233,59 @@ The new signal buffers and the vitals snapshot SHALL be pure functions of the en
 #### Scenario: Pure functions do not advance time
 - **WHEN** se solicitan `pleth_buffer`/`resp_buffer`/`vitals` sobre un motor
 - **THEN** `time_ticks` no cambia y dos motores idénticos producen exactamente los mismos buffers
+
+### Requirement: Manual defibrillation energy ladder
+El motor SHALL exponer una única escalera de energía para la desfibrilación manual con los valores `{10, 15, 20, 25, 30, 50, 70, 100, 120, 150, 170, 200, 300, 360}` J y un máximo de 360 J, idéntica a la del equipo (manual §6.x/§22.7.2.2). Cualquier valor fuera de rango SHALL rechazarse con `EnergyOutOfRange`.
+
+#### Scenario: Escalera correcta
+- **WHEN** se consultan los escalones de energía disponibles
+- **THEN** son `{10,15,20,25,30,50,70,100,120,150,170,200,300,360}` J (sin 2,3,5,7 y sin duplicar 200)
+
+#### Scenario: Máximo 360 J
+- **WHEN** se intenta seleccionar una energía mayor que 360 J
+- **THEN** la operación se rechaza con `EnergyOutOfRange`
+
+### Requirement: Category-based default energy
+La energía por defecto de la desfibrilación manual SHALL depender de la categoría de paciente y del modo: Adulto 200 J, Pediátrico 100 J, Adulto en SYNC 120 J y Pediátrico en SYNC 25 J (manual §22.7.2.2). Al cambiar la categoría de paciente, la energía por defecto SHALL recalcularse.
+
+#### Scenario: Adulto sin SYNC
+- **WHEN** la categoría es Adulto y SYNC está inactivo
+- **THEN** la energía por defecto es 200 J
+
+#### Scenario: Pediátrico sin SYNC
+- **WHEN** la categoría es Pediátrico y SYNC está inactivo
+- **THEN** la energía por defecto es 100 J
+
+#### Scenario: Adulto en SYNC
+- **WHEN** la categoría es Adulto y SYNC está activo
+- **THEN** la energía por defecto es 120 J
+
+#### Scenario: Cambio de categoría
+- **WHEN** cambia la categoría de paciente
+- **THEN** la energía por defecto se actualiza al valor de la nueva categoría
+
+### Requirement: Pacer default mode and ranges
+El modo de marcapasos por defecto SHALL ser **Demanda** (manual §22.7.2.3). La frecuencia SHALL abarcar 30–210 ppm (defecto 70) y la salida 0–200 mA (defecto 30), con un paso de salida de 5 mA.
+
+#### Scenario: Modo por defecto
+- **WHEN** se accede al modo Marcap
+- **THEN** el modo activo es Demanda
+
+#### Scenario: Rango de frecuencia
+- **WHEN** se ajusta la frecuencia del marcap
+- **THEN** el rango permitido es 30–210 ppm y el defecto 70 ppm
+
+#### Scenario: Rango y paso de salida
+- **WHEN** se ajusta la salida del marcap
+- **THEN** el rango es 0–200 mA, el defecto 30 mA y el paso 5 mA
+
+### Requirement: Patient category Neonate
+Las categorías de paciente SHALL ser tres — `Adult`, `Pediatric` y `Neonate` — como en el equipo (manual §3.6.1). La categoría `Neonate` SHALL aplicar su propia energía por defecto y sus límites de alarma.
+
+#### Scenario: Tres categorías disponibles
+- **WHEN** se consultan las categorías de paciente
+- **THEN** están disponibles Adult, Pediatric y Neonate
+
+#### Scenario: Neonate aplica sus parámetros
+- **WHEN** la categoría es Neonate
+- **THEN** la energía por defecto y los límites de alarma corresponden a la configuración Neonate del equipo
