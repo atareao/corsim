@@ -77,8 +77,6 @@ export interface WaveformCanvasProps {
   poweredOn?: boolean;
   /** Factoría uPlot inyectable (tests); por defecto el uPlot real. */
   uPlotFactory?: UPlotFactory;
-  width?: number;
-  height?: number;
   /** Valor numérico vital (HR/SpO2/Resp) desde el estado de la sala. */
   vitalValue?: number | null;
   /** Ganancia mostrada (p. ej. '1 mV', 'x2'). */
@@ -446,12 +444,11 @@ function RealWaveformCanvas({
   rhythm,
   poweredOn = true,
   uPlotFactory,
-  width = 800,
-  height = 120,
   vitalValue,
   gain,
   signalSource,
   shrinkable = false,
+  resizeObserverFactory,
 }: WaveformCanvasProps) {
   const color = CHANNEL_COLORS[channel];
   const resolvedLabel = label ?? CHANNEL_LABELS[channel];
@@ -486,13 +483,31 @@ function RealWaveformCanvas({
   // lanza hace que `useUplot` devuelva null y se muestre el canvas de reserva.
   const canvas2dOk = useMemo(() => has2dContext(), []);
   const effectiveUPlotFactory = uPlotFactory ?? (canvas2dOk ? undefined : throwingUPlotFactory);
+  const rowHeight = rowHeightFor(channel);
   const plot = useUplot(containerRef, data, {
     color,
-    width,
-    height,
+    // No pasamos width fijo: se usará setSize via ResizeObserver
+    height: rowHeight,
     label: resolvedLabel,
     uPlotFactory: effectiveUPlotFactory,
   });
+
+  // Responsive: al cambiar el tamaño del contenedor (rotación/redimensión)
+  // redimensiona el plot con `setSize` (sin recrearlo).
+  // El efecto depende de `plot` para capturar la instancia por closure;
+  // si `plot` cambia (recreación), el efecto se re-ejecuta y el observe()
+  // fresco dispara una notificación inicial síncrona con la instancia nueva.
+  useEffect(() => {
+    if (!plot) return;
+    const host = containerRef.current;
+    if (!host) return;
+    const observer = (resizeObserverFactory ?? createNativeResizeObserver)(
+      (size) => plot.setSize?.(size),
+    );
+    if (!observer) return;
+    observer.observe(host);
+    return () => observer.disconnect();
+  }, [plot, resizeObserverFactory]);
 
   const effectiveRWaveMarks = rWaveMarks ?? buffer.rWaveMarks;
   const effectivePacingSpikes = pacingSpikes ?? buffer.pacingSpikes;
@@ -566,7 +581,7 @@ function RealWaveformCanvas({
           ref={containerRef}
           style={{
             width: '100%',
-            height,
+            height: rowHeight,
             minHeight: shrinkable ? portraitPlotMinHeight : undefined,
             backgroundColor: colors.screenBackground,
             borderRadius: radii.sm,
@@ -577,12 +592,12 @@ function RealWaveformCanvas({
           <canvas
             data-testid={`waveform-${channel}`}
             aria-label={resolvedLabel}
-            width={width}
-            height={height}
+            width={layout.waveformWidth}
+            height={rowHeight}
             style={{
               display: plot ? 'none' : 'block',
               width: '100%',
-              height,
+              height: rowHeight,
               backgroundColor: colors.screenBackground,
               borderRadius: radii.sm,
             }}
