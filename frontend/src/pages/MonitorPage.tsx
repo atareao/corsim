@@ -201,6 +201,19 @@ function MonitorScreen({ sessionId, uPlotFactory }: { sessionId: string; uPlotFa
     }).catch(() => undefined);
   }, [accessory, sendCommand, playShockBeep, stopChargeTone]);
 
+  const handlePaddleShock = useCallback(() => {
+    // Shock desde palas externas: ambos botones pulsados simultáneamente
+    playShockBeep();
+    stopChargeTone();
+    void sendCommand({
+      type: 'shock',
+      source: 'Palas',
+      frontButton: false,
+      leftPaddle: true,
+      rightPaddle: true,
+    }).catch(() => undefined);
+  }, [sendCommand, playShockBeep, stopChargeTone]);
+
   const silenceAlarm = useCallback(() => {
     setDismissedAlertKey(serverAlertKey);
   }, [serverAlertKey]);
@@ -271,6 +284,7 @@ function MonitorScreen({ sessionId, uPlotFactory }: { sessionId: string; uPlotFa
       chargeState={chargeState}
       onCharge={handleCharge}
       onShock={handleShock}
+      onPaddleShock={handlePaddleShock}
       shockDisabled={accessory === 'Palas'}
       poweredOn={poweredOn}
       onPowerToggle={handlePowerToggle}

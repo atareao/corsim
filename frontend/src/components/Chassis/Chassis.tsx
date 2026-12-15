@@ -8,6 +8,8 @@ import { useOptionalRoomState } from '../../hooks/useRoom';
 import type { Orientation } from '../../hooks/useOrientation';
 import { useOrientation } from '../../hooks/useOrientation';
 import { colors, effects, layout, radii, responsive, spacing, typography } from '../../theme/tokens';
+import { ExternalPaddles } from '../ExternalPaddles/ExternalPaddles';
+import { PadPlacementGraphic } from '../PadPlacementGraphic/PadPlacementGraphic';
 import { FullscreenToggle } from '../FullscreenToggle/FullscreenToggle';
 import { PhysicalPanel } from '../PhysicalPanel/PhysicalPanel';
 import type { StatusAlert } from '../StatusBar/StatusBar';
@@ -22,6 +24,7 @@ export interface ChassisProps {
   chargeState?: ChargeState;
   onCharge?: () => void;
   onShock?: () => void;
+  onPaddleShock?: () => void;
   onAedSelect?: () => void;
   shockDisabled?: boolean;
   /** Estado de encendido controlado externamente (para propagar a trazados). */
@@ -47,6 +50,7 @@ export function Chassis({
   chargeState,
   onCharge,
   onShock,
+  onPaddleShock,
   onAedSelect,
   shockDisabled = false,
   poweredOn: controlledPoweredOn,
@@ -72,6 +76,19 @@ export function Chassis({
   const source: Accessory = accessory ?? room?.state?.accessory ?? 'Elect';
   const energy = energyJoules ?? room?.state?.energy.joules;
   const charge = chargeState ?? room?.state?.chargeState ?? 'Idle';
+
+  const showPaddleDock = source === 'Palas' && poweredOn && onPaddleShock;
+  const showPadDock = source === 'Parche' && poweredOn;
+
+  // Estilos del dock de parches (tokens, sin literales en JSX)
+  const padDockStyle = {
+    display: 'flex',
+    justifyContent: 'center',
+    padding: `${spacing.md}px ${spacing.lg}px`,
+    backgroundColor: colors.chassisStrip,
+    borderRadius: radii.md,
+    border: `1px solid ${colors.textMuted}`,
+  } as const;
 
   return (
     <div
@@ -254,6 +271,25 @@ export function Chassis({
               {!replicaMode ? <FullscreenToggle /> : null}
             </span>
           </div>
+
+          {showPaddleDock && (
+            <ExternalPaddles
+              armed={charge === 'Charged'}
+              visible={true}
+              onPaddleShock={onPaddleShock}
+            />
+          )}
+
+          {showPadDock && (
+            <div
+              data-testid="pad-placement-dock"
+              style={padDockStyle}
+              role="group"
+              aria-label="Guía de colocación de parches"
+            >
+              <PadPlacementGraphic />
+            </div>
+          )}
 
           <div
             data-testid="chassis-screen-row"
