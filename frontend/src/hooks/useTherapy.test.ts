@@ -28,6 +28,7 @@ describe('useTherapy (bloque 4.1)', () => {
       manualState: null,
       pacerState: null,
       alarmLimits: { hr: [120, 50], spo2: [100, 90], resp: [30, 8] },
+      frozen: false,
       ...overrides,
     };
   }

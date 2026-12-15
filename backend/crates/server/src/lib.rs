@@ -38,7 +38,7 @@ use sim_core::{
     TherapyMode as CoreTherapyMode,
 };
 use store::{SessionId, SqlitePool};
-use tokio::sync::{broadcast, mpsc, oneshot};
+use tokio::sync::{broadcast, mpsc, oneshot, watch};
 use tokio_stream::wrappers::BroadcastStream;
 
 const TICK_MS: u64 = 40;
@@ -70,6 +70,7 @@ impl AppState {
 pub struct RoomHandle {
     cmd_tx: mpsc::Sender<RoomCommand>,
     event_tx: broadcast::Sender<ServerEvent>,
+    limits_rx: watch::Receiver<AlarmLimits>,
 }
 
 impl RoomHandle {
@@ -77,6 +78,12 @@ impl RoomHandle {
     #[must_use]
     pub fn subscribe(&self) -> broadcast::Receiver<ServerEvent> {
         self.event_tx.subscribe()
+    }
+
+    /// Returns the current alarm limits for this room.
+    #[must_use]
+    pub fn alarm_limits(&self) -> AlarmLimits {
+        *self.limits_rx.borrow()
     }
 
     /// Sends a command to the room actor and awaits the resulting event.
@@ -174,6 +181,7 @@ fn room_state(engine: &SimEngine, accessory: CoreAccessory) -> RoomState {
         manual_state,
         pacer_state,
         alarm_limits,
+        frozen: engine.frozen(),
         spo2_percent: vitals.spo2_percent,
         resp_rpm: vitals.resp_rpm,
     }
@@ -236,12 +244,15 @@ fn generate_alarms(engine: &SimEngine) -> Vec<Alarm> {
 fn spawn_room(pool: SqlitePool, session_id: String) -> RoomHandle {
     let (cmd_tx, mut cmd_rx) = mpsc::channel::<RoomCommand>(COMMAND_BUFFER);
     let (event_tx, _event_rx) = broadcast::channel::<ServerEvent>(BROADCAST_CAPACITY);
+    let (limits_tx, limits_rx) =
+        watch::channel(AlarmLimits::from(sim_core::AlarmLimits::default()));
     let tx = event_tx.clone();
     let actor_tx = event_tx.clone();
 
     tokio::spawn(async move {
         let tx = actor_tx;
         let mut engine = SimEngine::new();
+        let _ = limits_tx.send(AlarmLimits::from(engine.alarm_limits()));
         let mut accessory = CoreAccessory::Elect;
         let mut ticker = tokio::time::interval(Duration::from_millis(TICK_MS));
         ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
@@ -299,6 +310,7 @@ fn spawn_room(pool: SqlitePool, session_id: String) -> RoomHandle {
                         break;
                     };
                     let response = handle_command(&pool, &session_id, &mut engine, &mut accessory, cmd.role, cmd.command).await;
+                    let _ = limits_tx.send(AlarmLimits::from(engine.alarm_limits()));
                     // Broadcast state-changing outcomes / log / errors as appropriate.
                     match &response {
                         ServerEvent::State { .. } => {
@@ -325,6 +337,7 @@ fn spawn_room(pool: SqlitePool, session_id: String) -> RoomHandle {
     RoomHandle {
         cmd_tx,
         event_tx: tx,
+        limits_rx,
     }
 }
 
@@ -633,6 +646,18 @@ async fn handle_command(
             engine.set_pacer_enabled_therapy(enabled);
             make_state_event(engine, *accessory)
         }
+        ClientCommand::SetFrozen { frozen } => {
+            engine.set_frozen(frozen);
+            make_state_event(engine, *accessory)
+        }
+        ClientCommand::SetAlarmLimits { limits } => {
+            match engine.set_alarm_limits(sim_core::AlarmLimits::from(limits)) {
+                Ok(()) => make_state_event(engine, *accessory),
+                Err(_) => ServerEvent::Error {
+                    message: "invalid alarm limits: high must be >= low".to_string(),
+                },
+            }
+        }
     }
 }
 
@@ -818,8 +843,9 @@ async fn stream_session(
     // Per-subscriber join event: every connection receives the current
     // AlarmLimits as its very first event (before the first broadcast State),
     // regardless of when it joined the room.
-    let limits = AlarmLimits::from(sim_core::AlarmLimits::default());
-    let join_event = ServerEvent::AlarmLimits { limits };
+    let join_event = ServerEvent::AlarmLimits {
+        limits: handle.alarm_limits(),
+    };
     // Build stream filtering lagged errors so subscribers never get disconnected due to slow consumption.
     let broadcast_events = BroadcastStream::new(rx).filter_map(|res| async move { res.ok() });
     let stream = futures::stream::once(async move { join_event })
@@ -2059,5 +2085,119 @@ mod tests {
         assert!(s.resp_rpm > 0, "resp_rpm positive, got {}", s.resp_rpm);
         // hr_ppm should still be present
         assert_eq!(s.hr_ppm, 75);
+    }
+
+    #[tokio::test]
+    async fn set_frozen_toggles_room_state() {
+        let state = test_state().await;
+        let sid = create_session_id(&state).await;
+        let mut engine = SimEngine::new();
+        let mut accessory = CoreAccessory::Elect;
+
+        let resp = handle_command(
+            &state.pool,
+            &sid,
+            &mut engine,
+            &mut accessory,
+            Role::Instructor,
+            ClientCommand::SetFrozen { frozen: true },
+        )
+        .await;
+        match resp {
+            ServerEvent::State { state } => assert!(state.frozen),
+            other => panic!("expected State, got {other:?}"),
+        }
+        assert!(engine.frozen());
+
+        let resp = handle_command(
+            &state.pool,
+            &sid,
+            &mut engine,
+            &mut accessory,
+            Role::Instructor,
+            ClientCommand::SetFrozen { frozen: false },
+        )
+        .await;
+        match resp {
+            ServerEvent::State { state } => assert!(!state.frozen),
+            other => panic!("expected State, got {other:?}"),
+        }
+        assert!(!engine.frozen());
+    }
+
+    #[tokio::test]
+    async fn set_alarm_limits_updates_state_when_valid() {
+        let state = test_state().await;
+        let sid = create_session_id(&state).await;
+        let mut engine = SimEngine::new();
+        let mut accessory = CoreAccessory::Elect;
+
+        let limits = protocol::AlarmLimits {
+            hr: (130, 45),
+            spo2: (98, 85),
+            resp: (25, 10),
+        };
+        let resp = handle_command(
+            &state.pool,
+            &sid,
+            &mut engine,
+            &mut accessory,
+            Role::Instructor,
+            ClientCommand::SetAlarmLimits { limits },
+        )
+        .await;
+        match resp {
+            ServerEvent::State { state } => assert_eq!(state.alarm_limits, limits),
+            other => panic!("expected State, got {other:?}"),
+        }
+        assert_eq!(AlarmLimits::from(engine.alarm_limits()), limits);
+    }
+
+    #[tokio::test]
+    async fn join_alarm_limits_reflects_set_alarm_limits() {
+        let state = test_state().await;
+        let sid = create_session_id(&state).await;
+        let handle = spawn_room(state.pool.clone(), sid);
+        let limits = protocol::AlarmLimits {
+            hr: (130, 45),
+            spo2: (98, 85),
+            resp: (25, 10),
+        };
+        let _ = handle
+            .send_command(Role::Instructor, ClientCommand::SetAlarmLimits { limits })
+            .await;
+        // Same value stream_session sends as the per-subscriber join event.
+        assert_eq!(handle.alarm_limits(), limits);
+    }
+
+    #[tokio::test]
+    async fn set_alarm_limits_invalid_is_rejected_without_mutating() {
+        let state = test_state().await;
+        let sid = create_session_id(&state).await;
+        let mut engine = SimEngine::new();
+        let mut accessory = CoreAccessory::Elect;
+        let before = engine.alarm_limits();
+
+        let invalid = protocol::AlarmLimits {
+            hr: (40, 50), // high < low
+            spo2: (100, 90),
+            resp: (30, 8),
+        };
+        let resp = handle_command(
+            &state.pool,
+            &sid,
+            &mut engine,
+            &mut accessory,
+            Role::Instructor,
+            ClientCommand::SetAlarmLimits { limits: invalid },
+        )
+        .await;
+        match resp {
+            ServerEvent::Error { message } => {
+                assert!(message.contains("invalid alarm limits"), "{message}");
+            }
+            other => panic!("expected Error, got {other:?}"),
+        }
+        assert_eq!(engine.alarm_limits(), before);
     }
 }

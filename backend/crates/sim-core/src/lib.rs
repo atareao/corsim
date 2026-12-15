@@ -57,6 +57,14 @@ impl Default for AlarmLimits {
     }
 }
 
+impl AlarmLimits {
+    /// Returns `true` when every channel has `high >= low`.
+    #[must_use]
+    pub fn is_valid(self) -> bool {
+        self.hr.0 >= self.hr.1 && self.spo2.0 >= self.spo2.1 && self.resp.0 >= self.resp.1
+    }
+}
+
 /// Patient vitals derived deterministically from the current rhythm.
 ///
 /// This is the single source of truth for HR / SpO2 / Resp consumed by the
@@ -319,6 +327,13 @@ pub struct EnergyOutOfRange {
     pub value: u16,
 }
 
+/// Error when setting alarm limits with `high < low` on some channel.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct InvalidAlarmLimits {
+    /// The rejected limits.
+    pub limits: AlarmLimits,
+}
+
 fn clamp_sample(value: f64) -> f64 {
     value.clamp(-2.0, 2.0)
 }
@@ -365,6 +380,10 @@ pub struct SimEngine {
     accessory: Accessory,
     /// Current patient category/profile.
     patient_profile: PatientProfile,
+    /// Whether monitor traces are frozen.
+    frozen: bool,
+    /// Current alarm limits.
+    alarm_limits: AlarmLimits,
 }
 
 impl Default for SimEngine {
@@ -394,6 +413,8 @@ impl SimEngine {
             audio_engine: therapy::audio::AudioEngine::new(),
             accessory: Accessory::Elect,
             patient_profile: PatientProfile::default(),
+            frozen: false,
+            alarm_limits: AlarmLimits::default(),
         }
     }
 
@@ -630,7 +651,28 @@ impl SimEngine {
     /// Returns the alarm limits as a single source of truth.
     #[must_use]
     pub fn alarm_limits(&self) -> AlarmLimits {
-        AlarmLimits::default()
+        self.alarm_limits
+    }
+
+    /// Sets the alarm limits. Every channel requires `high >= low`;
+    /// invalid limits are rejected without changing the current ones.
+    pub fn set_alarm_limits(&mut self, limits: AlarmLimits) -> Result<(), InvalidAlarmLimits> {
+        if !limits.is_valid() {
+            return Err(InvalidAlarmLimits { limits });
+        }
+        self.alarm_limits = limits;
+        Ok(())
+    }
+
+    /// Whether monitor traces are frozen.
+    #[must_use]
+    pub fn frozen(&self) -> bool {
+        self.frozen
+    }
+
+    /// Sets whether monitor traces are frozen.
+    pub fn set_frozen(&mut self, frozen: bool) {
+        self.frozen = frozen;
     }
 
     /// Current patient vitals (single source of truth for the server).
@@ -2092,5 +2134,43 @@ mod tests {
         let v_a = a.vitals();
         let v_b = b.vitals();
         assert_eq!(v_a, v_b);
+    }
+
+    #[test]
+    fn frozen_defaults_to_false_and_toggles() {
+        let mut eng = SimEngine::new();
+        assert!(!eng.frozen());
+        eng.set_frozen(true);
+        assert!(eng.frozen());
+        eng.set_frozen(false);
+        assert!(!eng.frozen());
+    }
+
+    #[test]
+    fn set_alarm_limits_updates_state_when_valid() {
+        let mut eng = SimEngine::new();
+        let limits = AlarmLimits {
+            hr: (130, 45),
+            spo2: (98, 85),
+            resp: (25, 10),
+        };
+        eng.set_alarm_limits(limits).expect("valid limits");
+        assert_eq!(eng.alarm_limits(), limits);
+    }
+
+    #[test]
+    fn set_alarm_limits_rejects_invalid_without_mutating() {
+        let mut eng = SimEngine::new();
+        let before = eng.alarm_limits();
+        let invalid = AlarmLimits {
+            hr: (40, 50),
+            spo2: (100, 90),
+            resp: (30, 8),
+        };
+        let err = eng
+            .set_alarm_limits(invalid)
+            .expect_err("invalid limits must be rejected");
+        assert_eq!(err.limits, invalid);
+        assert_eq!(eng.alarm_limits(), before);
     }
 }

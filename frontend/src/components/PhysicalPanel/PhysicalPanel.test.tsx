@@ -225,3 +225,65 @@ describe('PhysicalPanel responsive / touch (issue #17)', () => {
     expect(dial.style.aspectRatio).toBe('1 / 1');
   });
 });
+
+describe('PhysicalPanel dial navigation (WS-3)', () => {
+  afterEach(() => cleanup());
+
+  it('emite onDialRotate al girar la rueda y con flechas', () => {
+    const onDialRotate = vi.fn();
+    render(
+      <PhysicalPanel
+        poweredOn
+        onPowerToggle={vi.fn()}
+        onDialRotate={onDialRotate}
+      />,
+    );
+
+    const dial = screen.getByTestId('nav-dial');
+    fireEvent.wheel(dial, { deltaY: 100 });
+    fireEvent.wheel(dial, { deltaY: -100 });
+    fireEvent.keyDown(dial, { key: 'ArrowUp' });
+    fireEvent.keyDown(dial, { key: 'ArrowRight' });
+    fireEvent.keyDown(dial, { key: 'ArrowDown' });
+    fireEvent.keyDown(dial, { key: 'ArrowLeft' });
+
+    expect(onDialRotate).toHaveBeenCalledTimes(6);
+    expect(onDialRotate).toHaveBeenNthCalledWith(1, 1);
+    expect(onDialRotate).toHaveBeenNthCalledWith(2, -1);
+    expect(onDialRotate).toHaveBeenNthCalledWith(3, 1);
+    expect(onDialRotate).toHaveBeenNthCalledWith(4, 1);
+    expect(onDialRotate).toHaveBeenNthCalledWith(5, -1);
+    expect(onDialRotate).toHaveBeenNthCalledWith(6, -1);
+  });
+
+  it('emite onDialPress al hacer click o pulsar Enter/Space', () => {
+    const onDialPress = vi.fn();
+    render(
+      <PhysicalPanel
+        poweredOn
+        onPowerToggle={vi.fn()}
+        onDialPress={onDialPress}
+      />,
+    );
+
+    const dial = screen.getByTestId('nav-dial');
+    fireEvent.click(dial);
+    fireEvent.keyDown(dial, { key: 'Enter' });
+    fireEvent.keyDown(dial, { key: ' ' });
+
+    expect(onDialPress).toHaveBeenCalledTimes(3);
+  });
+
+  it('el dial es focusable y muestra foco visible', () => {
+    render(<PhysicalPanel poweredOn onPowerToggle={vi.fn()} />);
+
+    const dial = screen.getByTestId('nav-dial');
+    expect(dial).toHaveAttribute('role', 'button');
+    expect(dial.tabIndex).toBe(0);
+
+    fireEvent.focus(dial);
+    expect(dial.style.outline).toContain('solid');
+    fireEvent.blur(dial);
+    expect(dial.style.outlineStyle).toBe('none');
+  });
+});

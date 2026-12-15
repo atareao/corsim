@@ -47,27 +47,64 @@ describe('MainMenuPanel (menú principal del dispositivo)', () => {
     expect(screen.getByRole('button', { name: 'Contraste alto' })).toBeInTheDocument();
   });
 
-  it('el ítem «SI» aparece atenuado/deshabilitado como en la foto', () => {
+  it('el ítem «SI» aparece deshabilitado como en la foto', () => {
     render(<MainMenuPanel onClose={vi.fn()} />);
 
     const si = screen.getByRole('button', { name: 'SI' });
-    expect(si).toHaveAttribute('aria-disabled', 'true');
+    expect(si).toBeDisabled();
     expect(si.style.opacity).toBe('0.45');
   });
 
-  it('los ítems no operativos se muestran no operativos pero son pulsables sin acción', () => {
+  it('los ítems funcionales llaman a onItemSelect(group,item)', () => {
     const onClose = vi.fn();
-    render(<MainMenuPanel onClose={onClose} />);
+    const onItemSelect = vi.fn();
+    render(<MainMenuPanel onClose={onClose} onItemSelect={onItemSelect} />);
 
-    for (const name of ['Prueba usuario', 'Eventos', 'Contraste alto', 'Bloq. pant.']) {
-      expect(screen.getByRole('button', { name })).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Prueba usuario' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Bloq. pant.' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Volumen' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Imprimir' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Límites' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Arritmia' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ajust.' }));
+
+    expect(onItemSelect).toHaveBeenCalledTimes(7);
+    expect(onItemSelect).toHaveBeenCalledWith('COMÚN', 'Prueba usuario');
+    expect(onItemSelect).toHaveBeenCalledWith('COMÚN', 'Bloq. pant.');
+    expect(onItemSelect).toHaveBeenCalledWith('COMÚN', 'Volumen');
+    expect(onItemSelect).toHaveBeenCalledWith('COMÚN', 'Imprimir');
+    expect(onItemSelect).toHaveBeenCalledWith('ALARMA', 'Límites');
+    expect(onItemSelect).toHaveBeenCalledWith('ALARMA', 'Arritmia');
+    expect(onItemSelect).toHaveBeenCalledWith('ALARMA', 'Ajust.');
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('los ítems deshabilitados no llaman a onItemSelect', () => {
+    const onItemSelect = vi.fn();
+    render(<MainMenuPanel onClose={vi.fn()} onItemSelect={onItemSelect} />);
+
+    const disabledNames = [
+      'Gestión pacientes',
+      'SI',
+      'Tend. tabulares',
+      'Tend. gráficas',
+      'Eventos',
+      'Desig. integra.',
+      'Estadísticas arrit.',
+      'ECG 12 deriv.',
+      'Ajuste de pantalla',
+      'Brillo',
+      'Contraste alto',
+    ];
+
+    for (const name of disabledNames) {
+      const btn = screen.getByRole('button', { name });
+      expect(btn).toBeDisabled();
+      expect(btn).toHaveAttribute('title', 'No disponible en simulador');
+      fireEvent.click(btn);
     }
 
-    fireEvent.click(screen.getByRole('button', { name: 'Bloq. pant.' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Eventos' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Contraste alto' }));
-
-    expect(onClose).not.toHaveBeenCalled();
+    expect(onItemSelect).not.toHaveBeenCalled();
   });
 
   it('la X llama a onClose', () => {

@@ -27,3 +27,6 @@
 - **OpenSpec**: changes cerrados en `openspec/changes/archive/`; specs vivos en `openspec/specs/`.
 - **Plans**: `plans/PLAN-001..010` (los cerrados se renombran a `-ARCHIVED`).
 - **Referencias visuales** (criterio de aceptación): `docs/referencia/01..07-*.png`.
+## Último trabajo
+
+- **Button-wiring (#37, PLAN-011)**: cableados QuickActions (Rest. alarma/Congelar/Imprimir), MainMenuPanel (7 funcionales, resto disabled real) y dial navegación (wheel/teclado/contextual, sin disparo de carga en terapia). Nuevos comandos backend `setFrozen` y `setAlarmLimits` (validación high>=low, join SSE con límites reales). `just check` EXIT 0 (355 tests frontend). Pendiente: PR a `development` (#37 queda abierto hasta merge).

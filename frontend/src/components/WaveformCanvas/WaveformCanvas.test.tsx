@@ -664,3 +664,43 @@ describe('RealWaveformCanvas responsive ResizeObserver (issue #34)', () => {
     expect(respCreationOptions.height).toBe(layout.waveformRowHeightResp);
   });
 });
+
+describe('WaveformCanvas congelado (freeze)', () => {
+  afterEach(() => cleanup());
+
+  it('muestra badge "Congelado" y no aplica muestras nuevas mientras frozen=true', () => {
+    const { factory, instances } = makeMockUPlotFactory();
+    const wavesA = { ecg: [1, 2], pleth: [1, 2], resp: [1, 2], startTick: 0, sampleRateHz: 100, rWaveMarks: [], pacingSpikes: [] };
+    const wavesB = { ecg: [9, 9, 9], pleth: [9, 9, 9], resp: [9, 9, 9], startTick: 0, sampleRateHz: 100, rWaveMarks: [], pacingSpikes: [] };
+
+    const { rerender } = render(
+      <WaveformCanvas channel="ecg" label="ECG" unit="ppm" waves={wavesA} uPlotFactory={factory} />,
+    );
+    // Primera actualización real: cambia datos sin congelar.
+    rerender(
+      <WaveformCanvas channel="ecg" label="ECG" unit="ppm" waves={wavesB} uPlotFactory={factory} />,
+    );
+    expect(lastSetData(instances[0])?.[1]).toEqual([9, 9, 9]);
+
+    // Congelar y llegar muestras nuevas: el plot NO debe actualizarse.
+    rerender(
+      <WaveformCanvas channel="ecg" label="ECG" unit="ppm" waves={wavesB} frozen uPlotFactory={factory} />,
+    );
+    const callsAfterFreeze = instances[0].setData.mock.calls.length;
+    expect(screen.getByTestId('waveform-frozen-ecg')).toHaveTextContent('Congelado');
+
+    const wavesC = { ecg: [5, 5, 5, 5], pleth: [5], resp: [5], startTick: 0, sampleRateHz: 100, rWaveMarks: [], pacingSpikes: [] };
+    rerender(
+      <WaveformCanvas channel="ecg" label="ECG" unit="ppm" waves={wavesC} frozen uPlotFactory={factory} />,
+    );
+    expect(instances[0].setData.mock.calls.length).toBe(callsAfterFreeze);
+    expect(lastSetData(instances[0])?.[1]).toEqual([9, 9, 9]);
+
+    // Al reanudar aplica el dato vigente.
+    rerender(
+      <WaveformCanvas channel="ecg" label="ECG" unit="ppm" waves={wavesC} frozen={false} uPlotFactory={factory} />,
+    );
+    expect(lastSetData(instances[0])?.[1]).toEqual([5, 5, 5, 5]);
+    expect(screen.queryByTestId('waveform-frozen-ecg')).not.toBeInTheDocument();
+  });
+});

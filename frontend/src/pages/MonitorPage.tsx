@@ -2,12 +2,17 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { Chassis } from '../components/Chassis/Chassis';
 import { ConnectionIndicator } from '../components/ConnectionIndicator/ConnectionIndicator';
+import { AlarmLimitsModal } from '../components/AlarmLimitsModal/AlarmLimitsModal';
 import { MainMenuPanel } from '../components/MainMenu/MainMenuPanel';
+import { PrintModal } from '../components/PrintModal/PrintModal';
 import { RescueRecordModal } from '../components/RescueRecord/RescueRecordModal';
+import { RhythmPickerModal } from '../components/RhythmPicker/RhythmPickerModal';
+import { UserTestModal } from '../components/UserTestModal/UserTestModal';
+import { VolumeSlider } from '../components/VolumeSlider/VolumeSlider';
 import { RoomProvider } from '../components/RoomProvider/RoomProvider';
 import type { FetchLike } from '../components/RoomProvider/RoomProvider';
 import type { StatusAlert } from '../components/StatusBar/StatusBar';
-import { colors, responsive, spacing, typography } from '../theme/tokens';
+import { colors, radii, responsive, spacing, typography } from '../theme/tokens';
 import { SignalSource } from '../components/StatusBar/SignalSource';
 import { TherapyArea } from '../components/TherapyArea/TherapyArea';
 import { WaveformCanvas } from '../components/WaveformCanvas/WaveformCanvas';
@@ -25,6 +30,13 @@ import type { EventSourceFactory } from '../hooks/useRoomStream';
 import type { UPlotFactory } from '../hooks/useUplot';
 import type { TherapyMode as ServerTherapyMode } from '../generated/TherapyMode';
 import type { AlarmLimits } from '../generated/AlarmLimits';
+import type { Rhythm } from '../generated/Rhythm';
+import {
+  clickAlarmLimitsConfirm,
+  clickFocusedMenuButton,
+  focusMenuButtonByDial,
+  stepFocusedAlarmInput,
+} from './dialActions';
 
 export interface MonitorPageProps {
   /** Sesión SSE. Si se omite, se crea una sesión nueva en el backend (bootstrap). */
@@ -157,6 +169,16 @@ function MonitorScreen({ sessionId, uPlotFactory }: { sessionId: string; uPlotFa
 
   const [mainMenuOpen, setMainMenuOpen] = useState(false);
   const [rescueRecordOpen, setRescueRecordOpen] = useState(false);
+  const [showPrint, setShowPrint] = useState(false);
+  // Fuente de verdad: el estado de la sala (sin optimista local); el backend
+  // actualiza `frozen` al recibir `setFrozen`.
+  const frozen = state?.frozen ?? false;
+  const [showAlarmLimits, setShowAlarmLimits] = useState(false);
+  const [showUserTest, setShowUserTest] = useState(false);
+  const [showVolume, setShowVolume] = useState(false);
+  const [showRhythm, setShowRhythm] = useState(false);
+  const [screenBlocked, setScreenBlocked] = useState(false);
+  const [volumeLevel, setVolumeLevel] = useState(60);
 
   // Audio: tono de carga mientras el estado sea Charging; parar al salir.
   useEffect(() => {
@@ -217,6 +239,56 @@ function MonitorScreen({ sessionId, uPlotFactory }: { sessionId: string; uPlotFa
   const silenceAlarm = useCallback(() => {
     setDismissedAlertKey(serverAlertKey);
   }, [serverAlertKey]);
+  const toggleFrozen = useCallback(() => {
+    void sendCommand({ type: 'setFrozen', frozen: !frozen }).catch(() => undefined);
+  }, [sendCommand, frozen]);
+
+  const openPrintModal = useCallback(() => {
+    setShowPrint(true);
+  }, []);
+
+  const handleMainMenuItem = useCallback((group: string, item: string) => {
+    void group;
+    setMainMenuOpen(false);
+    if (item === 'Límites' || item === 'Ajust.') {
+      setShowAlarmLimits(true);
+      return;
+    }
+    if (item === 'Arritmia') {
+      setShowRhythm(true);
+      return;
+    }
+    if (item === 'Volumen') {
+      setShowVolume(true);
+      return;
+    }
+    if (item === 'Prueba usuario') {
+      setShowUserTest(true);
+      return;
+    }
+    if (item === 'Bloq. pant.') {
+      setScreenBlocked(true);
+      return;
+    }
+    if (item === 'Imprimir') {
+      setShowPrint(true);
+    }
+  }, []);
+
+  const handleAlarmLimitsConfirm = useCallback((limits: AlarmLimits) => {
+    void sendCommand({ type: 'setAlarmLimits', limits }).catch(() => undefined);
+    setShowAlarmLimits(false);
+  }, [sendCommand]);
+
+  const handleRhythmSelect = useCallback((nextRhythm: Rhythm) => {
+    void sendCommand({ type: 'setRhythm', rhythm: nextRhythm }).catch(() => undefined);
+    setShowRhythm(false);
+  }, [sendCommand]);
+
+  const handleVolumeChange = useCallback((next: number) => {
+    setVolumeLevel(next);
+    void sendCommand({ type: 'logEvent', kind: 'Volume', payload: { level: next } }).catch(() => undefined);
+  }, [sendCommand]);
 
   const serverUiMode = uiModeFromServer(therapy.mode);
   const [modeOverride, setModeOverride] = useState<UiTherapyMode | null>(null);
@@ -230,6 +302,41 @@ function MonitorScreen({ sessionId, uPlotFactory }: { sessionId: string; uPlotFa
     setModeOverride(mode);
     void sendTherapyCommand.setTherapyMode(serverModeFromUi(mode)).catch(() => undefined);
   }, [sendTherapyCommand]);
+
+  const dialFocus: 'menu' | 'alarmLimits' | 'therapy' = mainMenuOpen
+    ? 'menu'
+    : showAlarmLimits
+      ? 'alarmLimits'
+      : 'therapy';
+
+  const handleDialRotate = useCallback((delta: number) => {
+    if (dialFocus === 'therapy') {
+      const modes: UiTherapyMode[] = ['DEA', 'Manual', 'Marcap'];
+      const currentIndex = modes.indexOf(uiMode);
+      const nextIndex = (currentIndex + (delta > 0 ? 1 : -1) + modes.length) % modes.length;
+      handleModeChange(modes[nextIndex]);
+      void sendCommand({ type: 'logEvent', kind: 'DialRotate', payload: { focus: dialFocus, delta } }).catch(() => undefined);
+      return;
+    }
+    // Navegación DOM real + telemetría (el logEvent no sustituye al efecto).
+    if (dialFocus === 'menu') {
+      focusMenuButtonByDial(delta);
+    } else {
+      stepFocusedAlarmInput(delta);
+    }
+    void sendCommand({ type: 'logEvent', kind: 'DialRotate', payload: { focus: dialFocus, delta } }).catch(() => undefined);
+  }, [dialFocus, handleModeChange, sendCommand, uiMode]);
+
+  const handleDialPress = useCallback(() => {
+    // Telemetría siempre; el efecto DOM depende del foco. En terapia el press
+    // es solo confirmación sin efecto clínico: jamás despacha una carga.
+    void sendCommand({ type: 'logEvent', kind: 'DialPress', payload: { focus: dialFocus } }).catch(() => undefined);
+    if (dialFocus === 'menu') {
+      clickFocusedMenuButton();
+    } else if (dialFocus === 'alarmLimits') {
+      clickAlarmLimitsConfirm();
+    }
+  }, [dialFocus, sendCommand]);
 
   // Energía unificada: el panel Manual muestra siempre el mismo valor que la
   // botonería física (optimista transitorio; el servidor confirma después).
@@ -285,14 +392,86 @@ function MonitorScreen({ sessionId, uPlotFactory }: { sessionId: string; uPlotFa
       onCharge={handleCharge}
       onShock={handleShock}
       onPaddleShock={handlePaddleShock}
+      onDialRotate={handleDialRotate}
+      onDialPress={handleDialPress}
       shockDisabled={accessory === 'Palas'}
       poweredOn={poweredOn}
       onPowerToggle={handlePowerToggle}
       overlay={
-        mainMenuOpen || rescueRecordOpen ? (
+        mainMenuOpen ||
+        rescueRecordOpen ||
+        showPrint ||
+        showAlarmLimits ||
+        showUserTest ||
+        showVolume ||
+        showRhythm ||
+        screenBlocked ? (
           <>
-            {mainMenuOpen && <MainMenuPanel onClose={() => setMainMenuOpen(false)} />}
+            {mainMenuOpen && (
+              <MainMenuPanel
+                onClose={() => setMainMenuOpen(false)}
+                onItemSelect={handleMainMenuItem}
+              />
+            )}
             {rescueRecordOpen && <RescueRecordModal onClose={() => setRescueRecordOpen(false)} />}
+            {showPrint && <PrintModal onClose={() => setShowPrint(false)} />}
+            {showAlarmLimits && (
+              <AlarmLimitsModal
+                initialLimits={alarmView.limits ?? state?.alarmLimits ?? undefined}
+                onConfirm={handleAlarmLimitsConfirm}
+                onClose={() => setShowAlarmLimits(false)}
+              />
+            )}
+            {showUserTest && <UserTestModal onClose={() => setShowUserTest(false)} />}
+            {showVolume && (
+              <VolumeSlider
+                value={volumeLevel}
+                onChange={handleVolumeChange}
+                onClose={() => setShowVolume(false)}
+              />
+            )}
+            {showRhythm && (
+              <RhythmPickerModal
+                onSelect={handleRhythmSelect}
+                onClose={() => setShowRhythm(false)}
+              />
+            )}
+            {screenBlocked && (
+              <div
+                role="dialog"
+                aria-label="Pantalla bloqueada"
+                data-testid="screen-blocked-overlay"
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  backgroundColor: 'rgba(0,0,0,0.7)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  zIndex: 1000,
+                }}
+              >
+                <div
+                  style={{
+                    backgroundColor: colors.screenBackground,
+                    padding: spacing.lg,
+                    borderRadius: radii.md,
+                    color: colors.textPrimary,
+                    fontFamily: typography.fontFamily,
+                    textAlign: 'center',
+                  }}
+                >
+                  <p style={{ marginTop: 0 }}>Pantalla bloqueada</p>
+                  <button
+                    type="button"
+                    data-testid="screen-unlock"
+                    onClick={() => setScreenBlocked(false)}
+                  >
+                    Desbloquear
+                  </button>
+                </div>
+              </div>
+            )}
           </>
         ) : undefined
       }
@@ -346,6 +525,7 @@ function MonitorScreen({ sessionId, uPlotFactory }: { sessionId: string; uPlotFa
           poweredOn={poweredOn}
           gain={gain}
           signalSource={signalSource}
+          frozen={frozen}
           shrinkable
         />
         <WaveformCanvas
@@ -362,6 +542,7 @@ function MonitorScreen({ sessionId, uPlotFactory }: { sessionId: string; uPlotFa
           signalSource={signalSource}
           poweredOn={poweredOn}
           rhythm={rhythm}
+          frozen={frozen}
           shrinkable
         />
         <WaveformCanvas
@@ -378,6 +559,7 @@ function MonitorScreen({ sessionId, uPlotFactory }: { sessionId: string; uPlotFa
           signalSource={signalSource}
           poweredOn={poweredOn}
           rhythm={rhythm}
+          frozen={frozen}
           shrinkable
         />
       </div>
@@ -385,6 +567,9 @@ function MonitorScreen({ sessionId, uPlotFactory }: { sessionId: string; uPlotFa
         energyJoules={energyJoules}
         orientation={orientation}
         onSilenceAlarm={silenceAlarm}
+        onFreeze={toggleFrozen}
+        frozen={frozen}
+        onPrint={openPrintModal}
         onMainMenu={() => { setRescueRecordOpen(false); setMainMenuOpen(true); }}
         onRescueRecord={() => { setMainMenuOpen(false); setRescueRecordOpen(true); }}
         mode={uiMode}
@@ -423,6 +608,7 @@ function EcgWaveRow(props: {
   poweredOn: boolean;
   gain: string;
   signalSource: string;
+  frozen?: boolean;
   shrinkable?: boolean;
 }) {
   // Suscripción aislada: solo esta fila se re-renderiza a la frecuencia de ondas.
@@ -449,6 +635,7 @@ function EcgWaveRow(props: {
       vitalValue={props.hrPpm ?? null}
       gain={props.gain}
       signalSource={props.signalSource}
+      frozen={props.frozen}
       shrinkable={props.shrinkable}
     />
   );

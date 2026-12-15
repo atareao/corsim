@@ -21,6 +21,17 @@ describe('QuickActions (bloque 6)', () => {
     }
   });
 
+  it('muestra "Reanudar" (aria-pressed) cuando frozen=true y "Congelar" cuando no', () => {
+    const { rerender } = render(<QuickActions frozen={false} />);
+    const freeze = screen.getByRole('button', { name: 'Congelar' });
+    expect(freeze).toHaveAttribute('aria-pressed', 'false');
+
+    rerender(<QuickActions frozen />);
+    const resume = screen.getByRole('button', { name: 'Reanudar trazados' });
+    expect(resume).toHaveTextContent('Reanudar');
+    expect(resume).toHaveAttribute('aria-pressed', 'true');
+  });
+
   it('6.5 cada acción invoca su callback (Función = toggle del panel de terapia)', () => {
     const onResetAlarm = vi.fn();
     const onFreeze = vi.fn();

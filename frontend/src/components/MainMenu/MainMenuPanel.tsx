@@ -4,6 +4,7 @@ import { colors, effects, layout, radii, spacing, typography } from '../../theme
 
 export interface MainMenuPanelProps {
   onClose: () => void;
+  onItemSelect?: (group: string, item: string) => void;
 }
 
 interface MenuItem {
@@ -22,7 +23,7 @@ const GROUPS: MenuGroup[] = [
     items: [
       { label: 'Prueba usuario' },
       { label: 'Bloq. pant.' },
-      { label: 'Gestión pacientes' },
+      { label: 'Gestión pacientes', disabled: true },
       { label: 'Volumen' },
       { label: 'Imprimir' },
     ],
@@ -39,25 +40,25 @@ const GROUPS: MenuGroup[] = [
   {
     title: 'REVISAR',
     items: [
-      { label: 'Tend. tabulares' },
-      { label: 'Tend. gráficas' },
-      { label: 'Eventos' },
-      { label: 'Desig. integra.' },
-      { label: 'Estadísticas arrit.' },
-      { label: 'ECG 12 deriv.' },
+      { label: 'Tend. tabulares', disabled: true },
+      { label: 'Tend. gráficas', disabled: true },
+      { label: 'Eventos', disabled: true },
+      { label: 'Desig. integra.', disabled: true },
+      { label: 'Estadísticas arrit.', disabled: true },
+      { label: 'ECG 12 deriv.', disabled: true },
     ],
   },
   {
     title: 'PANTALLA',
     items: [
-      { label: 'Ajuste de pantalla' },
-      { label: 'Brillo' },
-      { label: 'Contraste alto' },
+      { label: 'Ajuste de pantalla', disabled: true },
+      { label: 'Brillo', disabled: true },
+      { label: 'Contraste alto', disabled: true },
     ],
   },
 ];
 
-export function MainMenuPanel({ onClose }: MainMenuPanelProps) {
+export function MainMenuPanel({ onClose, onItemSelect }: MainMenuPanelProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -169,29 +170,40 @@ export function MainMenuPanel({ onClose }: MainMenuPanelProps) {
                 {group.title}
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.sm }}>
-                {group.items.map((item) => (
-                  <button
-                    key={item.label}
-                    type="button"
-                    aria-disabled="true"
-                    style={{
-                      width: '100%',
-                      padding: `${spacing.sm}px ${spacing.sm}px`,
-                      border: `1px solid ${colors.controlBorder}`,
-                      borderRadius: radii.sm,
-                      backgroundColor: colors.buttonFace,
-                      color: colors.buttonText,
-                      fontFamily: typography.fontFamily,
-                      fontSize: typography.fontSize.sm,
-                      fontWeight: typography.fontWeight.medium,
-                      textAlign: 'left',
-                      cursor: 'default',
-                      opacity: item.disabled ? layout.opacityDisabled : 1,
-                    }}
-                  >
-                    {item.label}
-                  </button>
-                ))}
+                {group.items.map((item) => {
+                  const isDisabled = item.disabled === true;
+                  return (
+                    <button
+                      key={item.label}
+                      type="button"
+                      disabled={isDisabled}
+                      title={isDisabled ? 'No disponible en simulador' : undefined}
+                      onClick={
+                        isDisabled
+                          ? undefined
+                          : () => {
+                              onItemSelect?.(group.title, item.label);
+                            }
+                      }
+                      style={{
+                        width: '100%',
+                        padding: `${spacing.sm}px ${spacing.sm}px`,
+                        border: `1px solid ${colors.controlBorder}`,
+                        borderRadius: radii.sm,
+                        backgroundColor: colors.buttonFace,
+                        color: colors.buttonText,
+                        fontFamily: typography.fontFamily,
+                        fontSize: typography.fontSize.sm,
+                        fontWeight: typography.fontWeight.medium,
+                        textAlign: 'left',
+                        cursor: isDisabled ? 'not-allowed' : 'pointer',
+                        opacity: isDisabled ? layout.opacityDisabled : 1,
+                      }}
+                    >
+                      {item.label}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           ))}
