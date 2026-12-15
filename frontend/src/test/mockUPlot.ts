@@ -5,6 +5,7 @@ import type { UPlotAlignedData, UPlotFactory } from '../hooks/useUplot';
 /** Instancia mock de uPlot (jsdom no implementa canvas 2d). */
 export interface MockUPlotInstance {
   setData: ReturnType<typeof vi.fn<(data: UPlotAlignedData) => void>>;
+  setSize: ReturnType<typeof vi.fn<(size: { width: number; height: number }) => void>>;
   destroy: ReturnType<typeof vi.fn<() => void>>;
 }
 
@@ -19,6 +20,7 @@ export function makeMockUPlotFactory(): MockUPlotFactory {
   const factory = vi.fn<UPlotFactory>(() => {
     const instance: MockUPlotInstance = {
       setData: vi.fn<(data: UPlotAlignedData) => void>(),
+      setSize: vi.fn<(size: { width: number; height: number }) => void>(),
       destroy: vi.fn<() => void>(),
     };
     instances.push(instance);

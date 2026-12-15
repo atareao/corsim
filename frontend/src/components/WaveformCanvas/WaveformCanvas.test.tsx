@@ -8,9 +8,9 @@ import {
   resetFakeEventSources,
 } from '../../test/fakeEventSource';
 import { lastSetData, makeMockUPlotFactory } from '../../test/mockUPlot';
-import { colors } from '../../theme/tokens';
+import { colors, layout } from '../../theme/tokens';
 import { WAVEFORM_WINDOW_SECONDS, WaveformCanvas } from './WaveformCanvas';
-import type { OverlayTargetLike, PlotFactory } from './waveformUtils';
+import type { OverlayTargetLike, PlotFactory, ResizeObserverFactory } from './waveformUtils';
 
 describe('WaveformCanvas', () => {
   afterEach(() => cleanup());
@@ -449,5 +449,218 @@ describe('WaveformCanvas responsive ResizeObserver (issue #17)', () => {
     expect(canvas.height).toBe(120);
 
     vi.unstubAllGlobals();
+  });
+});
+
+describe('RealWaveformCanvas responsive ResizeObserver (issue #34)', () => {
+  afterEach(() => cleanup());
+
+  // Helper: mock ResizeObserver factory que normaliza entries como createNativeResizeObserver
+  function makeMockResizeObserverFactory() {
+    const holder: { cb: ((size: { width: number; height: number }) => void) | null } = { cb: null };
+    const factory = vi.fn<ResizeObserverFactory>((cb) => {
+      holder.cb = cb;
+      return {
+        observe: vi.fn(),
+        disconnect: vi.fn(),
+      };
+    });
+    const trigger = (width: number, height: number) => holder.cb?.({ width, height });
+    return { factory, trigger };
+  }
+
+  // Helper: mock ResizeObserver que invoca callback DENTRO de observe() (síncrono, notificación inicial)
+  function makeSyncMockResizeObserverFactory() {
+    const holder: { cb: ((size: { width: number; height: number }) => void) | null } = { cb: null };
+    const factory = vi.fn<ResizeObserverFactory>((cb) => {
+      holder.cb = cb;
+      return {
+        observe: vi.fn(() => {
+          // Notificación inicial síncrona: simula RO nativo que notifica tamaño actual al observar
+          if (holder.cb) holder.cb({ width: 960, height: 110 });
+        }),
+        disconnect: vi.fn(),
+      };
+    });
+    return { factory };
+  }
+
+  it('usa ResizeObserver inyectado y llama setSize con ancho del contenedor sin recrear uPlotFactory', () => {
+    const { factory: resizeObserverFactory, trigger } = makeMockResizeObserverFactory();
+    const { factory, instances } = makeMockUPlotFactory();
+
+    const waves = {
+      ecg: [0.1, 0.2, 0.3],
+      pleth: [],
+      resp: [],
+      startTick: 0,
+      sampleRateHz: 100,
+      rWaveMarks: [],
+      pacingSpikes: [],
+    };
+
+    render(
+      <WaveformCanvas
+        channel="ecg"
+        label="ECG"
+        unit="ppm"
+        waves={waves}
+        uPlotFactory={factory}
+        resizeObserverFactory={resizeObserverFactory}
+      />,
+    );
+
+    expect(factory).toHaveBeenCalledTimes(1);
+    expect(resizeObserverFactory).toHaveBeenCalledTimes(1);
+
+    // Simular resize del contenedor
+    trigger(960, 110);
+
+    // Debe llamar setSize en la instancia
+    expect(instances[0].setSize).toHaveBeenCalledWith({ width: 960, height: 110 });
+    // NO debe recrear la factoría
+    expect(factory).toHaveBeenCalledTimes(1);
+  });
+
+  it('callback síncrono en observe() inicial aplica setSize sin trigger manual (cubre race BLOCKER 1)', () => {
+    const { factory: resizeObserverFactory } = makeSyncMockResizeObserverFactory();
+    const { factory, instances } = makeMockUPlotFactory();
+
+    const waves = {
+      ecg: [0.1, 0.2, 0.3],
+      pleth: [],
+      resp: [],
+      startTick: 0,
+      sampleRateHz: 100,
+      rWaveMarks: [],
+      pacingSpikes: [],
+    };
+
+    render(
+      <WaveformCanvas
+        channel="ecg"
+        label="ECG"
+        unit="ppm"
+        waves={waves}
+        uPlotFactory={factory}
+        resizeObserverFactory={resizeObserverFactory}
+      />,
+    );
+
+    // Sin trigger manual: observe() ya disparó el callback con {width:960,height:110}
+    expect(instances[0].setSize).toHaveBeenCalledWith({ width: 960, height: 110 });
+    expect(factory).toHaveBeenCalledTimes(1);
+  });
+
+  it('recreación por cambio de label: factory 2 veces y setSize se aplica a instancia nueva', () => {
+    const { factory: resizeObserverFactory, trigger } = makeMockResizeObserverFactory();
+    const { factory, instances } = makeMockUPlotFactory();
+
+    const waves = {
+      ecg: [0.1, 0.2, 0.3],
+      pleth: [],
+      resp: [],
+      startTick: 0,
+      sampleRateHz: 100,
+      rWaveMarks: [],
+      pacingSpikes: [],
+    };
+
+    const { rerender } = render(
+      <WaveformCanvas
+        channel="ecg"
+        label="ECG"
+        unit="ppm"
+        waves={waves}
+        uPlotFactory={factory}
+        resizeObserverFactory={resizeObserverFactory}
+      />,
+    );
+
+    expect(factory).toHaveBeenCalledTimes(1);
+
+    // Cambiar label -> recrea la instancia uPlot
+    rerender(
+      <WaveformCanvas
+        channel="ecg"
+        label="ECG II"
+        unit="ppm"
+        waves={waves}
+        uPlotFactory={factory}
+        resizeObserverFactory={resizeObserverFactory}
+      />,
+    );
+
+    // Factory llamada 2 veces (recreación)
+    expect(factory).toHaveBeenCalledTimes(2);
+    // Dos instancias en el array
+    expect(instances).toHaveLength(2);
+
+    // Disparar resize: debe aplicarse a la instancia NUEVA (instances[1])
+    trigger(720, 110);
+    expect(instances[1].setSize).toHaveBeenCalledWith({ width: 720, height: 110 });
+    // La vieja NO debe recibir el setSize (con el guard sizeRef no hay setSize en mount)
+    expect(instances[0].setSize).toHaveBeenCalledTimes(0);
+  });
+
+  it('alto del plot en creación usa tokens layout.waveformRowHeight* por canal', () => {
+    const { factory: resizeObserverFactory } = makeMockResizeObserverFactory();
+
+    const waves = {
+      ecg: [0.1, 0.2],
+      pleth: [],
+      resp: [],
+      startTick: 0,
+      sampleRateHz: 100,
+      rWaveMarks: [],
+      pacingSpikes: [],
+    };
+
+    // ECG: assert creación con height = layout.waveformRowHeightEcg (110)
+    const { factory: factoryEcg } = makeMockUPlotFactory();
+    render(
+      <WaveformCanvas
+        channel="ecg"
+        label="ECG"
+        unit="ppm"
+        waves={waves}
+        uPlotFactory={factoryEcg}
+        resizeObserverFactory={resizeObserverFactory}
+      />,
+    );
+    const ecgCreationOptions = factoryEcg.mock.calls[0][0];
+    expect(ecgCreationOptions.height).toBe(layout.waveformRowHeightEcg);
+    cleanup();
+
+    // Plet: assert creación con height = layout.waveformRowHeightPleth (52)
+    const { factory: factoryPlet } = makeMockUPlotFactory();
+    render(
+      <WaveformCanvas
+        channel="pleth"
+        label="Plet"
+        unit="%"
+        waves={waves}
+        uPlotFactory={factoryPlet}
+        resizeObserverFactory={resizeObserverFactory}
+      />,
+    );
+    const plethCreationOptions = factoryPlet.mock.calls[0][0];
+    expect(plethCreationOptions.height).toBe(layout.waveformRowHeightPleth);
+    cleanup();
+
+    // Resp: assert creación con height = layout.waveformRowHeightResp (64)
+    const { factory: factoryResp } = makeMockUPlotFactory();
+    render(
+      <WaveformCanvas
+        channel="resp"
+        label="Resp"
+        unit="rpm"
+        waves={waves}
+        uPlotFactory={factoryResp}
+        resizeObserverFactory={resizeObserverFactory}
+      />,
+    );
+    const respCreationOptions = factoryResp.mock.calls[0][0];
+    expect(respCreationOptions.height).toBe(layout.waveformRowHeightResp);
   });
 });

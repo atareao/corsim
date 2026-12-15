@@ -9,6 +9,7 @@ export type UPlotAlignedData = [number[], (number | null)[]];
 /** Superficie mínima de una instancia uPlot que usa el wrapper. */
 export interface UPlotInstanceLike {
   setData(data: UPlotAlignedData, resetScales?: boolean): void;
+  setSize?(size: { width: number; height: number }): void;
   destroy(): void;
 }
 
@@ -19,9 +20,15 @@ export type UPlotFactory = (
   target: HTMLElement,
 ) => UPlotInstanceLike;
 
-/** Factoría por defecto: el constructor real de uPlot. */
-export const defaultUPlotFactory: UPlotFactory = (options, data, target) =>
-  new uPlot(options, data, target);
+/** Factoría por defecto: el constructor real de uPlot, envuelto para exponer la superficie mínima (`setData`/`setSize`/`destroy`). */
+export const defaultUPlotFactory: UPlotFactory = (options, data, target) => {
+  const plot = new uPlot(options, data, target);
+  return {
+    setData: (d: UPlotAlignedData, resetScales?: boolean) => plot.setData(d as uPlot.AlignedData, resetScales),
+    setSize: (size: { width: number; height: number }) => plot.setSize(size),
+    destroy: () => plot.destroy(),
+  };
+};
 
 export interface UseUplotOptions {
   /** Color de la serie (`tokens.ts`: verde ECG, cian Plet, amarillo Resp). */
@@ -58,6 +65,7 @@ export function useUplot(
     dataRef.current = data;
   });
   const sentRef = useRef<UPlotAlignedData | null>(null);
+  const sizeRef = useRef({ width, height });
 
   useEffect(() => {
     const target = containerRef.current;
@@ -66,9 +74,12 @@ export function useUplot(
     }
     let created: UPlotInstanceLike;
     try {
+      // Usa el ancho real del contenedor (layout) si está disponible;
+      // en jsdom clientWidth=0 y cae al fallback `width` (800).
+      const initialWidth = target.clientWidth || width;
       created = uPlotFactory(
         {
-          width,
+          width: initialWidth,
           height,
           legend: { show: false },
           axes: [{ show: false }, { show: false }],
@@ -83,10 +94,14 @@ export function useUplot(
     }
     sentRef.current = dataRef.current;
     setInstance(created);
+    // Inicializa sizeRef con el prop width (no el medido) para que el efecto
+    // de resize no dispare setSize espurio comparando medido vs prop.
+    sizeRef.current = { width, height };
     return () => {
       created.destroy();
     };
-  }, [color, containerRef, height, label, uPlotFactory, width]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- width/height intentionally omitted; size changes handled by separate setSize effect
+  }, [color, containerRef, label, uPlotFactory]);
 
   useEffect(() => {
     if (!instance || sentRef.current === data) {
@@ -95,6 +110,16 @@ export function useUplot(
     instance.setData(data);
     sentRef.current = data;
   }, [data, instance]);
+
+  // Redimensiona el plot cuando cambian width/height (sin recrear).
+  // Actualiza sizeRef DESPUÉS de llamar a setSize para evitar emisión espuria en mount.
+  useEffect(() => {
+    if (!instance) return;
+    const prev = sizeRef.current;
+    if (prev.width === width && prev.height === height) return;
+    instance.setSize?.({ width, height });
+    sizeRef.current = { width, height };
+  }, [instance, width, height]);
 
   return instance;
 }

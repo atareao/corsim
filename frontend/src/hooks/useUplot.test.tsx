@@ -7,6 +7,7 @@ import { useUplot } from './useUplot';
 
 interface MockPlot {
   setData: ReturnType<typeof vi.fn<(data: UPlotAlignedData) => void>>;
+  setSize: ReturnType<typeof vi.fn<(size: { width: number; height: number }) => void>>;
   destroy: ReturnType<typeof vi.fn<() => void>>;
 }
 
@@ -15,6 +16,7 @@ function makeMockFactory() {
   const factory = vi.fn<UPlotFactory>(() => {
     const instance: MockPlot = {
       setData: vi.fn<(data: UPlotAlignedData) => void>(),
+      setSize: vi.fn<(size: { width: number; height: number }) => void>(),
       destroy: vi.fn<() => void>(),
     };
     instances.push(instance);
@@ -27,13 +29,17 @@ function Harness({
   data,
   factory,
   color = '#39ff88',
+  width = 800,
+  height = 120,
 }: {
   data: UPlotAlignedData;
   factory: UPlotFactory;
   color?: string;
+  width?: number;
+  height?: number;
 }) {
   const ref = useRef<HTMLDivElement | null>(null);
-  useUplot(ref, data, { color, width: 800, height: 120, uPlotFactory: factory });
+  useUplot(ref, data, { color, width, height, uPlotFactory: factory });
   return <div ref={ref} data-testid="plot-target" />;
 }
 
@@ -79,5 +85,27 @@ describe('useUplot (bloque 4)', () => {
     });
     render(<Harness data={[[0], [0]]} factory={factory} />);
     expect(screen.getByTestId('plot-target')).toBeInTheDocument();
+  });
+
+  it('expone setSize y lo llama sin recrear la instancia', () => {
+    const { factory, instances } = makeMockFactory();
+    const { rerender } = render(<Harness data={[[0], [0]]} factory={factory} />);
+
+    // La instancia debe tener setSize
+    expect(typeof instances[0].setSize).toBe('function');
+
+    // Cambiar width/height via props -> NO debe recrear (factory 1 vez)
+    rerender(<Harness data={[[0], [0]]} factory={factory} width={600} height={100} />);
+
+    expect(factory).toHaveBeenCalledTimes(1);
+    expect(instances[0].setSize).toHaveBeenCalledWith({ width: 600, height: 100 });
+  });
+
+  it('NO llama setSize en mount (guard sizeRef evita emisión espuria)', () => {
+    const { factory, instances } = makeMockFactory();
+    render(<Harness data={[[0], [0]]} factory={factory} />);
+
+    // En mount no debe llamar setSize; solo en cambios posteriores de width/height
+    expect(instances[0].setSize).not.toHaveBeenCalled();
   });
 });
