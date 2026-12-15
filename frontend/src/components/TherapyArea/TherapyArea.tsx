@@ -16,6 +16,8 @@ export interface TherapyAreaProps {
   energyJoules?: number;
   onSilenceAlarm?: () => void;
   onFreeze?: () => void;
+  /** Trazados congelados (estado de la sala); el botón muestra «Reanudar». */
+  frozen?: boolean;
   onRescueRecord?: () => void;
   onPrint?: () => void;
   onMainMenu?: () => void;
@@ -55,6 +57,7 @@ export function TherapyArea({
   energyJoules,
   onSilenceAlarm,
   onFreeze,
+  frozen,
   onRescueRecord,
   onPrint,
   onMainMenu,
@@ -141,6 +144,7 @@ export function TherapyArea({
       <QuickActions
         onResetAlarm={onSilenceAlarm}
         onFreeze={onFreeze}
+        frozen={frozen}
         onRescueRecord={onRescueRecord}
         onPrint={onPrint}
         onMainMenu={onMainMenu}

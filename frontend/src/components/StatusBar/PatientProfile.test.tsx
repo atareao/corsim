@@ -22,6 +22,7 @@ function makeRoomState(overrides: Partial<RoomStreamState> = {}): RoomStreamStat
       manualState: { energyJ: 200, chargeState: 'idle', sync: false, impedanceOhm: 51 },
       pacerState: null,
       alarmLimits: { hr: [120, 50], spo2: [100, 90], resp: [30, 8] },
+      frozen: false,
     },
     logs: [],
     connection: 'open',

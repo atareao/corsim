@@ -63,6 +63,10 @@ pacerState: PacerStateView | null,
  */
 alarmLimits: AlarmLimits, 
 /**
+ * Whether monitor traces are frozen.
+ */
+frozen: boolean, 
+/**
  * Peripheral oxygen saturation in percent (0 = not measurable).
  */
 spo2Percent: number, 

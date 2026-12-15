@@ -454,6 +454,14 @@ pub struct AlarmLimits {
     pub resp: (u16, u16),
 }
 
+impl AlarmLimits {
+    /// Returns `true` when every channel has `high >= low`.
+    #[must_use]
+    pub fn is_valid(self) -> bool {
+        self.hr.0 >= self.hr.1 && self.spo2.0 >= self.spo2.1 && self.resp.0 >= self.resp.1
+    }
+}
+
 impl Default for AlarmLimits {
     fn default() -> Self {
         Self {
@@ -470,6 +478,16 @@ impl From<sim_core::AlarmLimits> for AlarmLimits {
             hr: core.hr,
             spo2: core.spo2,
             resp: core.resp,
+        }
+    }
+}
+
+impl From<AlarmLimits> for sim_core::AlarmLimits {
+    fn from(wire: AlarmLimits) -> Self {
+        Self {
+            hr: wire.hr,
+            spo2: wire.spo2,
+            resp: wire.resp,
         }
     }
 }
@@ -644,6 +662,16 @@ pub enum ClientCommand {
         /// Patient impedance in ohms.
         ohm: u16,
     },
+    /// Freeze or unfreeze the monitor traces (UI state).
+    SetFrozen {
+        /// Whether traces are frozen.
+        frozen: bool,
+    },
+    /// Set alarm limits for all vital-sign channels.
+    SetAlarmLimits {
+        /// New alarm limits (each channel requires high >= low).
+        limits: AlarmLimits,
+    },
 }
 
 /// Snapshot of the room state broadcast to every subscriber.
@@ -678,6 +706,8 @@ pub struct RoomState {
     pub pacer_state: Option<PacerStateView>,
     /// Alarm limits (single source of truth).
     pub alarm_limits: AlarmLimits,
+    /// Whether monitor traces are frozen.
+    pub frozen: bool,
     /// Peripheral oxygen saturation in percent (0 = not measurable).
     pub spo2_percent: u16,
     /// Respiratory rate in breaths per minute.
@@ -956,6 +986,46 @@ mod tests {
         .expect("serialize shock");
         assert!(shock.contains("\"type\":\"shock\""), "{shock}");
         assert!(shock.contains("\"frontButton\":true"), "{shock}");
+
+        let frozen = serde_json::to_string(&ClientCommand::SetFrozen { frozen: false })
+            .expect("serialize setFrozen");
+        assert_eq!(frozen, r#"{"type":"setFrozen","frozen":false}"#);
+
+        let limits = serde_json::to_string(&ClientCommand::SetAlarmLimits {
+            limits: AlarmLimits::default(),
+        })
+        .expect("serialize setAlarmLimits");
+        assert!(limits.contains(r#""type":"setAlarmLimits""#), "{limits}");
+        assert!(limits.contains("\"limits\":"), "{limits}");
+    }
+
+    #[test]
+    fn alarm_limits_validation_requires_high_gte_low_per_channel() {
+        assert!(AlarmLimits::default().is_valid());
+        assert!(AlarmLimits {
+            hr: (120, 120),
+            spo2: (90, 90),
+            resp: (8, 8)
+        }
+        .is_valid());
+        assert!(!AlarmLimits {
+            hr: (49, 50),
+            spo2: (100, 90),
+            resp: (30, 8)
+        }
+        .is_valid());
+        assert!(!AlarmLimits {
+            hr: (120, 50),
+            spo2: (89, 90),
+            resp: (30, 8)
+        }
+        .is_valid());
+        assert!(!AlarmLimits {
+            hr: (120, 50),
+            spo2: (100, 90),
+            resp: (7, 8)
+        }
+        .is_valid());
     }
 
     #[test]
@@ -974,6 +1044,7 @@ mod tests {
                 manual_state: None,
                 pacer_state: None,
                 alarm_limits: AlarmLimits::default(),
+                frozen: false,
                 spo2_percent: 97,
                 resp_rpm: 14,
             },
@@ -1257,6 +1328,7 @@ mod tests {
                 manual_state: None,
                 pacer_state: None,
                 alarm_limits: AlarmLimits::default(),
+                frozen: false,
             },
         };
         let state_json = serde_json::to_string(&state).expect("serialize state");

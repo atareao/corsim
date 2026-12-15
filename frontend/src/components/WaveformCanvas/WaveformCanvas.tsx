@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 
 import uPlot from 'uplot';
 import 'uplot/dist/uPlot.min.css';
@@ -83,6 +83,8 @@ export interface WaveformCanvasProps {
   gain?: string;
   /** Fuente de señal (p. ej. 'Elect', 'Parche', 'Palas'). */
   signalSource?: string;
+  /** Trazados congelados: no se aplican muestras nuevas (último frame visible) y se muestra «Congelado». */
+  frozen?: boolean;
 }
 
 const EMPTY_WAVES: WaveBuffer = {
@@ -165,6 +167,7 @@ function TherapyWaveformCanvas({
   alarmLabel = null,
   limits,
   numericLabel,
+  frozen = false,
 }: WaveformCanvasProps) {
   const color = CHANNEL_COLORS[channel];
   const resolvedLabel = label ?? CHANNEL_LABELS[channel];
@@ -180,12 +183,16 @@ function TherapyWaveformCanvas({
 
   // Overlay refs para que el hook draw lea siempre el estado actual sin
   // recrear el plot. Se sincroniza en efecto (nunca durante el render).
+  // Con `frozen` no se sincroniza: el draw conserva el último frame visible.
   const overlayRef = useRef({ sampleCount, rWaveMarks, pacingSpikes, showR, showPacing });
   useEffect(() => {
+    if (frozen) return;
     overlayRef.current = { sampleCount, rWaveMarks, pacingSpikes, showR, showPacing };
-  }, [sampleCount, rWaveMarks, pacingSpikes, showR, showPacing]);
+  }, [sampleCount, rWaveMarks, pacingSpikes, showR, showPacing, frozen]);
 
   useEffect(() => {
+    // Congelado: no aplicar muestras nuevas ni recrear/actualizar el plot.
+    if (frozen) return;
     const host = hostRef.current;
     if (!host || sampleCount === 0 || !samples) return;
 
@@ -256,7 +263,7 @@ function TherapyWaveformCanvas({
       // ocurre en el efecto de desmontaje abajo.
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [samples, rWaveMarks, pacingSpikes, syncEnabled, pacerActive, createPlot, channel]);
+  }, [samples, rWaveMarks, pacingSpikes, syncEnabled, pacerActive, createPlot, channel, frozen]);
 
   // Responsive: al cambiar el tamaño del host (rotación/redimensión) se
   // redimensiona el plot con `setSize` (sin recrearlo) y se sincroniza el
@@ -310,6 +317,7 @@ function TherapyWaveformCanvas({
       data-sync={syncEnabled ? 'true' : 'false'}
       data-pacer-active={pacerActive ? 'true' : 'false'}
       data-alarm={alarmSeverity}
+      data-frozen={frozen ? 'true' : 'false'}
       style={{
         display: 'flex',
         gap: spacing.md,
@@ -328,6 +336,11 @@ function TherapyWaveformCanvas({
           }}
         >
           <span style={{ fontSize: typography.fontSize.sm, fontWeight: typography.fontWeight.bold }}>{resolvedLabel}</span>
+          {frozen ? (
+            <span data-testid={`waveform-frozen-${channel}`} style={{ fontSize: typography.fontSize.xs, fontWeight: typography.fontWeight.semibold }}>
+              Congelado
+            </span>
+          ) : null}
           {channel === 'ecg' ? (
             <span style={{ fontSize: typography.fontSize.xs, fontWeight: typography.fontWeight.medium }}>1 mV</span>
           ) : null}
@@ -449,6 +462,7 @@ function RealWaveformCanvas({
   signalSource,
   shrinkable = false,
   resizeObserverFactory,
+  frozen = false,
 }: WaveformCanvasProps) {
   const color = CHANNEL_COLORS[channel];
   const resolvedLabel = label ?? CHANNEL_LABELS[channel];
@@ -478,13 +492,33 @@ function RealWaveformCanvas({
     return buildWaveformAlignedData(buffer, channel, { poweredOn, rhythm });
   }, [buffer, channel, poweredOn, rhythm, samples, waves]);
 
+  // Congelado: conserva el último dato/marcas visibles (no alimenta el plot
+  // con muestras nuevas) hasta volver a `frozen=false`, que reanuda con el
+  // dato vigente. El snapshot vive en estado y se ajusta durante el render
+  // solo sin congelar (patrón «ajustar estado al cambiar props» de React):
+  // nunca se leen refs en render.
+  const rawRWaveMarks = rWaveMarks ?? buffer.rWaveMarks;
+  const rawPacingSpikes = pacingSpikes ?? buffer.pacingSpikes;
+  const [held, setHeld] = useState(() => ({
+    data,
+    rWaveMarks: rawRWaveMarks,
+    pacingSpikes: rawPacingSpikes,
+  }));
+  if (
+    !frozen &&
+    (held.data !== data || held.rWaveMarks !== rawRWaveMarks || held.pacingSpikes !== rawPacingSpikes)
+  ) {
+    setHeld({ data, rWaveMarks: rawRWaveMarks, pacingSpikes: rawPacingSpikes });
+  }
+  const plotData = frozen ? held.data : data;
+
   const containerRef = useRef<HTMLDivElement | null>(null);
   // Sin contexto 2D (p. ej. jsdom) no se crea el uPlot real: la factoría que
   // lanza hace que `useUplot` devuelva null y se muestre el canvas de reserva.
   const canvas2dOk = useMemo(() => has2dContext(), []);
   const effectiveUPlotFactory = uPlotFactory ?? (canvas2dOk ? undefined : throwingUPlotFactory);
   const rowHeight = rowHeightFor(channel);
-  const plot = useUplot(containerRef, data, {
+  const plot = useUplot(containerRef, plotData, {
     color,
     // No pasamos width fijo: se usará setSize via ResizeObserver
     height: rowHeight,
@@ -509,8 +543,8 @@ function RealWaveformCanvas({
     return () => observer.disconnect();
   }, [plot, resizeObserverFactory]);
 
-  const effectiveRWaveMarks = rWaveMarks ?? buffer.rWaveMarks;
-  const effectivePacingSpikes = pacingSpikes ?? buffer.pacingSpikes;
+  const effectiveRWaveMarks = frozen ? held.rWaveMarks : rawRWaveMarks;
+  const effectivePacingSpikes = frozen ? held.pacingSpikes : rawPacingSpikes;
   const showR = syncEnabled && countRWaveMarks(effectiveRWaveMarks) > 0;
   const showPacing = pacerActive && countPacingSpikes(effectivePacingSpikes) > 0;
   const alarmColor = alarmSeverity === 'critical' ? colors.alarmCritical : alarmSeverity === 'warning' ? colors.alarmYellow : color;
@@ -537,6 +571,7 @@ function RealWaveformCanvas({
       data-sync={syncEnabled ? 'true' : 'false'}
       data-pacer-active={pacerActive ? 'true' : 'false'}
       data-alarm={alarmSeverity}
+      data-frozen={frozen ? 'true' : 'false'}
       style={{
         padding: `${spacing.sm}px ${spacing.md}px`,
         minHeight: shrinkable ? 0 : undefined,
@@ -563,6 +598,11 @@ function RealWaveformCanvas({
           <span data-testid={`${vitalTestId}-label-text`} style={{ fontWeight: typography.fontWeight.bold }}>
             {vitalLabel}
           </span>
+          {frozen ? (
+            <span data-testid={`waveform-frozen-${channel}`} style={{ fontSize: typography.fontSize.xs, fontWeight: typography.fontWeight.semibold }}>
+              Congelado
+            </span>
+          ) : null}
           {gain ? (
             <span data-testid={`${vitalTestId}-gain`} style={{ fontSize: typography.fontSize.xs, color: colors.textMuted }}>
               {gain}

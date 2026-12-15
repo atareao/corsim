@@ -26,6 +26,8 @@ export interface ChassisProps {
   onShock?: () => void;
   onPaddleShock?: () => void;
   onAedSelect?: () => void;
+  onDialRotate?: (delta: number) => void;
+  onDialPress?: () => void;
   shockDisabled?: boolean;
   /** Estado de encendido controlado externamente (para propagar a trazados). */
   poweredOn?: boolean;
@@ -52,6 +54,8 @@ export function Chassis({
   onShock,
   onPaddleShock,
   onAedSelect,
+  onDialRotate,
+  onDialPress,
   shockDisabled = false,
   poweredOn: controlledPoweredOn,
   onPowerToggle,
@@ -359,6 +363,8 @@ export function Chassis({
             onShock={onShock}
             onAedSelect={onAedSelect}
             shockDisabled={shockDisabled}
+            onDialRotate={onDialRotate}
+            onDialPress={onDialPress}
           />
           </div>
 

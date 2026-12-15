@@ -36,6 +36,11 @@ describe('TherapyArea (bloque 6, integración pestañas + acciones)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Rest. alarma' }));
     expect(onSilenceAlarm).toHaveBeenCalledTimes(1);
   });
+
+  it('propaga frozen a QuickActions (Reanudar trazados)', () => {
+    render(<TherapyArea energyJoules={200} frozen />);
+    expect(screen.getByRole('button', { name: 'Reanudar trazados' })).toBeInTheDocument();
+  });
 });
 
 describe('TherapyArea vertical (issue #17 pulido)', () => {

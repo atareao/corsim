@@ -29,6 +29,7 @@ export function makeFakeRoomState(overrides: Partial<RoomState> = {}): RoomState
     manualState: { energyJ: 200, chargeState: 'idle', sync: false, impedanceOhm: 51 },
     pacerState: null,
     alarmLimits: DEFAULT_ALARM_LIMITS,
+    frozen: false,
     ...overrides,
   };
 }

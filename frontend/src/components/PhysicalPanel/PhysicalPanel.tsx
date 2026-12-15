@@ -19,6 +19,8 @@ export interface PhysicalPanelProps {
   shockDisabled?: boolean;
   /** Orientación del chasis: columna a la derecha o fila inferior. */
   orientation?: Orientation;
+  onDialRotate?: (delta: number) => void;
+  onDialPress?: () => void;
   children?: ReactNode;
 }
 
@@ -33,10 +35,13 @@ export function PhysicalPanel({
   onAedSelect,
   shockDisabled = false,
   orientation = 'landscape',
+  onDialRotate,
+  onDialPress,
   children,
 }: PhysicalPanelProps) {
   const isPortrait = orientation === 'portrait';
   const [localEnergy, setLocalEnergy] = useState<number>(DEFAULT_ENERGY_JOULES);
+  const [dialFocused, setDialFocused] = useState(false);
   const energy = energyJoules ?? localEnergy;
 
   const armed = chargeState === 'Charged';
@@ -219,7 +224,31 @@ export function PhysicalPanel({
       <div
         data-testid="nav-dial"
         aria-label="Dial de navegación"
-        role="group"
+        role="button"
+        tabIndex={0}
+        onClick={() => onDialPress?.()}
+        onWheel={(event) => {
+          if (!onDialRotate) return;
+          onDialRotate(event.deltaY > 0 ? 1 : -1);
+        }}
+        onKeyDown={(event) => {
+          if (event.key === 'ArrowUp' || event.key === 'ArrowRight') {
+            event.preventDefault();
+            onDialRotate?.(1);
+            return;
+          }
+          if (event.key === 'ArrowDown' || event.key === 'ArrowLeft') {
+            event.preventDefault();
+            onDialRotate?.(-1);
+            return;
+          }
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            onDialPress?.();
+          }
+        }}
+        onFocus={() => setDialFocused(true)}
+        onBlur={() => setDialFocused(false)}
         style={{
           width: isPortrait ? layout.portraitDialSize : layout.dialWidthPct,
           height: isPortrait ? layout.portraitDialSize : undefined,
@@ -236,6 +265,9 @@ export function PhysicalPanel({
           alignItems: 'center',
           justifyContent: 'center',
           marginTop: isPortrait ? 0 : spacing.sm,
+          outline: dialFocused ? `2px solid ${colors.controlBgActive}` : 'none',
+          outlineOffset: 2,
+          cursor: 'pointer',
         }}
       >
         <div
