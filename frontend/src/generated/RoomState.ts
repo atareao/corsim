@@ -6,6 +6,7 @@ import type { DeaStateView } from "./DeaStateView";
 import type { Energy } from "./Energy";
 import type { ManualStateView } from "./ManualStateView";
 import type { PacerStateView } from "./PacerStateView";
+import type { PatientProfile } from "./PatientProfile";
 import type { Rhythm } from "./Rhythm";
 import type { TherapyMode } from "./TherapyMode";
 
@@ -21,6 +22,10 @@ rhythm: Rhythm,
  * Current therapy/accessory source.
  */
 accessory: Accessory, 
+/**
+ * Active patient category/profile.
+ */
+patientProfile: PatientProfile, 
 /**
  * Currently selected manual energy.
  */

@@ -5,7 +5,7 @@ import type { ChargeState } from '../../generated/ChargeState';
 import { colors, effects, layout, radii, responsive, spacing, typography } from '../../theme/tokens';
 import type { Orientation } from '../../hooks/useOrientation';
 import { PowerButton } from '../PowerButton/PowerButton';
-import { DEFAULT_ENERGY_JOULES, ENERGY_STEPS } from './energySteps';
+import { DEFAULT_ENERGY_JOULES, nextStep } from './energySteps';
 
 export interface PhysicalPanelProps {
   poweredOn: boolean;
@@ -20,23 +20,6 @@ export interface PhysicalPanelProps {
   /** Orientación del chasis: columna a la derecha o fila inferior. */
   orientation?: Orientation;
   children?: ReactNode;
-}
-
-function clampToStep(joules: number): number {
-  let best = ENERGY_STEPS[0];
-  for (const step of ENERGY_STEPS) {
-    if (Math.abs(step - joules) < Math.abs(best - joules)) {
-      best = step;
-    }
-  }
-  return best;
-}
-
-function nextStep(current: number, direction: 1 | -1): number {
-  const snapped = clampToStep(current);
-  const index = ENERGY_STEPS.indexOf(snapped);
-  const nextIndex = Math.min(Math.max(index + direction, 0), ENERGY_STEPS.length - 1);
-  return ENERGY_STEPS[nextIndex];
 }
 
 export function PhysicalPanel({

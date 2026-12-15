@@ -45,10 +45,10 @@ describe('PhysicalPanel (bloque 5)', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: /aumentar energía/i }));
-    expect(onSetEnergy).toHaveBeenCalledWith(360);
+    expect(onSetEnergy).toHaveBeenCalledWith(300);
 
     fireEvent.click(screen.getByRole('button', { name: /disminuir energía/i }));
-    expect(onSetEnergy).toHaveBeenCalledWith(150);
+    expect(onSetEnergy).toHaveBeenCalledWith(170);
   });
 
   it('5.3 la energía se clava en los extremos y no avisa al pulsar en el límite', () => {
@@ -69,7 +69,7 @@ describe('PhysicalPanel (bloque 5)', () => {
       <PhysicalPanel
         poweredOn
         onPowerToggle={vi.fn()}
-        energyJoules={2}
+        energyJoules={10}
         onSetEnergy={onSetEnergy}
       />,
     );
@@ -84,7 +84,7 @@ describe('PhysicalPanel (bloque 5)', () => {
     expect(screen.getByTestId('physical-energy')).toHaveAttribute('data-energy', '200');
 
     fireEvent.click(screen.getByRole('button', { name: /aumentar energía/i }));
-    expect(screen.getByTestId('physical-energy')).toHaveAttribute('data-energy', '360');
+    expect(screen.getByTestId('physical-energy')).toHaveAttribute('data-energy', '300');
 
     fireEvent.click(screen.getByRole('button', { name: /disminuir energía/i }));
     expect(screen.getByTestId('physical-energy')).toHaveAttribute('data-energy', '200');

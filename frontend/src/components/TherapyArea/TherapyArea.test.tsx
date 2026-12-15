@@ -131,13 +131,14 @@ describe('TherapyArea P3 (franja terapia + contenido fiel)', () => {
     expect(screen.getByRole('switch', { name: 'Sincronizar cardioversión' })).toHaveTextContent(/Activar sinc\.|Sync ON/);
   });
 
-  it('Marcap muestra Modo Fijo/Demand, Frec marcap con −/+ y Salida con −/+', () => {
+  it('Marcap muestra Modo Fijo/Demanda, Frec marcap con −/+ y Salida con −/+', () => {
     render(<TherapyArea energyJoules={200} orientation="landscape" />);
     fireEvent.click(screen.getByRole('button', { name: 'Función Desfib/Marcap' }));
     fireEvent.click(screen.getByRole('tab', { name: 'Marcap' }));
 
     expect(screen.getByRole('button', { name: 'Pacer fijo' })).toHaveTextContent('Fijo');
     expect(screen.getByRole('button', { name: 'Pacer demanda' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Pacer demanda' })).toHaveTextContent('Demanda');
     expect(screen.getByText(/Frec marcap/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Disminuir frecuencia marcapasos' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Aumentar frecuencia marcapasos' })).toBeInTheDocument();

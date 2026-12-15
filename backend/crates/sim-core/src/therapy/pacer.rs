@@ -4,6 +4,11 @@ use super::super::{Accessory, PacerMode as CorePacerMode, Rhythm};
 
 /// Simulated capture threshold in mA (fixed for Phase 7).
 pub const PACER_CAPTURE_THRESHOLD_MA: u16 = 40;
+/// Re-exported manual pacer bounds (single source of truth in the crate root).
+pub use super::super::{
+    MAX_PACER_OUTPUT_MA, MAX_PACER_RATE_PPM, MIN_PACER_OUTPUT_MA, MIN_PACER_RATE_PPM,
+    PACER_OUTPUT_STEP_MA,
+};
 
 /// Pacer mode (re-exported for therapy module).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -37,7 +42,7 @@ impl From<PacerMode> for CorePacerMode {
 pub struct PacerState {
     /// Current pacing mode.
     pub mode: PacerMode,
-    /// Programmed rate in ppm (40-170).
+    /// Programmed rate in ppm (30-210).
     pub rate_ppm: u16,
     /// Programmed output in mA (0-200).
     pub output_ma: u16,
@@ -122,9 +127,9 @@ impl PacerEngine {
         self.state.mode = mode;
     }
 
-    /// Sets pacing rate (40-170 ppm).
+    /// Sets pacing rate (30-210 ppm).
     pub fn set_rate(&mut self, rate_ppm: u16) -> Result<(), RateOutOfRange> {
-        if !(40..=170).contains(&rate_ppm) {
+        if !(MIN_PACER_RATE_PPM..=MAX_PACER_RATE_PPM).contains(&rate_ppm) {
             return Err(RateOutOfRange { value: rate_ppm });
         }
         self.state.rate_ppm = rate_ppm;
@@ -135,9 +140,11 @@ impl PacerEngine {
         Ok(())
     }
 
-    /// Sets pacing output (0-200 mA).
+    /// Sets pacing output (0-200 mA, step 5 mA).
     pub fn set_output(&mut self, output_ma: u16) -> Result<(), OutputOutOfRange> {
-        if output_ma > 200 {
+        if !(MIN_PACER_OUTPUT_MA..=MAX_PACER_OUTPUT_MA).contains(&output_ma)
+            || !output_ma.is_multiple_of(PACER_OUTPUT_STEP_MA)
+        {
             return Err(OutputOutOfRange { value: output_ma });
         }
         self.state.output_ma = output_ma;
@@ -243,7 +250,7 @@ impl PacerEngine {
     }
 }
 
-/// Error when pacing rate is out of range (40-170).
+/// Error when pacing rate is out of range (30-210).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RateOutOfRange {
     pub value: u16,
@@ -296,18 +303,19 @@ mod tests {
     #[test]
     fn pacer_rate_valid_range() {
         let mut eng = PacerEngine::new();
-        assert!(eng.set_rate(40).is_ok());
+        assert!(eng.set_rate(30).is_ok());
         assert!(eng.set_rate(70).is_ok());
-        assert!(eng.set_rate(170).is_ok());
-        assert_eq!(eng.state().rate_ppm, 170);
+        assert!(eng.set_rate(210).is_ok());
+        assert_eq!(eng.state().rate_ppm, 210);
     }
 
     #[test]
     fn pacer_rate_out_of_range_rejected() {
         let mut eng = PacerEngine::new();
-        assert_eq!(eng.set_rate(39), Err(RateOutOfRange { value: 39 }));
-        assert_eq!(eng.set_rate(171), Err(RateOutOfRange { value: 171 }));
-        assert_eq!(eng.set_rate(200), Err(RateOutOfRange { value: 200 }));
+        assert_eq!(eng.set_rate(29), Err(RateOutOfRange { value: 29 }));
+        assert_eq!(eng.set_rate(0), Err(RateOutOfRange { value: 0 }));
+        assert_eq!(eng.set_rate(211), Err(RateOutOfRange { value: 211 }));
+        assert_eq!(eng.set_rate(300), Err(RateOutOfRange { value: 300 }));
     }
 
     #[test]
@@ -323,6 +331,17 @@ mod tests {
     fn pacer_output_out_of_range_rejected() {
         let mut eng = PacerEngine::new();
         assert_eq!(eng.set_output(201), Err(OutputOutOfRange { value: 201 }));
+        assert_eq!(eng.set_output(300), Err(OutputOutOfRange { value: 300 }));
+    }
+
+    #[test]
+    fn pacer_output_must_follow_5ma_step() {
+        let mut eng = PacerEngine::new();
+        assert_eq!(eng.set_output(3), Err(OutputOutOfRange { value: 3 }));
+        assert_eq!(eng.set_output(33), Err(OutputOutOfRange { value: 33 }));
+        assert_eq!(eng.set_output(199), Err(OutputOutOfRange { value: 199 }));
+        assert!(eng.set_output(35).is_ok());
+        assert!(eng.set_output(195).is_ok());
     }
 
     #[test]
@@ -334,7 +353,7 @@ mod tests {
         eng.set_output(40).unwrap(); // At threshold = no capture (strict >)
         assert!(!eng.state().capture);
 
-        eng.set_output(41).unwrap(); // Above threshold = capture
+        eng.set_output(45).unwrap(); // Above threshold (next 5 mA step) = capture
         assert!(eng.state().capture);
 
         eng.set_output(200).unwrap();

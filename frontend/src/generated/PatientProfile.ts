@@ -3,4 +3,4 @@
 /**
  * Patient profile as shown in the monitor top status bar.
  */
-export type PatientProfile = "Adult" | "Pediatric";
+export type PatientProfile = "Adult" | "Pediatric" | "Neonate";

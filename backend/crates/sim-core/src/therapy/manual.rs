@@ -4,8 +4,10 @@ use super::super::{
     is_r_wave_tick, Accessory, ChargeState, Rhythm, ShockError, ShockOutcome, ShockRequest,
 };
 
-/// Standard D30 energy ladder in joules.
-pub const ENERGY_LADDER: &[u16] = &[2, 3, 5, 7, 10, 20, 30, 50, 70, 100, 150, 200, 360];
+/// Standard D30 energy ladder in joules (manual §22.7.2.2).
+pub const ENERGY_LADDER: &[u16] = &[
+    10, 15, 20, 25, 30, 50, 70, 100, 120, 150, 170, 200, 300, 360,
+];
 
 /// Manual defibrillation charge state (extends base ChargeState with Armed).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -300,8 +302,19 @@ mod tests {
     fn energy_ladder_contains_expected_values() {
         assert_eq!(
             ENERGY_LADDER,
-            &[2, 3, 5, 7, 10, 20, 30, 50, 70, 100, 150, 200, 360]
+            &[10, 15, 20, 25, 30, 50, 70, 100, 120, 150, 170, 200, 300, 360]
         );
+    }
+
+    #[test]
+    fn energy_ladder_has_14_elements() {
+        assert_eq!(ENERGY_LADDER.len(), 14);
+    }
+
+    #[test]
+    fn energy_ladder_min_is_10_max_is_360() {
+        assert_eq!(ENERGY_LADDER[0], 10);
+        assert_eq!(ENERGY_LADDER[ENERGY_LADDER.len() - 1], 360);
     }
 
     #[test]
@@ -316,9 +329,17 @@ mod tests {
     #[test]
     fn manual_energy_invalid_off_ladder() {
         let mut eng = ManualEngine::new();
+        // Values below minimum (10) / not on ladder
         assert_eq!(eng.set_energy(1), Err(EnergyOutOfRange { value: 1 }));
+        assert_eq!(eng.set_energy(2), Err(EnergyOutOfRange { value: 2 }));
+        assert_eq!(eng.set_energy(3), Err(EnergyOutOfRange { value: 3 }));
         assert_eq!(eng.set_energy(4), Err(EnergyOutOfRange { value: 4 }));
-        assert_eq!(eng.set_energy(15), Err(EnergyOutOfRange { value: 15 }));
+        assert_eq!(eng.set_energy(5), Err(EnergyOutOfRange { value: 5 }));
+        assert_eq!(eng.set_energy(7), Err(EnergyOutOfRange { value: 7 }));
+        // Values not on the ladder (but in range)
+        assert_eq!(eng.set_energy(12), Err(EnergyOutOfRange { value: 12 }));
+        assert_eq!(eng.set_energy(40), Err(EnergyOutOfRange { value: 40 }));
+        // Value above maximum (360)
         assert_eq!(eng.set_energy(400), Err(EnergyOutOfRange { value: 400 }));
     }
 

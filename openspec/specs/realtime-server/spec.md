@@ -184,9 +184,21 @@ The server SHALL accept `ClientCommand::SetImpedance { ohm }` (range 0..=300 Ω;
 #### Scenario: Out-of-range impedance rejected
 - **WHEN** se envía `SetImpedance { ohm: 500 }`
 - **THEN** la respuesta es un `Error` y el estado no cambia
+
 ### Requirement: Vitals in broadcast state
 The broadcast `State` event SHALL include the clinical vitals `spo2_percent` and `resp_rpm` alongside the existing `hr_ppm`, consistent with the engine snapshot.
 
 #### Scenario: Vitals broadcast
 - **WHEN** el servidor difunde un `State` de la sala
 - **THEN** el estado incluye `hr_ppm`, `spo2_percent` y `resp_rpm` coherentes con la simulación
+
+### Requirement: Patient profile in room state
+El servidor SHALL incluir el perfil de paciente activo (`Adult`|`Pediatric`|`Neonate`) en el `State` difundido y SHALL aceptar un comando para cambiarlo. Al cambiarlo, el motor SHALL recalcular la energía por defecto según la categoría y el estado SYNC vigente.
+
+#### Scenario: Profile in broadcast state
+- **WHEN** el cliente recibe un `State`
+- **THEN** incluye el perfil de paciente activo (`Adult`/`Pediatric`/`Neonate`)
+
+#### Scenario: Command changes profile
+- **WHEN** el cliente envía el comando de cambio de perfil de paciente
+- **THEN** el servidor lo aplica al motor, recalcula la energía por defecto de esa categoría y lo refleja en el `State`
