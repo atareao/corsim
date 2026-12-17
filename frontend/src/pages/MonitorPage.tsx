@@ -675,6 +675,7 @@ function MonitorScreen({ sessionId, uPlotFactory, fetchFn }: { sessionId: string
           signalSource={signalSource}
           frozen={frozen}
           shrinkable
+          showGrid={screenSetup.grid}
         />
         <WaveformCanvas
           channel="pleth"
@@ -692,6 +693,7 @@ function MonitorScreen({ sessionId, uPlotFactory, fetchFn }: { sessionId: string
           rhythm={rhythm}
           frozen={frozen}
           shrinkable
+          showGrid={screenSetup.grid}
         />
         <WaveformCanvas
           channel="resp"
@@ -709,6 +711,7 @@ function MonitorScreen({ sessionId, uPlotFactory, fetchFn }: { sessionId: string
           rhythm={rhythm}
           frozen={frozen}
           shrinkable
+          showGrid={screenSetup.grid}
         />
       </div>
       <TherapyArea
@@ -760,6 +763,7 @@ function EcgWaveRow(props: {
   signalSource: string;
   frozen?: boolean;
   shrinkable?: boolean;
+  showGrid?: boolean;
 }) {
   // Suscripción aislada: solo esta fila se re-renderiza a la frecuencia de ondas.
   const waves = useWaves();
@@ -787,6 +791,7 @@ function EcgWaveRow(props: {
       signalSource={props.signalSource}
       frozen={props.frozen}
       shrinkable={props.shrinkable}
+      showGrid={props.showGrid}
     />
   );
 }

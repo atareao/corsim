@@ -36,6 +36,8 @@ export interface UseUplotOptions {
   width?: number;
   height?: number;
   label?: string;
+  /** Muestra la rejilla (on/off). Por defecto true. */
+  showGrid?: boolean;
   /** Factoría de uPlot inyectable; por defecto `defaultUPlotFactory`. */
   uPlotFactory?: UPlotFactory;
 }
@@ -56,7 +58,7 @@ export function useUplot(
   data: UPlotAlignedData,
   options: UseUplotOptions,
 ): UPlotInstanceLike | null {
-  const { color, width = 800, height = 120, label, uPlotFactory = defaultUPlotFactory } = options;
+  const { color, width = 800, height = 120, label, showGrid = true, uPlotFactory = defaultUPlotFactory } = options;
   const [instance, setInstance] = useState<UPlotInstanceLike | null>(null);
 
   // Datos transientes en ref: la creación lee los últimos sin depender de ellos.
@@ -77,12 +79,18 @@ export function useUplot(
       // Usa el ancho real del contenedor (layout) si está disponible;
       // en jsdom clientWidth=0 y cae al fallback `width` (800).
       const initialWidth = target.clientWidth || width;
+      const gridStroke = 'rgba(255,255,255,0.08)';
       created = uPlotFactory(
         {
           width: initialWidth,
           height,
           legend: { show: false },
-          axes: [{ show: false }, { show: false }],
+          axes: showGrid
+            ? [
+                { show: true, stroke: 'transparent', grid: { show: true, stroke: gridStroke }, ticks: { show: false }, size: 0, gap: 0, values: () => [] as string[] },
+                { show: true, stroke: 'transparent', grid: { show: true, stroke: gridStroke }, ticks: { show: false }, size: 0, gap: 0, values: () => [] as string[] },
+              ]
+            : [{ show: false }, { show: false }],
           scales: { x: { time: false } },
           series: [{ label }, { stroke: color, width: 2 }],
         },
@@ -101,7 +109,7 @@ export function useUplot(
       created.destroy();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- width/height intentionally omitted; size changes handled by separate setSize effect
-  }, [color, containerRef, label, uPlotFactory]);
+  }, [color, containerRef, label, uPlotFactory, showGrid]);
 
   useEffect(() => {
     if (!instance || sentRef.current === data) {

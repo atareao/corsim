@@ -85,7 +85,7 @@ export function createNativeResizeObserver(callback: ResizeObserverCallback): Re
 /** Fábrica de gráfico inyectable (tests); por defecto crea un `uPlot` real. */
 export type PlotFactory = (
   el: HTMLDivElement,
-  opts: { data: [number[], number[]]; drawHook: (u: OverlayTargetLike) => void; stroke: string; height?: number },
+  opts: { data: [number[], number[]]; drawHook: (u: OverlayTargetLike) => void; stroke: string; height?: number; showGrid?: boolean },
 ) => PlotHandleLike;
 
 export function countRWaveMarks(marks: boolean[] | undefined): number {
@@ -142,20 +142,27 @@ export function drawOverlayMarkers(
   }
 }
 
-/** Opciones uPlot del equipo: solo la traza (sin ejes, leyenda, cursor ni rejilla). */
+/** Opciones uPlot del equipo: solo la traza (sin ejes, leyenda, cursor; rejilla opcional). */
 export function buildUPlotOptions(
   width: number,
   height: number,
   stroke: string,
   drawHook: (u: OverlayTargetLike) => void,
+  showGrid = false,
 ): uPlot.Options {
+  const gridStroke = 'rgba(255,255,255,0.08)';
   return {
     width,
     height,
     padding: [0, 0, 0, 0],
     // uPlot 1.6.x: `axes: []` cae a los ejes por defecto (x+y); hay que pasar
     // ambos ejes explícitos con `show: false` para que no se dibujen ni reserven hueco.
-    axes: [{ show: false }, { show: false }],
+    axes: showGrid
+      ? [
+          { show: true, stroke: 'transparent', grid: { show: true, stroke: gridStroke }, ticks: { show: false }, size: 0, gap: 0, values: () => [] as string[] },
+          { show: true, stroke: 'transparent', grid: { show: true, stroke: gridStroke }, ticks: { show: false }, size: 0, gap: 0, values: () => [] as string[] },
+        ]
+      : [{ show: false }, { show: false }],
     legend: { show: false },
     cursor: { show: false },
     scales: { x: { time: false }, y: { auto: true } },

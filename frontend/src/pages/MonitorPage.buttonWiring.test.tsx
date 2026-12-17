@@ -308,6 +308,51 @@ describe('MonitorPage button-wiring (WS-1/2/3, bloqueantes reviewer)', () => {
     });
   });
 
+  it('Ajuste de pantalla: desactivar rejilla afecta el render de trazas', async () => {
+    const { factory } = makeMockUPlotFactory();
+    const fetchFn = vi.fn(async () => ({ ok: true, status: 200 }));
+    render(
+      <MonitorPage sessionId="s1" eventSourceFactory={fakeEventSourceFactory} fetchFn={fetchFn} uPlotFactory={factory} />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Encender/Apagar' }));
+    act(() => { lastFakeEventSource().emitState(makeFakeRoomState()); });
+    fireEvent.click(screen.getByRole('button', { name: 'Menú princip' }));
+    await waitFor(() => {
+      expect(screen.getByTestId('main-menu-panel')).toBeInTheDocument();
+    });
+
+    const dial = screen.getByTestId('nav-dial');
+    const target = screen.getByRole('button', { name: 'Ajuste de pantalla' });
+    for (let i = 0; i < 20 && document.activeElement !== target; i += 1) {
+      fireEvent.wheel(dial, { deltaY: 100 });
+    }
+    expect(document.activeElement).toBe(target);
+    fireEvent.click(dial);
+    await waitFor(() => {
+      expect(screen.getByTestId('screen-setup-modal')).toBeInTheDocument();
+    });
+
+    // Desactivar la opción "Mostrar rejilla"
+    const gridCheckbox = screen.getByRole('checkbox', { name: 'Mostrar rejilla' }) as HTMLInputElement;
+    expect(gridCheckbox.checked).toBe(true);
+    fireEvent.click(gridCheckbox);
+    await waitFor(() => {
+      expect(gridCheckbox.checked).toBe(false);
+    });
+
+    // Verificar que el mock uPlot factory recibió la configuración sin grid
+    // (cada render de trazas tras cambiar screenSetup.grid recreará el plot)
+    await waitFor(() => {
+      const lastCall = factory.mock.calls.at(-1)?.[0];
+      expect(lastCall).toBeTruthy();
+      const axes = lastCall.axes as Array<{ show?: boolean; grid?: { show?: boolean } }>;
+      const gridDisabled =
+        (axes?.[0]?.show === false && axes?.[1]?.show === false) ||
+        (axes?.[0]?.grid?.show === false);
+      expect(gridDisabled).toBe(true);
+    });
+  });
+
   it('Resumen de rescate (Manual): abre el panel de resumen', async () => {
     const { factory } = makeMockUPlotFactory();
     const summaryPayload = {
