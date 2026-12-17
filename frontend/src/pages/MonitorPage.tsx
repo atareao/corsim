@@ -8,6 +8,10 @@ import { PrintModal } from '../components/PrintModal/PrintModal';
 import { RescueRecordModal } from '../components/RescueRecord/RescueRecordModal';
 import { RhythmPickerModal } from '../components/RhythmPicker/RhythmPickerModal';
 import { UserTestModal } from '../components/UserTestModal/UserTestModal';
+import { PatientManagementModal } from '../components/PatientManagementModal/PatientManagementModal';
+import { BrightnessModal } from '../components/BrightnessModal/BrightnessModal';
+import { ContrastModal } from '../components/ContrastModal/ContrastModal';
+import { ScreenSetupModal } from '../components/ScreenSetupModal/ScreenSetupModal';
 import { VolumeSlider } from '../components/VolumeSlider/VolumeSlider';
 import { RoomProvider } from '../components/RoomProvider/RoomProvider';
 import type { FetchLike } from '../components/RoomProvider/RoomProvider';
@@ -183,6 +187,15 @@ function MonitorScreen({ sessionId, uPlotFactory }: { sessionId: string; uPlotFa
   const [showRhythm, setShowRhythm] = useState(false);
   const [screenBlocked, setScreenBlocked] = useState(false);
   const [volumeLevel, setVolumeLevel] = useState(60);
+  // Nuevos estados para los ítems del menú principal habilitados en lote actual
+  const [showPatientMgmt, setShowPatientMgmt] = useState(false);
+  const [showBrightness, setShowBrightness] = useState(false);
+  const [showContrast, setShowContrast] = useState(false);
+  const [showScreenSetup, setShowScreenSetup] = useState(false);
+  const [alarmsPaused, setAlarmsPaused] = useState(false);
+  const [brightnessValue, setBrightnessValue] = useState(100);
+  const [brightnessAuto, setBrightnessAuto] = useState(false);
+  const [highContrast, setHighContrast] = useState(false);
 
   // Audio: tono de carga mientras el estado sea Charging; parar al salir.
   useEffect(() => {
@@ -242,6 +255,7 @@ function MonitorScreen({ sessionId, uPlotFactory }: { sessionId: string; uPlotFa
 
   const silenceAlarm = useCallback(() => {
     setDismissedAlertKey(serverAlertKey);
+    setAlarmsPaused(false);
   }, [serverAlertKey]);
   const toggleFrozen = useCallback(() => {
     void sendCommand({ type: 'setFrozen', frozen: !frozen }).catch(() => undefined);
@@ -276,6 +290,28 @@ function MonitorScreen({ sessionId, uPlotFactory }: { sessionId: string; uPlotFa
     }
     if (item === 'Imprimir') {
       setShowPrint(true);
+      return;
+    }
+    // ÍTEMS NUEVOS - habilitados en lote actual
+    if (item === 'Gestión pacientes') {
+      setShowPatientMgmt(true);
+      return;
+    }
+    if (item === 'SI') {
+      setAlarmsPaused((prev) => !prev);
+      return;
+    }
+    if (item === 'Brillo') {
+      setShowBrightness(true);
+      return;
+    }
+    if (item === 'Contraste alto') {
+      setShowContrast(true);
+      return;
+    }
+    if (item === 'Ajuste de pantalla') {
+      setShowScreenSetup(true);
+      return;
     }
   }, []);
 
@@ -384,12 +420,18 @@ function MonitorScreen({ sessionId, uPlotFactory }: { sessionId: string; uPlotFa
   const spo2AlarmLimitsLabel = alarmLimitsLabel(alarmView.limits, 'spo2');
   const respAlarmLimitsLabel = alarmLimitsLabel(alarmView.limits, 'resp');
 
+  const effectiveAlert = alarmsPaused ? { message: 'Alarmas pausadas', critical: false } : alert;
+  const screenFilter = [
+    brightnessAuto ? '' : `brightness(${Math.max(0, Math.min(100, brightnessValue)) / 100})`,
+    highContrast ? 'contrast(1.35) saturate(0.8)' : '',
+  ].filter(Boolean).join(' ') || undefined;
+
   return (
     <Chassis
       instructorHref={`/instructor?session=${encodeURIComponent(sessionId)}`}
       instructorSessionId={sessionId}
       accessory={accessory}
-      alert={alert}
+      alert={effectiveAlert}
       energyJoules={energyJoules}
       onSetEnergy={handleSetEnergy}
       chargeState={chargeState}
@@ -409,7 +451,11 @@ function MonitorScreen({ sessionId, uPlotFactory }: { sessionId: string; uPlotFa
         showUserTest ||
         showVolume ||
         showRhythm ||
-        screenBlocked ? (
+        screenBlocked ||
+        showPatientMgmt ||
+        showBrightness ||
+        showContrast ||
+        showScreenSetup ? (
           <>
             {mainMenuOpen && (
               <MainMenuPanel
@@ -438,6 +484,40 @@ function MonitorScreen({ sessionId, uPlotFactory }: { sessionId: string; uPlotFa
               <RhythmPickerModal
                 onSelect={handleRhythmSelect}
                 onClose={() => setShowRhythm(false)}
+              />
+            )}
+            {showPatientMgmt && (
+              <PatientManagementModal
+                currentProfile={(state?.patientProfile ?? 'Adult') as 'Adult' | 'Pediatric' | 'Neonate'}
+                onClose={() => setShowPatientMgmt(false)}
+                onSelect={() => {/* profile handled via sendCommand in modal */}}
+              />
+            )}
+            {showBrightness && (
+              <BrightnessModal
+                currentValue={brightnessValue}
+                currentAuto={brightnessAuto}
+                onClose={() => setShowBrightness(false)}
+                onChange={(opts) => {
+                  if (opts.value !== undefined) setBrightnessValue(opts.value);
+                  if (opts.auto !== undefined) setBrightnessAuto(opts.auto);
+                }}
+              />
+            )}
+            {showContrast && (
+              <ContrastModal
+                currentHighContrast={highContrast}
+                onClose={() => setShowContrast(false)}
+                onChange={(hc) => setHighContrast(hc)}
+              />
+            )}
+            {showScreenSetup && (
+              <ScreenSetupModal
+                currentGrid={true}
+                currentScale={10}
+                currentSweep={25}
+                onClose={() => setShowScreenSetup(false)}
+                onChange={() => {/* estado local; pendiente propagar a trazas */}}
               />
             )}
             {screenBlocked && (
@@ -480,6 +560,7 @@ function MonitorScreen({ sessionId, uPlotFactory }: { sessionId: string; uPlotFa
         ) : undefined
       }
     >
+      <div data-testid="touchscreen-content" style={{ display: 'flex', flexDirection: 'column', flex: '1 1 0', minHeight: 0, overflow: 'hidden', filter: screenFilter }}>
       <ConnectionIndicator />
       <div
         data-testid="waveforms-area"
@@ -596,6 +677,7 @@ function MonitorScreen({ sessionId, uPlotFactory }: { sessionId: string; uPlotFa
         onSetPacerOutput={(o) => { void sendTherapyCommand.setPacerOutput(o).catch(() => undefined); }}
         onSetPacerEnabled={(e) => { void sendTherapyCommand.setPacerEnabled(e).catch(() => undefined); }}
       />
+      </div>
     </Chassis>
   );
 }
