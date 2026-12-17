@@ -114,4 +114,18 @@ describe('ManualPanel (bloque 6.1)', () => {
     expect(screen.getByTestId('manual-energy-value')).toHaveTextContent('200 J');
     expect(screen.getByTestId('manual-impedance')).toHaveTextContent('51 Ω');
   });
+
+  it('T4: en Manual se renderizan los botones de eventos RCP', () => {
+    render(<ManualPanel manualState={makeState()} accessory="Elect" />);
+    // Los botones de eventos RCP deben estar presentes en modo Manual
+    expect(screen.getByRole('button', { name: 'Adrenalina 1 mg' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Amiodarona 300 mg' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Atropina' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Intubación traqueal' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Resumen de rescate' })).toBeInTheDocument();
+    // Menú principal aparece una sola vez (trailing del RcpEventBar)
+    expect(screen.getAllByRole('button', { name: 'Menú principal' })).toHaveLength(1);
+    // Volumen no se muestra en Manual (referencia 05)
+    expect(screen.queryByRole('button', { name: 'Volumen' })).not.toBeInTheDocument();
+  });
 });

@@ -4,6 +4,7 @@ import type { ManualStateView } from '../../generated/ManualStateView';
 import type { Accessory } from '../../generated/Accessory';
 import { colors, layout, radii, spacing, typography } from '../../theme/tokens';
 import { ENERGY_VALUES, stepEnergy } from './energyLadder';
+import { RcpEventBar } from '../RcpEventBar/RcpEventBar';
 
 export interface ManualPanelProps {
   /** Estado manual actual. */
@@ -229,6 +230,17 @@ export function ManualPanel({
           </div>
         ) : null}
       </div>
+
+      <RcpEventBar
+        events={[
+          { label: 'Adrenalina 1 mg', kind: 'Adrenaline' },
+          { label: 'Amiodarona 300 mg', kind: 'Amiodarone' },
+          { label: 'Atropina', kind: 'Atropine' },
+          { label: 'Intubación traqueal', kind: 'Intubation', disabled: true },
+          { label: 'Resumen de rescate', kind: 'RescueSummary', disabled: true },
+        ]}
+        showVolume={false}
+      />
     </div>
   );
 }

@@ -87,6 +87,7 @@ const DEFAULT_CONTEXT: ThemeContextValue = {
   setTheme: () => {},
 };
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function useTheme(options?: UseThemeOptions): ThemeContextValue {
   const context = useContext(ThemeContext);
   const [customTheme, setCustomTheme] = useState<VisualTheme>('default');

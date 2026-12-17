@@ -1,27 +1,38 @@
 import { useOptionalSendCommand } from '../../hooks/useRoom';
 import { colors, layout, radii, spacing, typography } from '../../theme/tokens';
 
-export interface RcpEventBarProps {
-  /** Handler opcional para "Menú principal" (si se omite, no-op). */
-  onMainMenu?: () => void;
-  /** Handler opcional para "Volumen" (si se omite, no-op). */
-  onVolume?: () => void;
+export interface RcpEvent {
+  label: string;
+  kind: string;
+  disabled?: boolean;
 }
 
-const EVENTS = [
+export interface RcpEventBarProps {
+  /** Custom events list (overrides defaults). If omitted, uses DEFAULT_EVENTS. */
+  events?: ReadonlyArray<RcpEvent>;
+  /** Handler opcional para "Menú principal" (si se omite, envía LogEvent MainMenu). */
+  onMainMenu?: () => void;
+  /** Handler opcional para "Volumen" (si se omite, envía LogEvent Volume). */
+  onVolume?: () => void;
+  /** Mostrar botón Volumen (por defecto true, para compatibilidad con DEA). */
+  showVolume?: boolean;
+}
+
+const DEFAULT_EVENTS: ReadonlyArray<RcpEvent> = [
   { label: 'Adrenalina 1 mg', kind: 'Adrenaline' },
   { label: 'Amiodarona 300 mg', kind: 'Amiodarone' },
   { label: 'Atropina', kind: 'Atropine' },
   { label: 'Resumen de rescate', kind: 'RescueSummary' },
-] as const;
+];
 
 /**
- * Barra de eventos RCP en modo DEA.
+ * Barra de eventos RCP (DEA / Manual).
  * Los botones de fármacos/resumen disparan `LogEvent` vía `useSendCommand`.
  */
-export function RcpEventBar({ onMainMenu, onVolume }: RcpEventBarProps) {
+export function RcpEventBar({ onMainMenu, onVolume, events, showVolume = true }: RcpEventBarProps) {
   const sendCommand = useOptionalSendCommand();
   const send = sendCommand ?? (async () => undefined);
+  const items = events ?? DEFAULT_EVENTS;
 
   const handleLogEvent = (kind: string) => {
     void send({ type: 'logEvent', kind }).catch(() => undefined);
@@ -51,19 +62,30 @@ export function RcpEventBar({ onMainMenu, onVolume }: RcpEventBarProps) {
 
   return (
     <div data-testid="rcp-event-bar" style={{ display: 'flex', flexWrap: 'wrap', gap: spacing.sm }}>
-      {EVENTS.map((ev) => (
-        <button
-          key={ev.kind}
-          type="button"
-          onClick={() => handleLogEvent(ev.kind)}
-          style={{ ...btnStyle, opacity: ev.kind === 'RescueSummary' ? layout.opacitySoft : 1 }}
-        >
-          {ev.label}
+      {items.map((ev) => {
+        const isDisabled = ev.disabled === true;
+        return (
+          <button
+            key={ev.kind}
+            type="button"
+            disabled={isDisabled}
+            aria-disabled={isDisabled || undefined}
+            onClick={isDisabled ? undefined : () => handleLogEvent(ev.kind)}
+            style={{
+              ...btnStyle,
+              opacity: isDisabled || ev.kind === 'RescueSummary' ? layout.opacitySoft : 1,
+              cursor: isDisabled ? 'default' : 'pointer',
+            }}
+          >
+            {ev.label}
+          </button>
+        );
+      })}
+      {showVolume ? (
+        <button type="button" onClick={handleVolume} style={btnStyle}>
+          Volumen
         </button>
-      ))}
-      <button type="button" onClick={handleVolume} style={btnStyle}>
-        Volumen
-      </button>
+      ) : null}
       <button type="button" onClick={handleMainMenu} style={{ ...btnStyle, opacity: layout.opacitySoft }}>
         Menú principal
       </button>

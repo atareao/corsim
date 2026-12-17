@@ -410,7 +410,7 @@ function TherapyWaveformCanvas({
         data-testid={`alarm-limits-${channel}`}
         aria-label={`Límites de alarma ${resolvedLabel}`}
         style={{
-          width: 18,
+          width: layout.alarmLimitsWidth,
           flexShrink: 0,
           alignSelf: 'stretch',
           display: 'flex',
@@ -419,12 +419,43 @@ function TherapyWaveformCanvas({
           alignItems: 'flex-end',
           color,
           fontSize: layout.vitalLimitsFontSize,
-          padding: '2px 0',
+          padding: `${layout.alarmLimitsPaddingY}px 0`,
         }}
       >
-        <span data-testid={`alarm-limit-high-${channel}`} style={{ borderTop: `2px solid ${color}`, minWidth: 14, textAlign: 'right', lineHeight: 1.1 }}>{limits?.split('/')[0] ?? ''}</span>
-        <span style={{ opacity: layout.opacitySoft, fontSize: 8, lineHeight: 1 }}>▬</span>
-        <span data-testid={`alarm-limit-low-${channel}`} style={{ borderBottom: `2px solid ${color}`, minWidth: 14, textAlign: 'right', lineHeight: 1.1 }}>{limits?.split('/')[1] ?? ''}</span>
+        <span
+          data-testid={`alarm-limit-high-${channel}`}
+          style={{
+            backgroundColor: color,
+            color: colors.screenBackground,
+            minWidth: layout.alarmLimitMarkWidth,
+            textAlign: 'center',
+            lineHeight: 1.2,
+            padding: `0 ${spacing.xs / 2}px`,
+            borderRadius: 2,
+            fontWeight: typography.fontWeight.bold,
+          }}
+        >
+          {limits?.split('/')[0] ?? ''}
+        </span>
+        <span
+          aria-hidden="true"
+          style={{ width: layout.alarmLimitMarkWidth, height: 3, backgroundColor: color, borderRadius: 1, opacity: layout.opacitySoft }}
+        />
+        <span
+          data-testid={`alarm-limit-low-${channel}`}
+          style={{
+            backgroundColor: color,
+            color: colors.screenBackground,
+            minWidth: layout.alarmLimitMarkWidth,
+            textAlign: 'center',
+            lineHeight: 1.2,
+            padding: `0 ${spacing.xs / 2}px`,
+            borderRadius: 2,
+            fontWeight: typography.fontWeight.bold,
+          }}
+        >
+          {limits?.split('/')[1] ?? ''}
+        </span>
       </div>
     </section>
   );
@@ -719,11 +750,38 @@ function RealWaveformCanvas({
             padding: `${layout.alarmLimitsPaddingY}px 0`,
           }}
         >
-          <span data-testid={`alarm-limit-high-${channel}`} style={{ borderTop: `2px solid ${color}`, minWidth: layout.alarmLimitMarkWidth, textAlign: 'right', lineHeight: 1.1 }}>
+          <span
+            data-testid={`alarm-limit-high-${channel}`}
+            style={{
+              backgroundColor: color,
+              color: colors.screenBackground,
+              minWidth: layout.alarmLimitMarkWidth,
+              textAlign: 'center',
+              lineHeight: 1.2,
+              padding: `0 ${spacing.xs / 2}px`,
+              borderRadius: 2,
+              fontWeight: typography.fontWeight.bold,
+            }}
+          >
             {limitHigh}
           </span>
-          <span style={{ opacity: layout.opacitySoft, fontSize: layout.tickFontSize, lineHeight: 1 }}>▬</span>
-          <span data-testid={`alarm-limit-low-${channel}`} style={{ borderBottom: `2px solid ${color}`, minWidth: layout.alarmLimitMarkWidth, textAlign: 'right', lineHeight: 1.1 }}>
+          <span
+            aria-hidden="true"
+            style={{ width: layout.alarmLimitMarkWidth, height: 3, backgroundColor: color, borderRadius: 1, opacity: layout.opacitySoft }}
+          />
+          <span
+            data-testid={`alarm-limit-low-${channel}`}
+            style={{
+              backgroundColor: color,
+              color: colors.screenBackground,
+              minWidth: layout.alarmLimitMarkWidth,
+              textAlign: 'center',
+              lineHeight: 1.2,
+              padding: `0 ${spacing.xs / 2}px`,
+              borderRadius: 2,
+              fontWeight: typography.fontWeight.bold,
+            }}
+          >
             {limitLow}
           </span>
         </div>

@@ -27,3 +27,10 @@ SDD+TDD. Gitflow: feature/* desde development, PR a development, conventional co
 - Servidor local reiniciado con build actualizado (:3333, CORSIM_DB=/tmp/opencode/corsim/corsim.db, shell bg sh_2838140e1001kdTj84PnUwkmZb).
 - QA en navegador (playwright-core + chromium cache): ThemeProvider fetch /api/theme OK, color token rgb(5,8,13) OK, SignalSource "Elect x2" OK, selector 23 escalones OK, 5 J OK, botonería 5->1->2 J OK. Capturas en /tmp/opencode/corsim/qa/.
 - Pendiente: QA #42 lado a lado vs docs/referencia + monitor_images; merge PR #41; #40 firmware skeleton; #43 migración tokens.
+
+## Actualización 2026-12-17 12:10 — PLAN-014 completado
+- QA visual (#42): 7 brechas de fidelidad corregidas en frontend (T1 bisel inferior a ancho completo, T2 banner colapsa con live region ARIA, T3 bloques de alarma, T4 barra RCP en Manual, T5 aviso Marcap, T6 torso DEA, T7 cromo instructor discreto con hover).
+- Auditoría @react-reviewer: aprobado; fixes ARIA (AlertBanner null→display:none) y hover (mutación style→useState) aplicados.
+- Verificación: 363/363 tests, typecheck, lint, just check verdes; just package + servidor :3333 reiniciado (PID 606844, shell sh_283ab5b40001tx9FZsUV6ckkh4); capturas post-fix en /tmp/opencode/corsim/qa/post/ (10-15) verificadas contra docs/referencia/.
+- Menores aplazados anotados en issue #42 (layout selector energía, etiquetas Modo fijo/deman., gauge 100/120, Adulto apilado, iconos accesorio, bisel superior).
+- Pendiente: merge PR #41; #40 firmware skeleton; #43 migración tokens restante.

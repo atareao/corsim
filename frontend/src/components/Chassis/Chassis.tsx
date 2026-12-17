@@ -66,6 +66,7 @@ export function Chassis({
 }: ChassisProps) {
   const [internalPoweredOn, setInternalPoweredOn] = useState(false);
   const [replicaMode, setReplicaMode] = useState(false);
+  const [chromeHovered, setChromeHovered] = useState(false);
   const inRouterContext = useInRouterContext();
   const detectedOrientation = useOrientation();
   const orientation = orientationProp ?? detectedOrientation;
@@ -201,78 +202,97 @@ export function Chassis({
               >
                 360
               </span>
-              {!replicaMode && instructorHref
-                ? (() => {
-                    const instructorLabel = instructorSessionId
-                      ? `Instructor, sesión ${instructorSessionId}`
-                      : 'Instructor (abrir panel de instructor)';
-                    const instructorLinkStyle = {
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      minHeight: responsive.minTouchTarget,
-                      marginLeft: spacing.sm,
-                      padding: `${spacing.xs}px ${spacing.sm}px`,
-                      borderRadius: radii.sm,
-                      backgroundColor: colors.buttonFace,
-                      color: colors.buttonText,
-                      fontFamily: typography.fontFamily,
-                      fontSize: typography.fontSize.xs,
-                      fontWeight: typography.fontWeight.semibold,
-                      textDecoration: 'none',
-                      maxWidth: layout.instructorLinkMaxWidth,
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      whiteSpace: 'nowrap',
-                    } as const;
-                    const instructorContent = (
-                      <>
-                        Instructor
-                        {instructorSessionId ? (
-                          <span data-testid="instructor-session-id"> ({instructorSessionId})</span>
-                        ) : null}
-                      </>
-                    );
-                    const commonProps = {
-                      'aria-label': instructorLabel,
-                      'data-testid': 'instructor-link',
-                      'data-session-id': instructorSessionId,
-                      title: instructorSessionId ? `Sesión ${instructorSessionId}` : undefined,
-                      style: instructorLinkStyle,
-                      children: instructorContent,
-                    };
-                    return inRouterContext ? (
-                      <Link to={instructorHref} {...commonProps} />
-                    ) : (
-                      <a href={instructorHref} {...commonProps} />
-                    );
-                  })()
-                : null}
-              <button
-                type="button"
-                aria-label="Modo réplica"
-                aria-pressed={replicaMode}
-                data-testid="replica-toggle"
-                onClick={() => setReplicaMode((on) => !on)}
+              <span
+                data-testid="chassis-utility-controls"
                 style={{
-                  minWidth: responsive.minTouchTarget,
-                  minHeight: responsive.minTouchTarget,
-                  touchAction: 'manipulation',
-                  userSelect: 'none',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: spacing.xs,
                   marginLeft: spacing.sm,
-                  padding: `${spacing.xs}px ${spacing.sm}px`,
-                  border: 'none',
-                  borderRadius: radii.sm,
-                  backgroundColor: colors.buttonFace,
-                  color: colors.buttonText,
-                  fontFamily: typography.fontFamily,
-                  fontSize: typography.fontSize.xs,
-                  fontWeight: typography.fontWeight.semibold,
-                  cursor: 'pointer',
+                  opacity: chromeHovered ? 1 : 0.35,
+                  transition: 'opacity 150ms ease',
                 }}
+                onMouseEnter={() => setChromeHovered(true)}
+                onMouseLeave={() => setChromeHovered(false)}
               >
-                Réplica
-              </button>
-              {!replicaMode ? <FullscreenToggle /> : null}
+                {!replicaMode && instructorHref
+                  ? (() => {
+                      const instructorLabel = instructorSessionId
+                        ? `Instructor, sesión ${instructorSessionId}`
+                        : 'Instructor (abrir panel de instructor)';
+                      const instructorLinkStyle = {
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        minHeight: responsive.minTouchTarget,
+                        padding: `${spacing.xs}px ${spacing.sm}px`,
+                        borderRadius: radii.sm,
+                        backgroundColor: colors.buttonFace,
+                        color: colors.buttonText,
+                        fontFamily: typography.fontFamily,
+                        fontSize: 11,
+                        fontWeight: typography.fontWeight.semibold,
+                        textDecoration: 'none',
+                        maxWidth: layout.instructorLinkMaxWidth,
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                      } as const;
+                      const instructorContent = (
+                        <>
+                          Instructor
+                          {instructorSessionId ? (
+                            <span data-testid="instructor-session-id"> ({instructorSessionId})</span>
+                          ) : null}
+                        </>
+                      );
+                      const commonProps = {
+                        'aria-label': instructorLabel,
+                        'data-testid': 'instructor-link',
+                        'data-session-id': instructorSessionId,
+                        title: instructorSessionId ? `Sesión ${instructorSessionId}` : undefined,
+                        style: instructorLinkStyle,
+                        children: instructorContent,
+                      };
+                      return inRouterContext ? (
+                        <Link to={instructorHref} {...commonProps} />
+                      ) : (
+                        <a href={instructorHref} {...commonProps} />
+                      );
+                    })()
+                  : null}
+                <button
+                  type="button"
+                  aria-label="Modo réplica"
+                  aria-pressed={replicaMode}
+                  data-testid="replica-toggle"
+                  onClick={() => setReplicaMode((on) => !on)}
+                  style={{
+                    minWidth: responsive.minTouchTarget,
+                    minHeight: responsive.minTouchTarget,
+                    touchAction: 'manipulation',
+                    userSelect: 'none',
+                    padding: `${spacing.xs}px ${spacing.sm}px`,
+                    border: 'none',
+                    borderRadius: radii.sm,
+                    backgroundColor: colors.buttonFace,
+                    color: colors.buttonText,
+                    fontFamily: typography.fontFamily,
+                    fontSize: 11,
+                    fontWeight: typography.fontWeight.semibold,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Réplica
+                </button>
+                {!replicaMode ? (
+                  <FullscreenToggle
+                    style={{
+                      marginLeft: 0,
+                      fontSize: 11,
+                    }}
+                  />
+                ) : null}
+              </span>
             </span>
           </div>
 
@@ -368,20 +388,21 @@ export function Chassis({
           />
           </div>
 
-          <div
-            data-testid="speaker-strip"
-            aria-hidden="true"
-            style={{
-              alignSelf: 'flex-end',
-              width: isPortrait ? responsive.fullViewportWidth : responsive.landscapePanelBasis,
-              height: layout.speakerStripHeight,
-              borderRadius: radii.sm,
-              backgroundColor: colors.chassisStrip,
-              backgroundImage: effects.chassisStripPattern,
-              backgroundSize: `${layout.speakerDotSpacing}px ${layout.speakerDotSpacing}px`,
-            }}
-          />
         </div>
+        <div
+          data-testid="speaker-strip"
+          aria-hidden="true"
+          style={{
+            width: '100%',
+            height: 32,
+            marginTop: spacing.sm,
+            borderRadius: radii.sm,
+            backgroundColor: colors.chassisBottomBezel,
+            backgroundImage: effects.chassisStripPattern,
+            backgroundSize: `${layout.speakerDotSpacing}px ${layout.speakerDotSpacing}px`,
+            backgroundPosition: 'center',
+          }}
+        />
       </div>
     </div>
   );

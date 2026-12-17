@@ -33,6 +33,7 @@ export const colors = {
   alarmYellow: '#ffd60a',
   success: '#30d158',
   deskBackground: '#3a3d44',
+  chassisBottomBezel: '#d8d8d8',
   chassisStrip: '#bfc3c8',
   badgeOrange: '#ff8c2a',
   tabPeach: '#ffb27a',
