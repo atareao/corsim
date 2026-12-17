@@ -87,8 +87,6 @@ curl -N "http://127.0.0.1:3000/api/session/<id>/stream?role=monitor"
 
 ## Follow-ups
 
-- Port real a nRF52/ESP32 (el núcleo es agnóstico del transporte; definir framework: Embassy vs ESP-IDF).
-- TLS para el transporte (el skeleton asume red local/confiable).
-- Integración HL7/FTP según el manual del D30 (cap. 21) cuando aplique al despliegue real.
-- Autenticación más allá del rol (tokens) si el despliegue deja de ser de red local confiable.
-- Exponer métricas/telemetría del cliente (reconexiones, latencia de comandos) si se opera en campo.
+Ninguno abierto.
+
+Decisión 2026-12-17: corsim es un **simulador** — nunca habrá hardware real del D30. El crate `firmware` (emulación en host contra el contrato del backend, PR #45) es el entregable completo de la integración #40. Los follow-ups previously enumerated (port real nRF52/ESP32, TLS, HL7/FTP según manual cap. 21, tokens de auth más allá del rol, telemetría de campo) estaban condicionados a un despliegue real inexistente: **descartados, fuera de alcance**.
