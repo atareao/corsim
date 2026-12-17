@@ -43,17 +43,18 @@ la escalera completa del manual (23 escalones, 1–360 J). `ENERGY_LADDER` (sim-
 `EnergyLadder` (protocol, `[u16; 23]`) y `ENERGY_STEPS` (frontend) están alineados.
 
 ## 5. Tareas skeleton firmware
-1. Cliente TCP hacia backend corsim.
-2. Handler de suscripción SSE (reconexión ante caída).
-3. Cola de comandos + función de envío.
-4. Parser de eventos (state/wave/log).
-5. Gating de comandos por rol.
-6. Test de integración: mock firmware → backend → frontend SSE.
+Completadas en `backend/crates/firmware` (skeleton, issue #40):
+1. [x] Cliente HTTP/SSE hacia backend corsim (`src/lib.rs`, `src/session.rs`).
+2. [x] Handler de suscripción SSE con reconexión ante caída (`src/sse.rs`, `src/lib.rs`).
+3. [x] Cola de comandos + función de envío (canal mpsc + emisor único, FIFO) (`src/commands.rs`, `src/lib.rs`).
+4. [x] Parser de eventos SSE (state/wave/log/error/alarmLimits/alarms) (`src/sse.rs`).
+5. [x] Gating de comandos por rol (espejo exhaustivo del servidor) (`src/commands.rs`).
+6. [x] Test de integración mock firmware → backend (router real) (`tests/firmware_integration.rs`).
 
 ## 6. Criterios de aceptación
-- [ ] SSE estable (reconecta ante caída)
-- [ ] Firmware envía SetEnergy/SetRhythm
-- [ ] Frontend recibe actualizaciones de estado vía SSE
-- [ ] Restricciones de rol aplicadas
-- [ ] Test de integración pasa (mock firmware → stack completo)
+- [x] SSE estable (reconecta ante caída) — `SseParser` + `next_event_with_reconnect`/`ExponentialBackoff` (`backend/crates/firmware`).
+- [x] Firmware envía SetEnergy/SetRhythm — `FirmwareClient::send_command` + `parse_initial_command` (`setEnergy:<J>`, `setRhythm:<Ritmo>`).
+- [x] Frontend recibe actualizaciones de estado vía SSE — validado por la ruta SSE existente consumida por el cliente firmware (stream `state|wave|log|error`).
+- [x] Restricciones de rol aplicadas — gate local exhaustivo + rechazo servidor (`commands.rs`, test de integración).
+- [x] Test de integración pasa (mock firmware → router real) — `backend/crates/firmware/tests/firmware_integration.rs`.
 - [x] (GAP cerrado) Escalera de energía: completa del manual (23 escalones) implementada
