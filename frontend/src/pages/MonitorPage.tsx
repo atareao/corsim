@@ -421,8 +421,12 @@ function MonitorScreen({ sessionId, uPlotFactory }: { sessionId: string; uPlotFa
   const respAlarmLimitsLabel = alarmLimitsLabel(alarmView.limits, 'resp');
 
   const effectiveAlert = alarmsPaused ? { message: 'Alarmas pausadas', critical: false } : alert;
+  // Brillo: el slider es 0–100%; CSS filter:brightness() espera ratio (1 = normal), no porcentaje.
+  // Mapeamos 0–100 -> 0.20–1.00 para evitar pantalla negra total; 100% = brillo normal (1.0).
+  const brightnessRatio = (0.2 + (Math.max(0, Math.min(100, brightnessValue)) / 100) * 0.8).toFixed(2);
   const screenFilter = [
-    brightnessAuto ? '' : `brightness(${Math.max(0, Math.min(100, brightnessValue)) / 100})`,
+    brightnessAuto ? '' : `brightness(${brightnessRatio})`,
+    // Contraste alto: ratio (no %) — realce legible sin saturar.
     highContrast ? 'contrast(1.35) saturate(0.8)' : '',
   ].filter(Boolean).join(' ') || undefined;
 
