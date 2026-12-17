@@ -1,32 +1,36 @@
-# HANDOFF — corsim
+# Handoff — corsim — 2026-12-17 09:40
+
+## Objetivo
+Integrar el sistema de tema (P4) en la UI y preparar siguiente bloque (fidelidad visual + firmware).
 
 ## Estado
+- Hecho: P4 completado y archivado (OpenSpec `2026-12-17-visual-fidelity-p4`). Backend: `VisualTheme` enum, `ThemeRepo` (SQLite/sqlx), `GET /api/theme`, migración `0002_visual_theme.sql`. Frontend: `designTokens`, `ThemeProvider`, `useTheme`, `MainLayout`.
+- Hecho: ThemeProvider integrado en `main.tsx`; `MonitorPage`/`MonitorScreen` usan `useTheme()` en lugar de import estático de tokens.
+- Hecho: Fix fidelidad menor - `SignalSource` añadido a `StatusBar` (testid `status-signal-source`) para mostrar fuente/ganancia en barra superior.
+- Hecho: Issue #39 creado (integración theme en UI) e Issue #40 creado (scaffold firmware nRF52/ESP32).
+- Hecho: `docs/visual-fidelity-review.md` con checklist de fidelidad y gaps.
+- Hecho: `PLAN-013.md` creado (milestones: integración tema, fidelidad vs fotos, firmware scaffold). OpenSpec change `theme-integration` creado (specs/tasks).
+- Verificado: `cargo test --workspace` (233/233), `pnpm test` (360/360), `just check` OK.
+- Rama actual: `development` (base: `main`)
+- Working tree: sucio (cambios P4 + integración + docs/planes)
 
-- Épica #1 **sin issues abiertas**. Todo lo funcional (P0–P5) más el fix de trazados (#34) está en `development`.
-- Fusionados en `development`: PR #28 (P0–P3 fidelidad chasis), #30 (P4 accesorios), #32 (P5 manual-fidelity), #33 (handoff), **#35 (fix trazados waveform-fit, #34)**.
+## Pendiente
+1. Commit/PR de los cambios P4+integración (seguir gitflow: feature branch desde development, PR a development).
+2. QA visual manual contra `docs/referencia/01-07` y abrir issues por gaps concretos.
+3. Definir protocolo de conexión firmware (issue #40): transporte (TCP/UART), formato comandos, auth/rol.
 
-## Último trabajo
+## Punto de partida
+```sh
+cd /data/rust/corsim
+git status
+# crear rama feature desde development, commitear por hitos, PR a development
+just check
+```
 
-- **Fix #34** (PR #35): los trazados uPlot (ECG/Plet/Resp) ahora miden el ancho real del contenedor y se redimensionan sin recrear el plot; alto por canal (`rowHeightFor`). Change OpenSpec `waveform-fit` archivado; doc `docs/waveform-fit.md`; plan `plans/PLAN-010-ARCHIVED.md`.
-- Ciclo TDD + auditoría `@react-reviewer` (bloqueante de carrera del `ResizeObserver` detectado y cerrado).
+## Metodología / reglas
+SDD+TDD (OpenSpec change aprobado antes de código; RED→GREEN→REFACTOR). Rama `feature/*` desde `development`, PR a `development`. Conventional commits + gitmoji. No commits directos a `main`/`development`. Issue antes de plan/spec.
 
-## Verificación
-
-- `just check` EXIT 0 (backend: clippy + 52 protocol / 30 server / 125 sim-core / 9 store; frontend: 47 archivos / 325 tests; typecheck/lint/build OK).
-
-## Pendiente / siguientes pasos
-
-- Nada bloqueante.
-- (Opcional) Fidelidad absoluta: iconografía/micro-tipografía fina y representación fotorrealista de palas/parches.
-
-## Contexto útil
-
-- **Ejecutar la app**: `just package` y `CORSIM_DB=<ruta> PORT=3333 ./backend/target/release/server` (SPA embebida). El puerto **3000 está ocupado** en esta máquina.
-- **Arnés de capturas**: `just shots` (server `:3998`, `STATIC_DIR=frontend/dist`); PNG en `frontend/screenshots/` (gitignored).
-- **Docs de feature**: `docs/waveform-fit.md`, `docs/manual-fidelity.md`, `docs/accessories.md`.
-- **OpenSpec**: changes cerrados en `openspec/changes/archive/`; specs vivos en `openspec/specs/`.
-- **Plans**: `plans/PLAN-001..010` (los cerrados se renombran a `-ARCHIVED`).
-- **Referencias visuales** (criterio de aceptación): `docs/referencia/01..07-*.png`.
-## Último trabajo
-
-- **Button-wiring (#37, PLAN-011)**: cableados QuickActions (Rest. alarma/Congelar/Imprimir), MainMenuPanel (7 funcionales, resto disabled real) y dial navegación (wheel/teclado/contextual, sin disparo de carga en terapia). Nuevos comandos backend `setFrozen` y `setAlarmLimits` (validación high>=low, join SSE con límites reales). `just check` EXIT 0 (355 tests frontend). Pendiente: PR a `development` (#37 queda abierto hasta merge).
+## Riesgos y notas
+- No se hizo comparación pixel-perfect contra PNGs (solo auditoría de código). Quedan posibles gaps de micro-tipografía/iconografía.
+- `ThemeProvider` integrado pero la mayoría de componentes aún leen tokens estáticos; migración gradual recomendada.
+- Server local previo (PID 758863, :3333) puede seguir vivo; parar si no se usa.
