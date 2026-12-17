@@ -1824,6 +1824,9 @@ dependencies = [
 [[package]]
 name = "sim-core"
 version = "0.1.0"
+dependencies = [
+ "serde",
+]
 
 [[package]]
 name = "simd_cesu8"
@@ -2066,6 +2069,7 @@ dependencies = [
  "chrono",
  "serde",
  "serde_json",
+ "sim-core",
  "sqlx",
  "tempfile",
  "thiserror",

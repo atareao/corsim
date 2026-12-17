@@ -1066,6 +1066,9 @@ pub use therapy::dea::{DeaEngine, DeaState};
 pub use therapy::manual::{ManualEngine, ManualState, ENERGY_LADDER};
 pub use therapy::pacer::{PacerEngine, PacerMode as TherapyPacerMode, PacerState};
 
+pub mod theme;
+pub use crate::theme::VisualTheme;
+
 #[cfg(test)]
 mod tests {
     use super::therapy::audio::AudioEvent;
