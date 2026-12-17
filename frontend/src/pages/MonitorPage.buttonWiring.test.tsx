@@ -345,7 +345,7 @@ describe('MonitorPage button-wiring (WS-1/2/3, bloqueantes reviewer)', () => {
     await waitFor(() => {
       const lastCall = factory.mock.calls.at(-1)?.[0];
       expect(lastCall).toBeTruthy();
-      const axes = lastCall.axes as Array<{ show?: boolean; grid?: { show?: boolean } }>;
+      const axes = lastCall?.axes as Array<{ show?: boolean; grid?: { show?: boolean } }>;
       const gridDisabled =
         (axes?.[0]?.show === false && axes?.[1]?.show === false) ||
         (axes?.[0]?.grid?.show === false);
