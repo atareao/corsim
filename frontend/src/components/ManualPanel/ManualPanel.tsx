@@ -250,8 +250,8 @@ export function ManualPanel({
           { label: 'Adrenalina 1 mg', kind: 'Adrenaline' },
           { label: 'Amiodarona 300 mg', kind: 'Amiodarone' },
           { label: 'Atropina', kind: 'Atropine' },
-          { label: 'Intubación traqueal', kind: 'Intubation', disabled: true },
-          { label: 'Resumen de rescate', kind: 'RescueSummary', disabled: true },
+          { label: 'Intubación traqueal', kind: 'Intubation' },
+          { label: 'Resumen de rescate', kind: 'RescueSummary' },
         ]}
         showVolume={false}
       />

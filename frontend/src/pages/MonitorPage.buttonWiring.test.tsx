@@ -157,4 +157,154 @@ describe('MonitorPage button-wiring (WS-1/2/3, bloqueantes reviewer)', () => {
     });
     expect(commands.some((c) => c.type === 'charge')).toBe(false);
   });
+
+  it('Gestión pacientes: abre modal y selecciona perfil Neon. (comando enviado)', async () => {
+    const fetchFn = renderOn();
+    act(() => { lastFakeEventSource().emitState(makeFakeRoomState()); });
+    fireEvent.click(screen.getByRole('button', { name: 'Menú princip' }));
+    await waitFor(() => {
+      expect(screen.getByTestId('main-menu-panel')).toBeInTheDocument();
+    });
+
+    const dial = screen.getByTestId('nav-dial');
+    const target = screen.getByRole('button', { name: 'Gestión pacientes' });
+    for (let i = 0; i < 20 && document.activeElement !== target; i += 1) {
+      fireEvent.wheel(dial, { deltaY: 100 });
+    }
+    expect(document.activeElement).toBe(target);
+    fireEvent.click(dial);
+    await waitFor(() => {
+      expect(screen.getByTestId('patient-management-modal')).toBeInTheDocument();
+    });
+
+    fetchFn.mockClear();
+    fireEvent.click(screen.getByTestId('patient-option-Neonate'));
+    await waitFor(() => {
+      expect(screen.queryByTestId('patient-management-modal')).not.toBeInTheDocument();
+    });
+
+    const commands = sentCommands(fetchFn);
+    expect(commands).toContainEqual({ type: 'setPatientProfile', profile: 'Neonate' });
+  });
+
+  it('SI: pausa alarmas (banner «Alarmas pausadas») y Rest. alarma reactiva', async () => {
+    renderOn();
+    act(() => { lastFakeEventSource().emitState(makeFakeRoomState()); });
+    fireEvent.click(screen.getByRole('button', { name: 'Menú princip' }));
+    await waitFor(() => {
+      expect(screen.getByTestId('main-menu-panel')).toBeInTheDocument();
+    });
+
+    const dial = screen.getByTestId('nav-dial');
+    const target = screen.getByRole('button', { name: 'SI' });
+    for (let i = 0; i < 20 && document.activeElement !== target; i += 1) {
+      fireEvent.wheel(dial, { deltaY: 100 });
+    }
+    expect(document.activeElement).toBe(target);
+    fireEvent.click(dial);
+
+    await waitFor(() => {
+      expect(screen.getByText('Alarmas pausadas')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Rest. alarma' }));
+    await waitFor(() => {
+      expect(screen.queryByText('Alarmas pausadas')).not.toBeInTheDocument();
+    });
+  });
+
+  it('Brillo: abre modal y el filtro brightness usa ratio (no porcentaje crudo)', async () => {
+    renderOn();
+    act(() => { lastFakeEventSource().emitState(makeFakeRoomState()); });
+    fireEvent.click(screen.getByRole('button', { name: 'Menú princip' }));
+    await waitFor(() => {
+      expect(screen.getByTestId('main-menu-panel')).toBeInTheDocument();
+    });
+
+    const dial = screen.getByTestId('nav-dial');
+    const target = screen.getByRole('button', { name: 'Brillo' });
+    for (let i = 0; i < 20 && document.activeElement !== target; i += 1) {
+      fireEvent.wheel(dial, { deltaY: 100 });
+    }
+    expect(document.activeElement).toBe(target);
+    fireEvent.click(dial);
+    await waitFor(() => {
+      expect(screen.getByTestId('brightness-modal')).toBeInTheDocument();
+    });
+
+    const slider = screen.getByRole('slider');
+    // 50% -> ratio mapeado 0.20-1.00: 0.2 + 0.5*0.8 = 0.6 (jsdom normaliza .60 a .6)
+    fireEvent.change(slider, { target: { value: '50' } });
+    await waitFor(() => {
+      const content = screen.getByTestId('touchscreen-content');
+      expect(content.style.filter).toContain('brightness(0.6)');
+      expect(content.style.filter).not.toContain('brightness(50)');
+    });
+
+    // Auto = sin filtro de brillo
+    fireEvent.click(screen.getByLabelText('Brillo automático'));
+    await waitFor(() => {
+      const content = screen.getByTestId('touchscreen-content');
+      expect(content.style.filter).not.toContain('brightness(');
+    });
+  });
+
+  it('Contraste alto: aplica/quita filtro de contraste (ratio)', async () => {
+    renderOn();
+    act(() => { lastFakeEventSource().emitState(makeFakeRoomState()); });
+    fireEvent.click(screen.getByRole('button', { name: 'Menú princip' }));
+    await waitFor(() => {
+      expect(screen.getByTestId('main-menu-panel')).toBeInTheDocument();
+    });
+
+    const dial = screen.getByTestId('nav-dial');
+    const target = screen.getByRole('button', { name: 'Contraste alto' });
+    for (let i = 0; i < 20 && document.activeElement !== target; i += 1) {
+      fireEvent.wheel(dial, { deltaY: 100 });
+    }
+    expect(document.activeElement).toBe(target);
+    fireEvent.click(dial);
+    await waitFor(() => {
+      expect(screen.getByTestId('contrast-modal')).toBeInTheDocument();
+    });
+
+    // Activar alto contraste (radio "Alto contraste")
+    fireEvent.click(screen.getByLabelText('Alto contraste'));
+    await waitFor(() => {
+      const content = screen.getByTestId('touchscreen-content');
+      expect(content.style.filter).toContain('contrast(1.35)');
+    });
+
+    // Volver a color completo
+    fireEvent.click(screen.getByLabelText('Color completo'));
+    await waitFor(() => {
+      const content = screen.getByTestId('touchscreen-content');
+      expect(content.style.filter).not.toContain('contrast(');
+    });
+  });
+
+  it('Ajuste de pantalla: abre ScreenSetupModal', async () => {
+    renderOn();
+    act(() => { lastFakeEventSource().emitState(makeFakeRoomState()); });
+    fireEvent.click(screen.getByRole('button', { name: 'Menú princip' }));
+    await waitFor(() => {
+      expect(screen.getByTestId('main-menu-panel')).toBeInTheDocument();
+    });
+
+    const dial = screen.getByTestId('nav-dial');
+    const target = screen.getByRole('button', { name: 'Ajuste de pantalla' });
+    for (let i = 0; i < 20 && document.activeElement !== target; i += 1) {
+      fireEvent.wheel(dial, { deltaY: 100 });
+    }
+    expect(document.activeElement).toBe(target);
+    fireEvent.click(dial);
+    await waitFor(() => {
+      expect(screen.getByTestId('screen-setup-modal')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByTestId('screen-setup-close'));
+    await waitFor(() => {
+      expect(screen.queryByTestId('screen-setup-modal')).not.toBeInTheDocument();
+    });
+  });
 });
