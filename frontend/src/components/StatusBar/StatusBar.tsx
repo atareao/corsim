@@ -7,6 +7,7 @@ import { colors, effects, layout, spacing, typography } from '../../theme/tokens
 import { AlertBanner } from './AlertBanner';
 import { PatientProfile } from './PatientProfile';
 import { ResuscitationTimer } from './ResuscitationTimer';
+import { SignalSource } from './SignalSource';
 import { StatusClock } from './StatusClock';
 
 export interface StatusAlert {
@@ -25,8 +26,6 @@ export interface StatusBarProps {
 export function StatusBar({ poweredOn, accessory, gain = 'x2', alert, children }: StatusBarProps) {
   const room = useContext(RoomStateContext);
   const source: Accessory = accessory ?? room?.state?.accessory ?? 'Elect';
-  void source;
-  void gain;
 
   if (!poweredOn) {
     return null;
@@ -57,6 +56,7 @@ export function StatusBar({ poweredOn, accessory, gain = 'x2', alert, children }
         <PatientProfile />
       </div>
       <ResuscitationTimer poweredOn={poweredOn} />
+      <SignalSource accessory={source} gain={gain} data-testid="status-signal-source" />
       <AlertBanner message={alert?.message} critical={alert?.critical} />
       <span aria-label="Batería" data-testid="status-battery" style={{ fontSize: typography.fontSize.xs, flexShrink: 0 }}>
         {'▮▮▮▯'}
