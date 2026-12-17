@@ -1,36 +1,23 @@
-# Handoff — corsim — 2026-12-17 09:40
-
-## Objetivo
-Integrar el sistema de tema (P4) en la UI y preparar siguiente bloque (fidelidad visual + firmware).
+# Handoff — corsim — 2026-12-17 11:15
 
 ## Estado
-- Hecho: P4 completado y archivado (OpenSpec `2026-12-17-visual-fidelity-p4`). Backend: `VisualTheme` enum, `ThemeRepo` (SQLite/sqlx), `GET /api/theme`, migración `0002_visual_theme.sql`. Frontend: `designTokens`, `ThemeProvider`, `useTheme`, `MainLayout`.
-- Hecho: ThemeProvider integrado en `main.tsx`; `MonitorPage`/`MonitorScreen` usan `useTheme()` en lugar de import estático de tokens.
-- Hecho: Fix fidelidad menor - `SignalSource` añadido a `StatusBar` (testid `status-signal-source`) para mostrar fuente/ganancia en barra superior.
-- Hecho: Issue #39 creado (integración theme en UI) e Issue #40 creado (scaffold firmware nRF52/ESP32).
-- Hecho: `docs/visual-fidelity-review.md` con checklist de fidelidad y gaps.
-- Hecho: `PLAN-013.md` creado (milestones: integración tema, fidelidad vs fotos, firmware scaffold). OpenSpec change `theme-integration` creado (specs/tasks).
-- Verificado: `cargo test --workspace` (233/233), `pnpm test` (360/360), `just check` OK.
-- Rama actual: `development` (base: `main`)
-- Working tree: sucio (cambios P4 + integración + docs/planes)
+- Rama `feature/visual-fidelity-p4-integration` (PR #41 abierto contra `development`), pushed hasta `ae02e15`.
+- completado: escalera de energía COMPLETA del manual D30 (23 escalones, 1–360 J) en backend (ENERGY_LADDER, EnergyLadder [u16;23]), bindings TS regenerados y frontend (ENERGY_STEPS). Change OpenSpec `energy-ladder-full` archivado como `2026-12-17-energy-ladder-full`. GAP en docs/firmware-integration.md cerrado.
+- completado: fixes lint/typecheck preexistentes (MonitorPage destructure duplicado, ThemeProvider type imports + export dup, MainLayout test cast, ThemeProvider test process.nextTick -> setTimeout).
+- Verificado: cargo test --workspace verde, pnpm test 360/360, typecheck OK, lint 1 warning aceptable (react-refresh ThemeProvider), clippy -D warnings OK, fmt OK, just check OK.
+- Decisiones permanentes: "sigue siempre el manual" (fuente de verdad). Material externo en /home/lorenzo/Descargas/doc/ (manual.txt, monitor_images/).
 
 ## Pendiente
-1. Commit/PR de los cambios P4+integración (seguir gitflow: feature branch desde development, PR a development).
-2. QA visual manual contra `docs/referencia/01-07` y abrir issues por gaps concretos.
-3. Definir protocolo de conexión firmware (issue #40): transporte (TCP/UART), formato comandos, auth/rol.
+1. Merge PR #41 (cuando CI/usuario lo apruebe).
+2. Issue #42: QA visual manual contra docs/referencia/01-07 + monitor_images/.
+3. Issue #40: skeleton firmware (contrato ya documentado en docs/firmware-integration.md).
+4. Issue #43: migrar componentes restantes a useTheme() (Chassis, PhysicalPanel, panels...).
+5. Server local previo (:3333) puede seguir vivo; parar si no se usa.
 
 ## Punto de partida
 ```sh
-cd /data/rust/corsim
-git status
-# crear rama feature desde development, commitear por hitos, PR a development
-just check
+cd /data/rust/corsim && git status && just check
 ```
 
-## Metodología / reglas
-SDD+TDD (OpenSpec change aprobado antes de código; RED→GREEN→REFACTOR). Rama `feature/*` desde `development`, PR a `development`. Conventional commits + gitmoji. No commits directos a `main`/`development`. Issue antes de plan/spec.
-
-## Riesgos y notas
-- No se hizo comparación pixel-perfect contra PNGs (solo auditoría de código). Quedan posibles gaps de micro-tipografía/iconografía.
-- `ThemeProvider` integrado pero la mayoría de componentes aún leen tokens estáticos; migración gradual recomendada.
-- Server local previo (PID 758863, :3333) puede seguir vivo; parar si no se usa.
+## Metodología
+SDD+TDD. Gitflow: feature/* desde development, PR a development, conventional commits + gitmoji. Issue antes de plan/spec.
