@@ -1,4 +1,4 @@
-import { colors, spacing, typography, radii } from '../../theme/tokens';
+import { useTheme } from '../Theme/ThemeProvider';
 
 export interface PrintModalProps {
   onClose: () => void;
@@ -6,6 +6,8 @@ export interface PrintModalProps {
 }
 
 export function PrintModal({ onClose, onPrint }: PrintModalProps) {
+  const { tokens } = useTheme();
+  const { colors, spacing, typography, radii } = tokens;
   const handlePrint = () => {
     if (onPrint) onPrint();
     else window.print();

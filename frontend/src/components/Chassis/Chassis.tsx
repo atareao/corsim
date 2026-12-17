@@ -7,7 +7,8 @@ import type { ChargeState } from '../../generated/ChargeState';
 import { useOptionalRoomState } from '../../hooks/useRoom';
 import type { Orientation } from '../../hooks/useOrientation';
 import { useOrientation } from '../../hooks/useOrientation';
-import { colors, effects, layout, radii, responsive, spacing, typography } from '../../theme/tokens';
+import { useTheme } from '../Theme/ThemeProvider';
+import type { VisualTheme } from '../Theme/ThemeProvider';
 import { ExternalPaddles } from '../ExternalPaddles/ExternalPaddles';
 import { PadPlacementGraphic } from '../PadPlacementGraphic/PadPlacementGraphic';
 import { FullscreenToggle } from '../FullscreenToggle/FullscreenToggle';
@@ -67,6 +68,8 @@ export function Chassis({
   const [internalPoweredOn, setInternalPoweredOn] = useState(false);
   const [replicaMode, setReplicaMode] = useState(false);
   const [chromeHovered, setChromeHovered] = useState(false);
+  const { theme, tokens, setTheme } = useTheme();
+  const { colors, radii, spacing, layout, responsive, effects } = tokens;
   const inRouterContext = useInRouterContext();
   const detectedOrientation = useOrientation();
   const orientation = orientationProp ?? detectedOrientation;
@@ -89,10 +92,10 @@ export function Chassis({
   const padDockStyle = {
     display: 'flex',
     justifyContent: 'center',
-    padding: `${spacing.md}px ${spacing.lg}px`,
-    backgroundColor: colors.chassisStrip,
-    borderRadius: radii.md,
-    border: `1px solid ${colors.textMuted}`,
+    padding: `${tokens.spacing.md}px ${tokens.spacing.lg}px`,
+    backgroundColor: tokens.colors.chassisStrip,
+    borderRadius: tokens.radii.md,
+    border: `1px solid ${tokens.colors.textMuted}`,
   } as const;
 
   return (
@@ -101,18 +104,18 @@ export function Chassis({
       data-orientation={orientation}
       data-replica={replicaMode ? 'true' : 'false'}
       style={{
-        height: responsive.fullViewportHeight,
-        width: responsive.fullViewportWidth,
+        height: tokens.responsive.fullViewportHeight,
+        width: tokens.responsive.fullViewportWidth,
         overflow: 'hidden',
         overscrollBehavior: 'none',
         touchAction: 'manipulation',
-        backgroundColor: colors.deskBackground,
-        color: colors.textPrimary,
-        fontFamily: typography.fontFamily,
-        paddingTop: `calc(${responsive.chassisPadding} + ${responsive.safeAreaTop})`,
-        paddingRight: `calc(${responsive.chassisPadding} + ${responsive.safeAreaRight})`,
-        paddingBottom: `calc(${responsive.chassisPadding} + ${responsive.safeAreaBottom})`,
-        paddingLeft: `calc(${responsive.chassisPadding} + ${responsive.safeAreaLeft})`,
+        backgroundColor: tokens.colors.deskBackground,
+        color: tokens.colors.textPrimary,
+        fontFamily: tokens.typography.fontFamily,
+        paddingTop: `calc(${tokens.responsive.chassisPadding} + ${tokens.responsive.safeAreaTop})`,
+        paddingRight: `calc(${tokens.responsive.chassisPadding} + ${tokens.responsive.safeAreaRight})`,
+        paddingBottom: `calc(${tokens.responsive.chassisPadding} + ${tokens.responsive.safeAreaBottom})`,
+        paddingLeft: `calc(${tokens.responsive.chassisPadding} + ${tokens.responsive.safeAreaLeft})`,
         display: 'flex',
         flexDirection: 'column',
         alignItems: replicaMode ? 'center' : 'stretch',
@@ -129,15 +132,15 @@ export function Chassis({
           height: replicaMode ? undefined : '100%',
           flex: replicaMode ? undefined : '1 1 auto',
           minHeight: 0,
-          maxWidth: replicaMode ? responsive.replicaMaxWidth : 'none',
-          aspectRatio: replicaMode ? responsive.replicaAspectRatio : undefined,
-          maxHeight: replicaMode ? responsive.replicaMaxHeight : undefined,
+          maxWidth: replicaMode ? tokens.responsive.replicaMaxWidth : 'none',
+          aspectRatio: replicaMode ? tokens.responsive.replicaAspectRatio : undefined,
+          maxHeight: replicaMode ? tokens.responsive.replicaMaxHeight : undefined,
           display: 'flex',
           flexDirection: 'column',
-          backgroundColor: colors.bodyLight,
-          borderRadius: radii.lg,
-          padding: responsive.chassisFramePadding,
-          boxShadow: effects.chassisShadow,
+          backgroundColor: tokens.colors.bodyLight,
+          borderRadius: tokens.radii.lg,
+          padding: tokens.responsive.chassisFramePadding,
+          boxShadow: tokens.effects.chassisShadow,
           boxSizing: 'border-box',
         }}
       >
@@ -148,10 +151,10 @@ export function Chassis({
             flex: 1,
             minHeight: 0,
             flexDirection: 'column',
-            backgroundColor: colors.bezel,
-            borderRadius: radii.md,
-            padding: responsive.bezelPadding,
-            gap: spacing.sm,
+            backgroundColor: tokens.colors.bezel,
+            borderRadius: tokens.radii.md,
+            padding: tokens.responsive.bezelPadding,
+            gap: tokens.spacing.sm,
             boxSizing: 'border-box',
           }}
         >
@@ -161,17 +164,17 @@ export function Chassis({
               display: 'flex',
               alignItems: 'baseline',
               justifyContent: 'space-between',
-              padding: `0 ${spacing.sm}px`,
-              color: colors.textPrimary,
+              padding: `0 ${tokens.spacing.sm}px`,
+              color: tokens.colors.textPrimary,
               minWidth: 0,
             }}
           >
             <span
               style={{
-                fontSize: typography.fontSize.xl,
-                fontWeight: typography.fontWeight.bold,
-                letterSpacing: layout.brandLetterSpacing,
-                color: colors.textPrimary,
+                fontSize: tokens.typography.fontSize.xl,
+                fontWeight: tokens.typography.fontWeight.bold,
+                letterSpacing: tokens.layout.brandLetterSpacing,
+                color: tokens.colors.textPrimary,
                 textTransform: 'lowercase',
               }}
             >
@@ -181,22 +184,22 @@ export function Chassis({
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: spacing.xs,
-                fontSize: typography.fontSize.lg,
-                fontWeight: typography.fontWeight.semibold,
-                color: colors.textPrimary,
+                gap: tokens.spacing.xs,
+                fontSize: tokens.typography.fontSize.lg,
+                fontWeight: tokens.typography.fontWeight.semibold,
+                color: tokens.colors.textPrimary,
                 minWidth: 0,
               }}
             >
               BeneHeart D30
               <span
                 style={{
-                  backgroundColor: colors.badgeOrange,
-                  color: colors.screenOff,
-                  fontSize: typography.fontSize.xs,
-                  fontWeight: typography.fontWeight.bold,
-                  borderRadius: radii.sm,
-                  padding: `0 ${spacing.xs}px`,
+                  backgroundColor: tokens.colors.badgeOrange,
+                  color: tokens.colors.screenOff,
+                  fontSize: tokens.typography.fontSize.xs,
+                  fontWeight: tokens.typography.fontWeight.bold,
+                  borderRadius: tokens.radii.sm,
+                  padding: `0 ${tokens.spacing.xs}px`,
                   lineHeight: 1.4,
                 }}
               >
@@ -207,14 +210,34 @@ export function Chassis({
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
-                  gap: spacing.xs,
-                  marginLeft: spacing.sm,
+                  gap: tokens.spacing.xs,
+                  marginLeft: tokens.spacing.sm,
                   opacity: chromeHovered ? 1 : 0.35,
                   transition: 'opacity 150ms ease',
                 }}
                 onMouseEnter={() => setChromeHovered(true)}
                 onMouseLeave={() => setChromeHovered(false)}
               >
+                <select
+                  style={{
+                    fontSize: 11,
+                    padding: `${tokens.spacing.xs}px ${tokens.spacing.sm}px`,
+                    borderRadius: tokens.radii.sm,
+                    border: 'none',
+                    backgroundColor: tokens.colors.buttonFace,
+                    color: tokens.colors.buttonText,
+                    fontFamily: tokens.typography.fontFamily,
+                    fontWeight: tokens.typography.fontWeight.semibold,
+                    cursor: 'pointer',
+                  }}
+                  data-testid="theme-switcher"
+                  aria-label="Tema visual"
+                  value={theme}
+                  onChange={(e) => setTheme(e.target.value as VisualTheme)}
+                >
+                  <option value="default">Default</option>
+                  <option value="high_contrast">Alto contraste</option>
+                </select>
                 {!replicaMode && instructorHref
                   ? (() => {
                       const instructorLabel = instructorSessionId
@@ -223,16 +246,16 @@ export function Chassis({
                       const instructorLinkStyle = {
                         display: 'inline-flex',
                         alignItems: 'center',
-                        minHeight: responsive.minTouchTarget,
-                        padding: `${spacing.xs}px ${spacing.sm}px`,
-                        borderRadius: radii.sm,
-                        backgroundColor: colors.buttonFace,
-                        color: colors.buttonText,
-                        fontFamily: typography.fontFamily,
+                        minHeight: tokens.responsive.minTouchTarget,
+                        padding: `${tokens.spacing.xs}px ${tokens.spacing.sm}px`,
+                        borderRadius: tokens.radii.sm,
+                        backgroundColor: tokens.colors.buttonFace,
+                        color: tokens.colors.buttonText,
+                        fontFamily: tokens.typography.fontFamily,
                         fontSize: 11,
-                        fontWeight: typography.fontWeight.semibold,
+                        fontWeight: tokens.typography.fontWeight.semibold,
                         textDecoration: 'none',
-                        maxWidth: layout.instructorLinkMaxWidth,
+                        maxWidth: tokens.layout.instructorLinkMaxWidth,
                         overflow: 'hidden',
                         textOverflow: 'ellipsis',
                         whiteSpace: 'nowrap',
@@ -267,18 +290,18 @@ export function Chassis({
                   data-testid="replica-toggle"
                   onClick={() => setReplicaMode((on) => !on)}
                   style={{
-                    minWidth: responsive.minTouchTarget,
-                    minHeight: responsive.minTouchTarget,
+                    minWidth: tokens.responsive.minTouchTarget,
+                    minHeight: tokens.responsive.minTouchTarget,
                     touchAction: 'manipulation',
                     userSelect: 'none',
-                    padding: `${spacing.xs}px ${spacing.sm}px`,
+                    padding: `${tokens.spacing.xs}px ${tokens.spacing.sm}px`,
                     border: 'none',
-                    borderRadius: radii.sm,
-                    backgroundColor: colors.buttonFace,
-                    color: colors.buttonText,
-                    fontFamily: typography.fontFamily,
+                    borderRadius: tokens.radii.sm,
+                    backgroundColor: tokens.colors.buttonFace,
+                    color: tokens.colors.buttonText,
+                    fontFamily: tokens.typography.fontFamily,
                     fontSize: 11,
-                    fontWeight: typography.fontWeight.semibold,
+                    fontWeight: tokens.typography.fontWeight.semibold,
                     cursor: 'pointer',
                   }}
                 >
@@ -323,7 +346,7 @@ export function Chassis({
               minHeight: 0,
               flexDirection: isPortrait ? 'column' : 'row',
               alignItems: 'stretch',
-              gap: responsive.bezelGap,
+              gap: tokens.responsive.bezelGap,
             }}
           >
           <section

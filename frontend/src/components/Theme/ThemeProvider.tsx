@@ -1,7 +1,7 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 
-import { tokens } from '../../theme/tokens';
+import { getTokensForTheme, tokens } from '../../theme/designTokens';
 import type { DesignTokens } from '../../theme/tokens';
 
 export type VisualTheme = 'default' | 'high_contrast' | 'custom';
@@ -63,10 +63,11 @@ export function ThemeProvider({
     };
   }, []);
 
-  // Expose tokens based on theme (for now, just return base tokens)
+  const resolvedTokens = useMemo(() => getTokensForTheme(theme), [theme]);
+
   const contextValue: ThemeContextValue = {
     theme,
-    tokens,
+    tokens: resolvedTokens,
     setTheme,
   };
 
@@ -104,11 +105,13 @@ export function useTheme(options?: UseThemeOptions): ThemeContextValue {
     return () => { mounted = false; };
   }, [fetchFn]);
 
+  const customTokens = useMemo(() => getTokensForTheme(customTheme), [customTheme]);
+
   // If a custom fetch function is provided (for testing), use it
   if (options?.fetchFn) {
     return {
       theme: customTheme,
-      tokens,
+      tokens: customTokens,
       setTheme: setCustomTheme,
     };
   }

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { colors, radii, spacing, typography } from '../../theme/tokens';
+import { useTheme } from '../Theme/ThemeProvider';
 import type { PatientProfile as PatientProfileValue } from '../../generated/PatientProfile';
 import { useOptionalRoomState, useOptionalSendCommand } from '../../hooks/useRoom';
 
@@ -21,6 +21,7 @@ const OPTIONS: PatientProfileValue[] = ['Adult', 'Pediatric', 'Neonate'];
 
 /** Selector de perfil de paciente (Adulto/Ped./Neon.) de la barra de estado. */
 export function PatientProfile({ profile, onChange }: PatientProfileProps) {
+  const { tokens } = useTheme();
   const room = useOptionalRoomState();
   const sendCommand = useOptionalSendCommand();
   const roomProfile = room?.state?.patientProfile;
@@ -93,13 +94,13 @@ export function PatientProfile({ profile, onChange }: PatientProfileProps) {
         style={{
           display: 'flex',
           alignItems: 'center',
-          gap: spacing.xs,
+          gap: tokens.spacing.xs,
           background: 'transparent',
           border: 'none',
-          color: colors.statusBarText,
-          fontFamily: typography.fontFamily,
-          fontSize: typography.fontSize.base,
-          fontWeight: typography.fontWeight.semibold,
+          color: tokens.colors.statusBarText,
+          fontFamily: tokens.typography.fontFamily,
+          fontSize: tokens.typography.fontSize.base,
+          fontWeight: tokens.typography.fontWeight.semibold,
           cursor: 'pointer',
           padding: 0,
         }}
@@ -119,14 +120,14 @@ export function PatientProfile({ profile, onChange }: PatientProfileProps) {
             position: 'absolute',
             top: '100%',
             left: 0,
-            marginTop: spacing.xs,
-            backgroundColor: colors.therapyPanel,
-            border: `1px solid ${colors.statusBar}`,
-            borderRadius: radii.sm,
-            padding: spacing.xs,
+            marginTop: tokens.spacing.xs,
+            backgroundColor: tokens.colors.therapyPanel,
+            border: `1px solid ${tokens.colors.statusBar}`,
+            borderRadius: tokens.radii.sm,
+            padding: tokens.spacing.xs,
             display: 'flex',
             flexDirection: 'column',
-            gap: spacing.xs,
+            gap: tokens.spacing.xs,
             zIndex: 20,
             minWidth: 96,
           }}
@@ -145,15 +146,15 @@ export function PatientProfile({ profile, onChange }: PatientProfileProps) {
                 data-testid={`patient-profile-option-${opt}`}
                 onClick={() => select(opt)}
                 style={{
-                  background: selected ? colors.statusBar : 'transparent',
+                  background: selected ? tokens.colors.statusBar : 'transparent',
                   border: 'none',
-                  borderRadius: radii.sm,
-                  color: colors.textPrimary,
-                  fontFamily: typography.fontFamily,
-                  fontSize: typography.fontSize.sm,
-                  fontWeight: selected ? typography.fontWeight.bold : typography.fontWeight.regular,
+                  borderRadius: tokens.radii.sm,
+                  color: tokens.colors.textPrimary,
+                  fontFamily: tokens.typography.fontFamily,
+                  fontSize: tokens.typography.fontSize.sm,
+                  fontWeight: selected ? tokens.typography.fontWeight.bold : tokens.typography.fontWeight.regular,
                   cursor: 'pointer',
-                  padding: `${spacing.xs}px ${spacing.sm}px`,
+                  padding: `${tokens.spacing.xs}px ${tokens.spacing.sm}px`,
                   textAlign: 'left',
                 }}
               >

@@ -1,4 +1,4 @@
-import { colors, radii, spacing, typography } from '../../theme/tokens';
+import { useTheme } from '../Theme/ThemeProvider';
 
 export interface UserTestModalProps {
   onClose: () => void;
@@ -14,6 +14,8 @@ const CHECKS = [
 ] as const;
 
 export function UserTestModal({ onClose }: UserTestModalProps) {
+  const { tokens } = useTheme();
+  const { colors, radii, spacing, typography } = tokens;
   return (
     <div
       role="dialog"

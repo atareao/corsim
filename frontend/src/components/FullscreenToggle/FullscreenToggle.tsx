@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react';
 
 import { useFullscreen } from '../../hooks/useFullscreen';
 import type { FullscreenDocumentLike } from '../../hooks/useFullscreen';
-import { colors, radii, responsive, spacing, typography } from '../../theme/tokens';
+import { useTheme } from '../Theme/ThemeProvider';
 
 export interface FullscreenToggleProps {
   /** Documento inyectable (tests); por defecto el `document` global. */
@@ -11,6 +11,8 @@ export interface FullscreenToggleProps {
 }
 
 export function FullscreenToggle({ document: injectedDocument, style }: FullscreenToggleProps) {
+  const { tokens } = useTheme();
+  const { colors, radii, responsive, spacing, typography } = tokens;
   const { isFullscreen, supported, toggle } = useFullscreen({ document: injectedDocument });
 
   if (!supported) {

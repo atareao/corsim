@@ -10,7 +10,7 @@ import { useRescueSummary } from '../hooks/useRescueSummary';
 import type { SummaryFetchLike } from '../hooks/useRescueSummary';
 import type { EventSourceFactory } from '../hooks/useRoomStream';
 import { parseSessionFromUrl } from '../utils/parseSessionFromUrl';
-import { colors, layout, radii, spacing, typography } from '../theme/tokens';
+import { useTheme } from '../components/Theme/ThemeProvider';
 
 export interface InstructorPageProps {
   /** Fábrica de `EventSource` inyectable (tests). */
@@ -36,6 +36,8 @@ function connectionLabel(connection: string): string {
  * con rol `instructor`. Sin id muestra un formulario para introducirlo.
  */
 export function InstructorPage({ eventSourceFactory, fetchFn }: InstructorPageProps) {
+  const { tokens } = useTheme();
+  const { colors, layout, radii, spacing, typography } = tokens;
   const location = useLocation();
   const navigate = useNavigate();
   const { sessionId } = parseSessionFromUrl(location.search);
@@ -150,6 +152,8 @@ interface InstructorConnectedProps {
 }
 
 function InstructorConnected({ sessionId, fetchFn }: InstructorConnectedProps) {
+  const { tokens } = useTheme();
+  const { colors, radii, spacing, typography } = tokens;
   const { state, logs, connection, errorMessage } = useRoomState();
   const { summary, loading, error, reload } = useRescueSummary(sessionId, fetchFn);
 

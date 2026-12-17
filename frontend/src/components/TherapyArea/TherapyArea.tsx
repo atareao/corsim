@@ -6,7 +6,7 @@ import type { ManualStateView } from '../../generated/ManualStateView';
 import type { PacerStateView } from '../../generated/PacerStateView';
 import type { Orientation } from '../../hooks/useOrientation';
 import { useOptionalRoomState } from '../../hooks/useRoom';
-import { responsive } from '../../theme/tokens';
+import { useTheme } from '../Theme/ThemeProvider';
 import { QuickActions } from '../QuickActions/QuickActions';
 import { TherapyTabs } from '../TherapyTabs/TherapyTabs';
 import type { TherapyMode } from '../TherapyTabs/TherapyTabs';
@@ -83,6 +83,7 @@ export function TherapyArea({
   onPacerBlockScreen,
   orientation = 'landscape',
 }: TherapyAreaProps) {
+  const { tokens } = useTheme();
   const isPortrait = orientation === 'portrait';
   const [localMode, setLocalMode] = useState<TherapyMode>('DEA');
   const [open, setOpen] = useState(false);
@@ -95,7 +96,7 @@ export function TherapyArea({
     manualState ?? { energyJ: energy, chargeState: 'idle', sync: false, impedanceOhm: 51 };
   const source = accessory ?? room?.state?.accessory ?? 'Elect';
 
-  const therapyMinHeight = !isPortrait && open ? responsive.therapyPanelMinHeightLandscape : 0;
+  const therapyMinHeight = !isPortrait && open ? tokens.responsive.therapyPanelMinHeightLandscape : 0;
 
   return (
     <div
@@ -108,7 +109,7 @@ export function TherapyArea({
         flex: isPortrait
           ? '0 0 auto'
           : open
-            ? `0 0 ${responsive.therapyPanelFlexBasisLandscape}`
+            ? `0 0 ${tokens.responsive.therapyPanelFlexBasisLandscape}`
             : '0 0 auto',
         minHeight: therapyMinHeight,
         overflow: isPortrait ? 'visible' : open ? 'hidden' : 'visible',

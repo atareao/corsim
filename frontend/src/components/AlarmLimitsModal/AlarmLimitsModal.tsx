@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import type { AlarmLimits } from '../../generated/AlarmLimits';
-import { colors, radii, spacing, typography } from '../../theme/tokens';
+import { useTheme } from '../Theme/ThemeProvider';
 
 export interface AlarmLimitsModalProps {
   initialLimits?: AlarmLimits;
@@ -11,42 +11,13 @@ export interface AlarmLimitsModalProps {
 
 const DEFAULT_LIMITS: AlarmLimits = { hr: [120, 50], spo2: [100, 90], resp: [30, 8] };
 
-function numberField(
-  label: string,
-  value: number,
-  onChange: (value: number) => void,
-) {
-  return (
-    <label style={{ display: 'flex', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.sm }}>
-      <span style={{ minWidth: 72 }}>{label}</span>
-      <input
-        type="number"
-        aria-label={label}
-        value={Number.isFinite(value) ? value : ''}
-        onChange={(event) => {
-          // Vacío = NaN (inválido): Number('') sería 0 y ocultaría el error.
-          onChange(event.target.value === '' ? Number.NaN : Number(event.target.value));
-        }}
-        style={{
-          width: 80,
-          padding: `${spacing.xs}px ${spacing.sm}px`,
-          border: `1px solid ${colors.controlBorder}`,
-          borderRadius: radii.sm,
-          backgroundColor: colors.buttonFace,
-          color: colors.buttonText,
-          fontFamily: typography.fontFamily,
-          fontSize: typography.fontSize.base,
-        }}
-      />
-    </label>
-  );
-}
-
 function isInvalidPair(high: number, low: number): boolean {
   return !Number.isFinite(high) || !Number.isFinite(low) || high < low;
 }
 
 export function AlarmLimitsModal({ initialLimits, onConfirm, onClose }: AlarmLimitsModalProps) {
+  const { tokens } = useTheme();
+  const { colors, radii, spacing, typography } = tokens;
   const initial = initialLimits ?? DEFAULT_LIMITS;
   const [hrHigh, setHrHigh] = useState<number>(initial.hr[0]);
   const [hrLow, setHrLow] = useState<number>(initial.hr[1]);
@@ -64,6 +35,36 @@ export function AlarmLimitsModal({ initialLimits, onConfirm, onClose }: AlarmLim
     if (invalid) return;
     onConfirm({ hr: [hrHigh, hrLow], spo2: [spo2High, spo2Low], resp: [respHigh, respLow] });
   };
+
+  function numberField(
+    label: string,
+    value: number,
+    onChange: (value: number) => void,
+  ) {
+    return (
+      <label style={{ display: 'flex', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.sm }}>
+        <span style={{ minWidth: 72 }}>{label}</span>
+        <input
+          type="number"
+          aria-label={label}
+          value={Number.isFinite(value) ? value : ''}
+          onChange={(event) => {
+            onChange(event.target.value === '' ? Number.NaN : Number(event.target.value));
+          }}
+          style={{
+            width: 80,
+            padding: `${spacing.xs}px ${spacing.sm}px`,
+            border: `1px solid ${colors.controlBorder}`,
+            borderRadius: radii.sm,
+            backgroundColor: colors.buttonFace,
+            color: colors.buttonText,
+            fontFamily: typography.fontFamily,
+            fontSize: typography.fontSize.base,
+          }}
+        />
+      </label>
+    );
+  }
 
   return (
     <div

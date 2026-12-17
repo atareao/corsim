@@ -1,4 +1,4 @@
-import { colors, radii, spacing, typography } from '../../theme/tokens';
+import { useTheme } from '../Theme/ThemeProvider';
 
 export interface VolumeSliderProps {
   value: number;
@@ -7,6 +7,8 @@ export interface VolumeSliderProps {
 }
 
 export function VolumeSlider({ value, onChange, onClose }: VolumeSliderProps) {
+  const { tokens } = useTheme();
+  const { colors, radii, spacing, typography } = tokens;
   return (
     <div
       role="dialog"

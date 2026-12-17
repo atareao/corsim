@@ -1,8 +1,6 @@
-import type { CSSProperties } from 'react';
-
 import type { ManualStateView } from '../../generated/ManualStateView';
 import type { Accessory } from '../../generated/Accessory';
-import { colors, layout, radii, spacing, typography } from '../../theme/tokens';
+import { useTheme } from '../Theme/ThemeProvider';
 import { ENERGY_VALUES, stepEnergy } from './energyLadder';
 import { RcpEventBar } from '../RcpEventBar/RcpEventBar';
 
@@ -43,6 +41,8 @@ export function ManualPanel({
   onCharge,
   onShock,
 }: ManualPanelProps) {
+  const { tokens } = useTheme();
+  const { colors, layout, radii, spacing, typography } = tokens;
   const energyJ = manualState?.energyJ ?? 200;
   const chargeState = manualState?.chargeState ?? 'idle';
   const sync = manualState?.sync ?? false;
@@ -53,6 +53,20 @@ export function ManualPanel({
   const armed = chargeState === 'armed';
   const charging = chargeState === 'charging';
   const charged = chargeState === 'charged';
+
+  const stepBtnStyle = {
+    backgroundColor: colors.therapyPanel,
+    color: colors.buttonText,
+    border: `1px solid ${colors.controlBorder}`,
+    borderRadius: radii.sm,
+    minWidth: layout.stepperMinSize,
+    minHeight: layout.stepperMinSize,
+    padding: `${spacing.xs}px ${spacing.sm}px`,
+    fontFamily: typography.fontFamily,
+    fontSize: typography.fontSize.lg,
+    fontWeight: typography.fontWeight.bold,
+    cursor: 'pointer' as const,
+  };
 
   return (
     <div data-testid="manual-panel" style={{ display: 'flex', flexDirection: 'column', gap: spacing.sm }}>
@@ -79,7 +93,7 @@ export function ManualPanel({
                 aria-label="Bajar energía"
                 data-testid="manual-energy-down"
                 onClick={() => onSetEnergy?.(stepEnergy(energyJ, -1))}
-                style={stepBtnStyle()}
+                style={stepBtnStyle}
               >
                 −
               </button>
@@ -101,7 +115,7 @@ export function ManualPanel({
                 aria-label="Subir energía"
                 data-testid="manual-energy-up"
                 onClick={() => onSetEnergy?.(stepEnergy(energyJ, 1))}
-                style={stepBtnStyle()}
+                style={stepBtnStyle}
               >
                 +
               </button>
@@ -245,23 +259,9 @@ export function ManualPanel({
   );
 }
 
-function stepBtnStyle(): CSSProperties {
-  return {
-    backgroundColor: colors.therapyPanel,
-    color: colors.buttonText,
-    border: `1px solid ${colors.controlBorder}`,
-    borderRadius: radii.sm,
-    minWidth: layout.stepperMinSize,
-    minHeight: layout.stepperMinSize,
-    padding: `${spacing.xs}px ${spacing.sm}px`,
-    fontFamily: typography.fontFamily,
-    fontSize: typography.fontSize.lg,
-    fontWeight: typography.fontWeight.bold,
-    cursor: 'pointer',
-  };
-}
-
 function CpmGauge({ cpm }: { cpm: number }) {
+  const { tokens } = useTheme();
+  const { colors, layout, typography } = tokens;
   const clamped = Math.min(150, Math.max(0, cpm));
   // Arco SVG semicircular 0-150: ángulo 180..0
   const arc = describeArc(70, 70, 56, 0, 150, clamped);

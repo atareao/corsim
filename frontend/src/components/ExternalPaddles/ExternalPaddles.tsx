@@ -1,13 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import {
-  colors,
-  effects,
-  layout,
-  radii,
-  spacing,
-  typography,
-} from '../../theme/tokens';
+import { useTheme } from '../Theme/ThemeProvider';
 
 export interface ExternalPaddlesProps {
   /** El equipo está armado (cargado) y listo para descargar. */
@@ -16,6 +9,64 @@ export interface ExternalPaddlesProps {
   visible: boolean;
   /** Callback invocado cuando se completan ambos botones y se debe disparar shock. */
   onPaddleShock: () => void;
+}
+
+/**
+ * PaddleMark - Marca "3" + triángulo representativo en cada pala.
+ * Recibe tokens como parámetros para evitar hooks a nivel de módulo.
+ */
+interface PaddleMarkProps {
+  layout: {
+    paddleMarkGap: number;
+    paddleMarkNumberFontSize: number;
+    paddleMarkSvgWidth: number;
+    paddleMarkSvgHeight: number;
+    paddleMarkSvgStrokeWidth: number;
+  };
+  typography: {
+    fontFamily: string;
+    fontWeight: { bold: number };
+  };
+  colors: {
+    textPrimary: string;
+    textMuted: string;
+  };
+}
+
+function PaddleMark({ layout, typography, colors }: PaddleMarkProps) {
+  return (
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        gap: layout.paddleMarkGap,
+      }}
+      aria-hidden="true"
+    >
+      <span
+        style={{
+          fontSize: layout.paddleMarkNumberFontSize,
+          fontWeight: typography.fontWeight.bold,
+          color: colors.textPrimary,
+        }}
+      >
+        3
+      </span>
+      <svg
+        width={layout.paddleMarkSvgWidth}
+        height={layout.paddleMarkSvgHeight}
+        viewBox="0 0 16 12"
+        fill="none"
+      >
+        <path
+          d="M8 1 L15 11 L1 11 Z"
+          stroke={colors.textMuted}
+          strokeWidth={layout.paddleMarkSvgStrokeWidth}
+        />
+      </svg>
+    </div>
+  );
 }
 
 /**
@@ -37,6 +88,8 @@ export interface ExternalPaddlesProps {
  * contenedor para evitar zoom/pan accidental durante la interacción.
  */
 export function ExternalPaddles({ armed, visible, onPaddleShock }: ExternalPaddlesProps) {
+  const { tokens } = useTheme();
+  const { colors, effects, layout, radii, spacing, typography } = tokens;
   const [pressed, setPressed] = useState<Set<'left' | 'right'>>(new Set());
   const [showHint, setShowHint] = useState(false);
   const hintTimeoutRef = useRef<number | null>(null);
@@ -239,7 +292,7 @@ export function ExternalPaddles({ armed, visible, onPaddleShock }: ExternalPaddl
           {/* Asa / grip superior */}
           <div style={gripStyle} aria-hidden="true" />
           {/* Marca "3" y triángulo representativo */}
-          <PaddleMark />
+          <PaddleMark layout={layout} typography={typography} colors={colors} />
         </div>
         <span style={labelStyle}>Apex</span>
       </div>
@@ -268,7 +321,7 @@ export function ExternalPaddles({ armed, visible, onPaddleShock }: ExternalPaddl
             </span>
           </button>
           <div style={gripStyle} aria-hidden="true" />
-          <PaddleMark />
+          <PaddleMark layout={layout} typography={typography} colors={colors} />
         </div>
         <span style={labelStyle}>Esternón</span>
       </div>
@@ -278,43 +331,6 @@ export function ExternalPaddles({ armed, visible, onPaddleShock }: ExternalPaddl
           Pulse ambos botones para descargar
         </div>
       )}
-    </div>
-  );
-}
-
-/** Sub-componente local reutilizable: marca "3" + triángulo en cada pala. */
-function PaddleMark() {
-  return (
-    <div
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        gap: layout.paddleMarkGap,
-      }}
-      aria-hidden="true"
-    >
-      <span
-        style={{
-          fontSize: layout.paddleMarkNumberFontSize,
-          fontWeight: typography.fontWeight.bold,
-          color: colors.textPrimary,
-        }}
-      >
-        3
-      </span>
-      <svg
-        width={layout.paddleMarkSvgWidth}
-        height={layout.paddleMarkSvgHeight}
-        viewBox="0 0 16 12"
-        fill="none"
-      >
-        <path
-          d="M8 1 L15 11 L1 11 Z"
-          stroke={colors.textMuted}
-          strokeWidth={layout.paddleMarkSvgStrokeWidth}
-        />
-      </svg>
     </div>
   );
 }

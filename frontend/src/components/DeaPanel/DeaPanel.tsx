@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react';
 
 import type { DeaStateView } from '../../generated/DeaStateView';
 import type { DeaState } from '../../generated/DeaState';
-import { colors, layout, radii, spacing, typography } from '../../theme/tokens';
+import { useTheme } from '../Theme/ThemeProvider';
 import { PadPlacementGraphic } from '../PadPlacementGraphic/PadPlacementGraphic';
 
 export interface DeaPanelProps {
@@ -25,10 +25,26 @@ const STATE_TEXT: Record<DeaState, string> = {
 };
 
 export function DeaPanel({ deaState, onStartAnalysis, onShock, onCancel }: DeaPanelProps) {
+  const { tokens } = useTheme();
+  const { colors, layout, radii, spacing, typography } = tokens;
   const state = deaState?.state ?? 'idle';
   const shockCount = deaState?.shockCount ?? 0;
   const text = STATE_TEXT[state];
   const energyLabel = state === 'shockAdvised' || state === 'charging' || state === 'armed' ? '200 J' : '--';
+
+  function buttonStyle(bg: string, fg: string): CSSProperties {
+    return {
+      backgroundColor: bg,
+      color: fg,
+      border: 'none',
+      borderRadius: radii.sm,
+      padding: `${spacing.sm}px ${spacing.md}px`,
+      fontFamily: typography.fontFamily,
+      fontSize: typography.fontSize.base,
+      fontWeight: typography.fontWeight.semibold,
+      cursor: 'pointer',
+    };
+  }
 
   return (
     <div data-testid="dea-panel" style={{ display: 'flex', flexDirection: 'column', gap: spacing.sm, minHeight: 0 }}>
@@ -120,18 +136,4 @@ export function DeaPanel({ deaState, onStartAnalysis, onShock, onCancel }: DeaPa
       </div>
     </div>
   );
-}
-
-function buttonStyle(bg: string, fg: string): CSSProperties {
-  return {
-    backgroundColor: bg,
-    color: fg,
-    border: 'none',
-    borderRadius: radii.sm,
-    padding: `${spacing.sm}px ${spacing.md}px`,
-    fontFamily: typography.fontFamily,
-    fontSize: typography.fontSize.base,
-    fontWeight: typography.fontWeight.semibold,
-    cursor: 'pointer',
-  };
 }

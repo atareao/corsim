@@ -1,6 +1,6 @@
 import { Table } from 'antd';
 
-import { colors, radii, spacing, typography } from '../../theme/tokens';
+import { useTheme } from '../Theme/ThemeProvider';
 import {
   downloadTextFile,
   formatEventDetail,
@@ -28,6 +28,8 @@ interface SummaryRow {
  * ese orden tal cual.
  */
 export function RescueSummaryPanel({ summary, loading, error }: RescueSummaryPanelProps) {
+  const { tokens } = useTheme();
+  const { colors, radii, spacing, typography } = tokens;
   const rows: SummaryRow[] = (summary?.events ?? []).map((event, index) => ({
     key: `${event.at}-${index}`,
     at: event.at,

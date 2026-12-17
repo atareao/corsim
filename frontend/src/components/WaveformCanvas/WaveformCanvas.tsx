@@ -8,7 +8,8 @@ import { useOptionalWaveStore } from '../../hooks/useRoom';
 import type { WaveBuffer, WaveStore } from '../../hooks/useRoomStream';
 import type { UPlotAlignedData, UPlotFactory } from '../../hooks/useUplot';
 import { useUplot } from '../../hooks/useUplot';
-import { colors, layout, radii, spacing, typography } from '../../theme/tokens';
+import { useTheme } from '../Theme/ThemeProvider';
+import { layout } from '../../theme/tokens';
 import {
   CHANNEL_COLORS,
   CHANNEL_LABELS,
@@ -169,6 +170,8 @@ function TherapyWaveformCanvas({
   numericLabel,
   frozen = false,
 }: WaveformCanvasProps) {
+  const { tokens } = useTheme();
+  const { colors, layout, radii, spacing, typography } = tokens;
   const color = CHANNEL_COLORS[channel];
   const resolvedLabel = label ?? CHANNEL_LABELS[channel];
   const resolvedUnit = unit ?? CHANNEL_UNITS[channel];
@@ -263,7 +266,7 @@ function TherapyWaveformCanvas({
       // ocurre en el efecto de desmontaje abajo.
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [samples, rWaveMarks, pacingSpikes, syncEnabled, pacerActive, createPlot, channel, frozen]);
+  }, [samples, rWaveMarks, pacingSpikes, syncEnabled, pacerActive, createPlot, channel, frozen, tokens]);
 
   // Responsive: al cambiar el tamaño del host (rotación/redimensión) se
   // redimensiona el plot con `setSize` (sin recrearlo) y se sincroniza el
@@ -495,6 +498,8 @@ function RealWaveformCanvas({
   resizeObserverFactory,
   frozen = false,
 }: WaveformCanvasProps) {
+  const { tokens } = useTheme();
+  const { colors, layout, radii, spacing, typography } = tokens;
   const color = CHANNEL_COLORS[channel];
   const resolvedLabel = label ?? CHANNEL_LABELS[channel];
   const vitalChannel = CHANNEL_TO_VITAL[channel];

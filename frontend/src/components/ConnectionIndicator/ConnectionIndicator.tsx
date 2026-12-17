@@ -1,5 +1,5 @@
 import { useRoomState } from '../../hooks/useRoom';
-import { colors, spacing, typography } from '../../theme/tokens';
+import { useTheme } from '../Theme/ThemeProvider';
 
 /**
  * Indicador mínimo de conexión degradada (8.7/8.8).
@@ -8,6 +8,8 @@ import { colors, spacing, typography } from '../../theme/tokens';
  * reintenta la conexión por defecto.
  */
 export function ConnectionIndicator() {
+  const { tokens } = useTheme();
+  const { colors, spacing, typography } = tokens;
   const { connection } = useRoomState();
 
   if (connection !== 'error') {

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 
-import { colors, effects, layout, radii, spacing, typography } from '../../theme/tokens';
+import { useTheme } from '../Theme/ThemeProvider';
 
 export interface MainMenuPanelProps {
   onClose: () => void;
@@ -59,6 +59,8 @@ const GROUPS: MenuGroup[] = [
 ];
 
 export function MainMenuPanel({ onClose, onItemSelect }: MainMenuPanelProps) {
+  const { tokens } = useTheme();
+  const { colors, effects, layout, radii, spacing, typography } = tokens;
   const dialogRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {

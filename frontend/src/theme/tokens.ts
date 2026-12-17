@@ -241,4 +241,14 @@ export const tokens = {
   responsive,
 } as const;
 
-export type DesignTokens = typeof tokens;
+// Structural type: allows theme variants (high-contrast, custom) to provide
+// different color/effect values while preserving the same shape.
+export type DesignTokens = {
+  readonly colors: { readonly [K in keyof typeof colors]: string };
+  readonly typography: typeof typography;
+  readonly spacing: typeof spacing;
+  readonly radii: typeof radii;
+  readonly layout: typeof layout;
+  readonly effects: { readonly [K in keyof typeof effects]: string };
+  readonly responsive: typeof responsive;
+};

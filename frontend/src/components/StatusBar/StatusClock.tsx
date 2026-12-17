@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-import { colors, typography } from '../../theme/tokens';
+import { useTheme } from '../Theme/ThemeProvider';
 
 export interface StatusClockProps {
   poweredOn: boolean;
@@ -16,6 +16,7 @@ function formatClock(date: Date): string {
 }
 
 export function StatusClock({ poweredOn }: StatusClockProps) {
+  const { tokens } = useTheme();
   const [now, setNow] = useState(() => new Date());
   const [prevPoweredOn, setPrevPoweredOn] = useState(poweredOn);
 
@@ -39,10 +40,10 @@ export function StatusClock({ poweredOn }: StatusClockProps) {
       data-testid="status-clock"
       aria-label="Reloj"
       style={{
-        color: colors.statusBarText,
-        fontFamily: typography.fontFamily,
-        fontSize: typography.fontSize.xs,
-        fontWeight: typography.fontWeight.medium,
+        color: tokens.colors.statusBarText,
+        fontFamily: tokens.typography.fontFamily,
+        fontSize: tokens.typography.fontSize.xs,
+        fontWeight: tokens.typography.fontWeight.medium,
         fontVariantNumeric: 'tabular-nums',
       }}
     >

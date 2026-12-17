@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 
+import { useTheme } from '../Theme/ThemeProvider';
 import type { ChargeState } from '../../generated/ChargeState';
-import { colors, effects, layout, radii, responsive, spacing, typography } from '../../theme/tokens';
 import type { Orientation } from '../../hooks/useOrientation';
 import { PowerButton } from '../PowerButton/PowerButton';
 import { DEFAULT_ENERGY_JOULES, nextStep } from './energySteps';
@@ -39,6 +39,9 @@ export function PhysicalPanel({
   onDialPress,
   children,
 }: PhysicalPanelProps) {
+  const { tokens } = useTheme();
+  const { colors, effects, layout, radii, responsive, spacing, typography } = tokens;
+
   const isPortrait = orientation === 'portrait';
   const [localEnergy, setLocalEnergy] = useState<number>(DEFAULT_ENERGY_JOULES);
   const [dialFocused, setDialFocused] = useState(false);
@@ -77,7 +80,7 @@ export function PhysicalPanel({
       fontWeight: typography.fontWeight.semibold,
       cursor: 'pointer' as const,
     }),
-    [],
+    [colors.buttonFace, colors.buttonText, radii.md, responsive.controlPaddingX, responsive.controlPaddingY, responsive.minTouchTarget, typography.fontFamily, typography.fontSize.sm, typography.fontWeight.semibold],
   );
 
   return (
