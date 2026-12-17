@@ -777,7 +777,7 @@ pub fn app_with_assets(state: AppState, assets: Arc<dyn AssetSource>) -> Router 
     let fallback_assets = Arc::clone(&assets);
     Router::new()
         .route("/health", get(health))
-        .route("/api/theme", get(get_theme))
+        .route("/api/theme", get(get_theme).put(put_theme))
         .route("/api/sessions", post(create_session))
         .route("/api/session/{id}/stream", get(stream_session))
         .route("/api/session/{id}/command", post(post_command))
@@ -810,13 +810,128 @@ pub async fn health() -> &'static str {
     "ok"
 }
 
-/// Get the current visual theme.
-/// Returns the theme configured in the SQLite persistence layer (defaults to `VisualTheme::Default`).
-pub async fn get_theme(State(state): State<AppState>) -> Json<serde_json::Value> {
+#[derive(Debug, Deserialize)]
+pub struct ThemeQuery {
+    /// Cuando es `true` fuerza una lectura fresca desde SQLite.
+    /// Actualmente es funcionalmente no-op porque `ThemeRepo::get` ya lee siempre
+    /// directamente de la base de datos sin caché intermedia; se acepta cualquier
+    /// valor presente y se responde 200 con el cuerpo habitual.
+    #[serde(rename = "forceRefresh")]
+    pub force_refresh: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct PutThemeBody {
+    pub role: Option<String>,
+    pub theme: Option<String>,
+}
+
+/// Parsea el tema desde string (valores permitidos: "default", "high_contrast", "custom").
+fn parse_visual_theme(value: &str) -> Result<sim_core::VisualTheme, String> {
+    match value {
+        "default" => Ok(sim_core::VisualTheme::Default),
+        "high_contrast" => Ok(sim_core::VisualTheme::HighContrast),
+        "custom" => Ok(sim_core::VisualTheme::Custom),
+        other => Err(format!("invalid theme: {other}")),
+    }
+}
+
+/// Obtiene el tema visual actual.
+/// Acepta el query-param opcional `forceRefresh=true`; su semántica es de lectura fresca,
+/// pero hoy es funcionalmente no-op porque `ThemeRepo::get` lee siempre de SQLite sin
+/// caché intermedia. Cualquier valor presente se acepta y se responde 200 con el body habitual.
+pub async fn get_theme(
+    State(state): State<AppState>,
+    Query(_query): Query<ThemeQuery>,
+) -> Json<serde_json::Value> {
     let theme = store::ThemeRepo::get(&state.pool)
         .await
         .unwrap_or(sim_core::VisualTheme::Default);
-    Json(serde_json::json!({"theme": format!("{:?}", theme).to_lowercase()}))
+    Json(serde_json::json!({"theme": theme.to_string()}))
+}
+
+/// Actualiza el tema visual (solo instructor).
+/// Body: { "role": <string>, "theme": <string> } donde theme ∈ {"default","high_contrast","custom"}.
+/// Gate de rol self-reported igual que `StreamQuery::parsed_role`: solo "instructor" pasa;
+/// rol ausente o distinto → 401. Tema inválido o body malformado → 400.
+/// Éxito → 200 { "success": true, "theme": "<tema en minúsculas>" }.
+pub async fn put_theme(
+    State(state): State<AppState>,
+    body: Result<Json<PutThemeBody>, axum::extract::rejection::JsonRejection>,
+) -> Response {
+    let Json(body) = match body {
+        Ok(json) => json,
+        Err(err) => {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(ErrorBody {
+                    error: format!("invalid body: {err}"),
+                }),
+            )
+                .into_response();
+        }
+    };
+    // Gate de rol: solo instructor (mismo criterio que StreamQuery::parsed_role).
+    match body.role.as_deref() {
+        Some("instructor") => {}
+        Some("monitor") | None => {
+            return (
+                StatusCode::UNAUTHORIZED,
+                Json(ErrorBody {
+                    error: "unauthorized: instructor role required".to_string(),
+                }),
+            )
+                .into_response();
+        }
+        Some(other) => {
+            return (
+                StatusCode::UNAUTHORIZED,
+                Json(ErrorBody {
+                    error: format!("unauthorized: invalid role: {other}"),
+                }),
+            )
+                .into_response();
+        }
+    }
+
+    let theme_str = match body.theme.as_deref() {
+        Some(t) => t,
+        None => {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(ErrorBody {
+                    error: "missing theme".to_string(),
+                }),
+            )
+                .into_response();
+        }
+    };
+
+    let theme = match parse_visual_theme(theme_str) {
+        Ok(t) => t,
+        Err(e) => {
+            return (StatusCode::BAD_REQUEST, Json(ErrorBody { error: e })).into_response();
+        }
+    };
+
+    if let Err(err) = store::ThemeRepo::set(&state.pool, theme).await {
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(ErrorBody {
+                error: err.to_string(),
+            }),
+        )
+            .into_response();
+    }
+
+    (
+        StatusCode::OK,
+        Json(serde_json::json!({
+            "success": true,
+            "theme": theme.to_string()
+        })),
+    )
+        .into_response()
 }
 
 async fn create_session(State(state): State<AppState>) -> Response {
