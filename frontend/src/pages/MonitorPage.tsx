@@ -6,6 +6,7 @@ import { AlarmLimitsModal } from '../components/AlarmLimitsModal/AlarmLimitsModa
 import { MainMenuPanel } from '../components/MainMenu/MainMenuPanel';
 import { PrintModal } from '../components/PrintModal/PrintModal';
 import { RescueRecordModal } from '../components/RescueRecord/RescueRecordModal';
+import { RescueSummaryPanel } from '../components/RescueSummaryPanel/RescueSummaryPanel';
 import { RhythmPickerModal } from '../components/RhythmPicker/RhythmPickerModal';
 import { UserTestModal } from '../components/UserTestModal/UserTestModal';
 import { PatientManagementModal } from '../components/PatientManagementModal/PatientManagementModal';
@@ -14,7 +15,7 @@ import { ContrastModal } from '../components/ContrastModal/ContrastModal';
 import { ScreenSetupModal } from '../components/ScreenSetupModal/ScreenSetupModal';
 import { VolumeSlider } from '../components/VolumeSlider/VolumeSlider';
 import { RoomProvider } from '../components/RoomProvider/RoomProvider';
-import type { FetchLike } from '../components/RoomProvider/RoomProvider';
+import type { SummaryFetchLike } from '../hooks/useRescueSummary';
 import type { StatusAlert } from '../components/StatusBar/StatusBar';
 import { useTheme } from '../components/Theme/ThemeProvider';
 import { SignalSource } from '../components/StatusBar/SignalSource';
@@ -26,6 +27,7 @@ import { useRoomState, useSendCommand, useWaves } from '../hooks/useRoom';
 import { useAlarms } from '../hooks/useAlarms';
 import type { AlarmsByChannel } from '../hooks/useAlarms';
 import { useChargeTone } from '../hooks/useChargeTone';
+import { useRescueSummary } from '../hooks/useRescueSummary';
 import type { CreateSessionFn } from '../hooks/useCreateSession';
 import { createSessionViaFetch, useCreateSession } from '../hooks/useCreateSession';
 import { useOrientation } from '../hooks/useOrientation';
@@ -48,7 +50,7 @@ export interface MonitorPageProps {
   /** Fábrica de `EventSource` inyectable (tests). */
   eventSourceFactory?: EventSourceFactory;
   /** `fetch` inyectable (tests). */
-  fetchFn?: FetchLike;
+  fetchFn?: SummaryFetchLike;
   /** Creación de sesión inyectable (tests); por defecto `POST /api/sessions`. */
   createSessionFn?: CreateSessionFn;
   /** Factoría uPlot inyectable (tests); por defecto el uPlot real. */
@@ -104,7 +106,7 @@ export function MonitorPage({ sessionId, eventSourceFactory, fetchFn, createSess
       eventSourceFactory={eventSourceFactory}
       fetchFn={fetchFn}
     >
-      <MonitorScreen sessionId={effectiveSessionId} uPlotFactory={uPlotFactory} />
+      <MonitorScreen sessionId={effectiveSessionId} uPlotFactory={uPlotFactory} fetchFn={fetchFn} />
     </RoomProvider>
   );
 }
@@ -127,7 +129,7 @@ function serverModeFromUi(mode: UiTherapyMode): ServerTherapyMode {
  * chargeState de la sala, aplica feedback optimista transitorio de energía
  * (el estado del servidor manda al llegar) y despacha comandos.
  */
-function MonitorScreen({ sessionId, uPlotFactory }: { sessionId: string; uPlotFactory?: UPlotFactory }) {
+function MonitorScreen({ sessionId, uPlotFactory, fetchFn }: { sessionId: string; uPlotFactory?: UPlotFactory; fetchFn?: SummaryFetchLike }) {
   const { tokens } = useTheme();
   const { colors, radii, responsive, spacing, typography } = tokens;
   const { state, alarms: serverAlarms, alarmLimits } = useRoomState();
@@ -192,6 +194,14 @@ function MonitorScreen({ sessionId, uPlotFactory }: { sessionId: string; uPlotFa
   const [showBrightness, setShowBrightness] = useState(false);
   const [showContrast, setShowContrast] = useState(false);
   const [showScreenSetup, setShowScreenSetup] = useState(false);
+  const [screenSetup, setScreenSetup] = useState<{ grid: boolean; scaleMmPerMv: 5 | 10 | 20; sweepMmPerSec: 25 | 50 }>({
+    grid: true,
+    scaleMmPerMv: 10,
+    sweepMmPerSec: 25,
+  });
+  const [showRescueSummary, setShowRescueSummary] = useState(false);
+  // Carga lazy: solo se pide el resumen cuando el panel se abre (fiel al equipo real).
+  const rescueSummary = useRescueSummary(showRescueSummary ? sessionId : null, fetchFn);
   const [alarmsPaused, setAlarmsPaused] = useState(false);
   const [brightnessValue, setBrightnessValue] = useState(100);
   const [brightnessAuto, setBrightnessAuto] = useState(false);
@@ -265,6 +275,10 @@ function MonitorScreen({ sessionId, uPlotFactory }: { sessionId: string; uPlotFa
     setShowPrint(true);
   }, []);
 
+  const handleRescueSummary = useCallback(() => {
+    setShowRescueSummary(true);
+  }, []);
+
   const handleMainMenuItem = useCallback((group: string, item: string) => {
     void group;
     setMainMenuOpen(false);
@@ -313,7 +327,11 @@ function MonitorScreen({ sessionId, uPlotFactory }: { sessionId: string; uPlotFa
       setShowScreenSetup(true);
       return;
     }
-  }, []);
+    if (item === 'Resumen de rescate') {
+      handleRescueSummary();
+      return;
+    }
+  }, [handleRescueSummary]);
 
   const handleAlarmLimitsConfirm = useCallback((limits: AlarmLimits) => {
     void sendCommand({ type: 'setAlarmLimits', limits }).catch(() => undefined);
@@ -455,6 +473,7 @@ function MonitorScreen({ sessionId, uPlotFactory }: { sessionId: string; uPlotFa
         showUserTest ||
         showVolume ||
         showRhythm ||
+        showRescueSummary ||
         screenBlocked ||
         showPatientMgmt ||
         showBrightness ||
@@ -517,12 +536,52 @@ function MonitorScreen({ sessionId, uPlotFactory }: { sessionId: string; uPlotFa
             )}
             {showScreenSetup && (
               <ScreenSetupModal
-                currentGrid={true}
-                currentScale={10}
-                currentSweep={25}
+                currentGrid={screenSetup.grid}
+                currentScale={screenSetup.scaleMmPerMv}
+                currentSweep={screenSetup.sweepMmPerSec}
                 onClose={() => setShowScreenSetup(false)}
-                onChange={() => {/* estado local; pendiente propagar a trazas */}}
+                onChange={setScreenSetup}
               />
+            )}
+            {showRescueSummary && (
+              <div
+                role="dialog"
+                aria-label="Resumen de rescate"
+                data-testid="rescue-summary-overlay"
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  backgroundColor: 'rgba(0,0,0,0.7)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  zIndex: 1000,
+                }}
+              >
+                <button
+                  type="button"
+                  data-testid="rescue-summary-close"
+                  style={{
+                    position: 'absolute',
+                    top: spacing.xs,
+                    right: spacing.xs,
+                    padding: `${spacing.xs}px ${spacing.sm}px`,
+                    borderRadius: tokens.radii.sm,
+                    border: `1px solid ${colors.controlBorder}`,
+                    backgroundColor: colors.buttonFace,
+                    color: colors.buttonText,
+                    cursor: 'pointer',
+                  }}
+                  onClick={() => setShowRescueSummary(false)}
+                >
+                  ✕
+                </button>
+                <RescueSummaryPanel
+                  summary={rescueSummary.summary}
+                  loading={rescueSummary.loading}
+                  error={rescueSummary.error}
+                />
+              </div>
             )}
             {screenBlocked && (
               <div
@@ -661,6 +720,7 @@ function MonitorScreen({ sessionId, uPlotFactory }: { sessionId: string; uPlotFa
         onPrint={openPrintModal}
         onMainMenu={() => { setRescueRecordOpen(false); setMainMenuOpen(true); }}
         onRescueRecord={() => { setMainMenuOpen(false); setRescueRecordOpen(true); }}
+        onRescueSummary={handleRescueSummary}
         mode={uiMode}
         onModeChange={handleModeChange}
         deaState={therapy.deaState}

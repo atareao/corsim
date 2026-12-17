@@ -307,4 +307,37 @@ describe('MonitorPage button-wiring (WS-1/2/3, bloqueantes reviewer)', () => {
       expect(screen.queryByTestId('screen-setup-modal')).not.toBeInTheDocument();
     });
   });
+
+  it('Resumen de rescate (Manual): abre el panel de resumen', async () => {
+    const { factory } = makeMockUPlotFactory();
+    const summaryPayload = {
+      session_id: 's1',
+      started_at: null,
+      duration_seconds: 0,
+      events: [{ at: '00:00', kind: 'PowerOn', payload: {} }],
+    };
+    const fetchFn = vi.fn(async () => ({ ok: true, status: 200, json: async () => summaryPayload }));
+    render(
+      <MonitorPage sessionId="s1" eventSourceFactory={fakeEventSourceFactory} fetchFn={fetchFn} uPlotFactory={factory} />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Encender/Apagar' }));
+    // Abrir panel de terapia para que aparezca la RCP Event Bar con el botón de Resumen de rescate
+    fireEvent.click(screen.getByRole('button', { name: 'Función Desfib/Marcap' }));
+    act(() => {
+      lastFakeEventSource().emitState(makeFakeRoomState({ therapyMode: 'manual' }));
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('status-bar')).toBeInTheDocument();
+    });
+
+    // El botón "Resumen de rescate" está en la RCP Event Bar
+    const rescueButton = screen.getByText('Resumen de rescate');
+    fireEvent.click(rescueButton);
+
+    await waitFor(() => {
+      expect(screen.getByRole('dialog', { name: 'Resumen de rescate' })).toBeInTheDocument();
+    });
+    expect(screen.getByTestId('rescue-summary-table')).toBeInTheDocument();
+  });
 });

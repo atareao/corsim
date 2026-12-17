@@ -19,6 +19,7 @@ export interface TherapyAreaProps {
   /** Trazados congelados (estado de la sala); el botón muestra «Reanudar». */
   frozen?: boolean;
   onRescueRecord?: () => void;
+  onRescueSummary?: () => void;
   onPrint?: () => void;
   onMainMenu?: () => void;
   /** Modo controlado (opcional). Si se omite, estado local. */
@@ -59,6 +60,7 @@ export function TherapyArea({
   onFreeze,
   frozen,
   onRescueRecord,
+  onRescueSummary,
   onPrint,
   onMainMenu,
   mode: controlledMode,
@@ -140,6 +142,7 @@ export function TherapyArea({
         onSetPacerEnabled={onSetPacerEnabled}
         onPacerBlockScreen={onPacerBlockScreen}
         onPacerResetAlarm={onSilenceAlarm}
+        onRescueSummary={onRescueSummary}
         orientation={orientation}
       />
       <QuickActions
