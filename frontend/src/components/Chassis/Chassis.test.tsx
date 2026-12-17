@@ -185,8 +185,8 @@ describe('Chassis', () => {
 
     expect(frame.style.backgroundColor).toBe(hexToRgb(colors.bodyLight));
     expect(bezel.style.backgroundColor).toBe(hexToRgb(colors.bezel));
-    // rejilla de altavoz bajo la columna de botones, dentro del bisel
-    expect(bezel).toContainElement(screen.getByTestId('speaker-strip'));
+    // rejilla de altavoz como banda inferior a ancho completo (en el frame)
+    expect(frame).toContainElement(screen.getByTestId('speaker-strip'));
   });
 
   it('el bisel y el marco aplican los tokens geométricos responsive', () => {

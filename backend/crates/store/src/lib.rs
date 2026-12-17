@@ -365,6 +365,10 @@ pub async fn export_session(pool: &SqlitePool, id: &SessionId) -> StoreResult<Re
     })
 }
 
+pub mod theme;
+pub use crate::theme::ThemeRepo;
+pub use sim_core::theme::VisualTheme;
+
 #[cfg(test)]
 mod tests {
     use super::{connect_memory, run_migrations};

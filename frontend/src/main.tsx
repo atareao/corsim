@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 
 import { App } from './App';
+import { ThemeProvider } from './components/Theme/ThemeProvider';
 import { registerServiceWorker } from './pwa/registerServiceWorker';
 import { colors } from './theme/tokens';
 import './index.css';
@@ -26,7 +27,9 @@ createRoot(rootElement).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
-        <App />
+        <ThemeProvider>
+          <App />
+        </ThemeProvider>
       </BrowserRouter>
     </QueryClientProvider>
   </StrictMode>,

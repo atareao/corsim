@@ -13,8 +13,8 @@ pub const HR_LIMITS: (u16, u16) = (120, 50);
 pub const SPO2_LIMITS: (u16, u16) = (100, 90);
 /// Respiration alarm limits: (high, low) in rpm.
 pub const RESP_LIMITS: (u16, u16) = (30, 8);
-/// Minimum manual defibrillation energy in joules.
-pub const MIN_ENERGY_J: u16 = 10;
+/// Minimum manual defibrillation energy in joules (D30 manual ladder minimum).
+pub const MIN_ENERGY_J: u16 = 1;
 /// Maximum manual defibrillation energy in joules.
 pub const MAX_ENERGY_J: u16 = 360;
 /// Default pacer rate in ppm.
@@ -467,9 +467,9 @@ impl SimEngine {
         self.energy_j
     }
 
-    /// Sets manual energy. Only values in 1..=360 J are accepted.
+    /// Sets manual energy. Only values on the D30 manual ladder (23 steps, 1-360 J) are accepted.
     pub fn set_energy_j(&mut self, value: u16) -> Result<(), EnergyOutOfRange> {
-        if !(MIN_ENERGY_J..=MAX_ENERGY_J).contains(&value) {
+        if !therapy::manual::ENERGY_LADDER.contains(&value) {
             return Err(EnergyOutOfRange { value });
         }
         self.energy_j = value;
@@ -1066,6 +1066,9 @@ pub use therapy::dea::{DeaEngine, DeaState};
 pub use therapy::manual::{ManualEngine, ManualState, ENERGY_LADDER};
 pub use therapy::pacer::{PacerEngine, PacerMode as TherapyPacerMode, PacerState};
 
+pub mod theme;
+pub use crate::theme::VisualTheme;
+
 #[cfg(test)]
 mod tests {
     use super::therapy::audio::AudioEvent;
@@ -1233,8 +1236,11 @@ mod tests {
     fn energy_out_of_range_is_rejected() {
         let mut eng = SimEngine::new();
         assert_eq!(eng.set_energy_j(0), Err(EnergyOutOfRange { value: 0 }));
-        assert_eq!(eng.set_energy_j(9), Err(EnergyOutOfRange { value: 9 }));
+        // 11 está dentro del rango pero fuera de la escalera del manual
+        assert_eq!(eng.set_energy_j(11), Err(EnergyOutOfRange { value: 11 }));
         assert_eq!(eng.set_energy_j(361), Err(EnergyOutOfRange { value: 361 }));
+        // 9 J es válido: escalera fina del manual (1-10)
+        assert!(eng.set_energy_j(9).is_ok());
         assert!(eng.set_energy_j(10).is_ok());
         assert!(eng.set_energy_j(360).is_ok());
     }
@@ -1431,8 +1437,21 @@ mod tests {
 
     #[test]
     fn energy_constants_match_manual_ladder() {
-        assert_eq!(MIN_ENERGY_J, 10);
+        assert_eq!(MIN_ENERGY_J, 1);
         assert_eq!(MAX_ENERGY_J, 360);
+    }
+
+    #[test]
+    fn set_energy_j_validates_against_manual_ladder() {
+        let mut eng = SimEngine::new();
+        // Valores de la escalera fina del manual (1-10 J): ahora válidos
+        assert!(eng.set_energy_j(1).is_ok());
+        assert!(eng.set_energy_j(5).is_ok());
+        assert!(eng.set_energy_j(10).is_ok());
+        // Fuera de escalera: rechazados
+        assert!(eng.set_energy_j(11).is_err());
+        assert!(eng.set_energy_j(0).is_err());
+        assert!(eng.set_energy_j(400).is_err());
     }
 
     #[test]
@@ -1893,13 +1912,11 @@ mod tests {
         }
 
         // Invalid energies (no longer on ladder / out of range)
-        assert!(eng.set_manual_energy(1).is_err());
-        assert!(eng.set_manual_energy(2).is_err());
-        assert!(eng.set_manual_energy(3).is_err());
-        assert!(eng.set_manual_energy(4).is_err());
-        assert!(eng.set_manual_energy(5).is_err());
-        assert!(eng.set_manual_energy(7).is_err());
+        assert!(eng.set_manual_energy(0).is_err());
+        assert!(eng.set_manual_energy(11).is_err());
         assert!(eng.set_manual_energy(12).is_err());
+        assert!(eng.set_manual_energy(16).is_err());
+        assert!(eng.set_manual_energy(40).is_err());
         assert!(eng.set_manual_energy(400).is_err());
     }
 

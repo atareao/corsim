@@ -19,6 +19,14 @@ Nota: `just` disponible; CI en `.github/workflows/ci.yml` (jobs `backend`, `fron
 - `docs/APP Monitor DF.pptx` — screen/layout reference (9 slides: power-off hardware, paddles, ECG menu, DEA mode, patches, Manual mode, Pacer mode).
 - If code and docs diverge later, trust executable code/config; update this file and `docs/` to match.
 
+## Material externo reutilizable (fuera del repo)
+Todo el material extendido vive en `/home/lorenzo/Descargas/doc/` (NO en el repo; no comitear):
+- `manual.pdf` — manual completo del monitor (fuente para conectar todo: conectividad, comandos, protocolo).
+- `manual.txt` — texto plano del manual (`pdftotext -layout`), 14581 líneas. Buscar con `rg` sobre este fichero en vez del PDF.
+- `monitor.pptx` — presentación con más imágenes del monitor.
+- `monitor_images/` — 7 imágenes (image1..7.png) extraídas del pptx (`ppt/media/*`).
+Reutilizar estas imágenes/textos para QA visual (#42), spec de firmware (#40) y fidelidad.
+
 ## Intended stack (user-mandated, do not substitute)
 - **Backend:** Rust + Axum (0.8.9). 
 - **Frontend:** React + Ant Design (antd) (6.7.3). TypeScript (5.9.3).

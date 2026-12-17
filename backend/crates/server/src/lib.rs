@@ -777,6 +777,7 @@ pub fn app_with_assets(state: AppState, assets: Arc<dyn AssetSource>) -> Router 
     let fallback_assets = Arc::clone(&assets);
     Router::new()
         .route("/health", get(health))
+        .route("/api/theme", get(get_theme))
         .route("/api/sessions", post(create_session))
         .route("/api/session/{id}/stream", get(stream_session))
         .route("/api/session/{id}/command", post(post_command))
@@ -807,6 +808,15 @@ fn serve_spa_asset(assets: Arc<dyn AssetSource>, req: Request) -> Response {
 /// Liveness probe.
 pub async fn health() -> &'static str {
     "ok"
+}
+
+/// Get the current visual theme.
+/// Returns the theme configured in the SQLite persistence layer (defaults to `VisualTheme::Default`).
+pub async fn get_theme(State(state): State<AppState>) -> Json<serde_json::Value> {
+    let theme = store::ThemeRepo::get(&state.pool)
+        .await
+        .unwrap_or(sim_core::VisualTheme::Default);
+    Json(serde_json::json!({"theme": format!("{:?}", theme).to_lowercase()}))
 }
 
 async fn create_session(State(state): State<AppState>) -> Response {
@@ -937,6 +947,9 @@ mod tests {
     async fn test_state() -> AppState {
         let pool = store::connect_memory().await.expect("memory pool");
         store::run_migrations(&pool).await.expect("migrations");
+        store::ThemeRepo::ensure_default_row(&pool)
+            .await
+            .expect("ensure default theme row");
         AppState::new(pool)
     }
 

@@ -6,7 +6,7 @@ use super::super::{
 
 /// Standard D30 energy ladder in joules (manual §22.7.2.2).
 pub const ENERGY_LADDER: &[u16] = &[
-    10, 15, 20, 25, 30, 50, 70, 100, 120, 150, 170, 200, 300, 360,
+    1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 15, 20, 25, 30, 50, 70, 100, 120, 150, 170, 200, 300, 360,
 ];
 
 /// Manual defibrillation charge state (extends base ChargeState with Armed).
@@ -302,18 +302,21 @@ mod tests {
     fn energy_ladder_contains_expected_values() {
         assert_eq!(
             ENERGY_LADDER,
-            &[10, 15, 20, 25, 30, 50, 70, 100, 120, 150, 170, 200, 300, 360]
+            &[
+                1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 15, 20, 25, 30, 50, 70, 100, 120, 150, 170, 200,
+                300, 360
+            ]
         );
     }
 
     #[test]
-    fn energy_ladder_has_14_elements() {
-        assert_eq!(ENERGY_LADDER.len(), 14);
+    fn energy_ladder_has_23_elements() {
+        assert_eq!(ENERGY_LADDER.len(), 23);
     }
 
     #[test]
-    fn energy_ladder_min_is_10_max_is_360() {
-        assert_eq!(ENERGY_LADDER[0], 10);
+    fn energy_ladder_min_is_1_max_is_360() {
+        assert_eq!(ENERGY_LADDER[0], 1);
         assert_eq!(ENERGY_LADDER[ENERGY_LADDER.len() - 1], 360);
     }
 
@@ -329,15 +332,13 @@ mod tests {
     #[test]
     fn manual_energy_invalid_off_ladder() {
         let mut eng = ManualEngine::new();
-        // Values below minimum (10) / not on ladder
-        assert_eq!(eng.set_energy(1), Err(EnergyOutOfRange { value: 1 }));
-        assert_eq!(eng.set_energy(2), Err(EnergyOutOfRange { value: 2 }));
-        assert_eq!(eng.set_energy(3), Err(EnergyOutOfRange { value: 3 }));
-        assert_eq!(eng.set_energy(4), Err(EnergyOutOfRange { value: 4 }));
-        assert_eq!(eng.set_energy(5), Err(EnergyOutOfRange { value: 5 }));
-        assert_eq!(eng.set_energy(7), Err(EnergyOutOfRange { value: 7 }));
-        // Values not on the ladder (but in range)
+        // Value below minimum (1)
+        assert_eq!(eng.set_energy(0), Err(EnergyOutOfRange { value: 0 }));
+        // Values not on the ladder (but in range): gaps between 1-10 steps and 10-15
+        assert_eq!(eng.set_energy(11), Err(EnergyOutOfRange { value: 11 }));
         assert_eq!(eng.set_energy(12), Err(EnergyOutOfRange { value: 12 }));
+        assert_eq!(eng.set_energy(13), Err(EnergyOutOfRange { value: 13 }));
+        assert_eq!(eng.set_energy(16), Err(EnergyOutOfRange { value: 16 }));
         assert_eq!(eng.set_energy(40), Err(EnergyOutOfRange { value: 40 }));
         // Value above maximum (360)
         assert_eq!(eng.set_energy(400), Err(EnergyOutOfRange { value: 400 }));

@@ -112,10 +112,15 @@ export function PacerPanel({
             backgroundColor: colors.alarmYellow,
             color: colors.screenBackground,
             borderRadius: radii.sm,
-            padding: spacing.sm,
-            fontSize: typography.fontSize.base,
+            padding: `${spacing.lg}px ${spacing.md}px`,
+            fontSize: typography.fontSize.xl,
             fontWeight: typography.fontWeight.bold,
             textAlign: 'center',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            minHeight: 72,
+            letterSpacing: 0.5,
           }}
         >
           Aplique electrodos ECG

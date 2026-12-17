@@ -69,7 +69,7 @@ describe('PhysicalPanel (bloque 5)', () => {
       <PhysicalPanel
         poweredOn
         onPowerToggle={vi.fn()}
-        energyJoules={10}
+        energyJoules={1}
         onSetEnergy={onSetEnergy}
       />,
     );

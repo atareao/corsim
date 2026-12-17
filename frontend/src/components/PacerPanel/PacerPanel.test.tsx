@@ -164,4 +164,14 @@ describe('PacerPanel (bloque 7.1)', () => {
     expect(screen.getByTestId('pacer-mode-fixed')).toHaveAttribute('aria-pressed', 'false');
     expect(screen.getByTestId('pacer-mode-demand')).toHaveTextContent('Demanda');
   });
+
+  it('T5: sin electrodos ECG muestra aviso destacado; con electrodos no se muestra', () => {
+    const { rerender } = render(<PacerPanel pacerState={makeState({ ecgElectrodesWarning: true })} accessory="Elect" />);
+    const warning = screen.getByTestId('pacer-electrodes-warning');
+    expect(warning).toHaveTextContent('Aplique electrodos ECG');
+    expect(warning).toBeVisible();
+
+    rerender(<PacerPanel pacerState={makeState({ ecgElectrodesWarning: false })} accessory="Elect" />);
+    expect(screen.queryByTestId('pacer-electrodes-warning')).not.toBeInTheDocument();
+  });
 });

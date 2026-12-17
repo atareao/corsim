@@ -17,11 +17,12 @@ describe('StatusBar (bloque 4)', () => {
     vi.useRealTimers();
   });
 
-  it('4.1 muestra perfil, fuente/gain, alerta y reloj estando encendido', () => {
+  it('4.1 muestra perfil, fuente/gain y reloj estando encendido (banner vacío colapsado)', () => {
     render(<StatusBar poweredOn />);
 
     expect(screen.getByText('Adulto')).toBeInTheDocument();
-    expect(screen.getByTestId('alert-banner')).toBeInTheDocument();
+    // Banner siempre existe pero está invisible cuando no hay alerta
+    expect(screen.getByTestId('alert-banner')).toHaveStyle({ display: 'none' });
     expect(screen.getByTestId('status-clock')).toHaveTextContent(/\d{2}-\d{2}-\d{4}\s+\d{2}:\d{2}/);
   });
 
@@ -62,12 +63,11 @@ describe('StatusBar (bloque 4)', () => {
     expect(screen.getByTestId('signal-source')).toHaveTextContent('x2');
   });
 
-  it('4.5 AlertBanner neutro por defecto y crítico (rojo) con alerta activa', () => {
+  it('4.5 AlertBanner se colapsa sin alerta y aparece rojo con alerta crítica', () => {
     const { rerender } = render(<StatusBar poweredOn />);
 
-    const neutral = screen.getByTestId('alert-banner');
-    expect(neutral).not.toHaveTextContent('Alarm desac');
-    expect(neutral).toHaveAttribute('data-alert', 'neutral');
+    // Sin alerta: banner existe pero invisible.
+    expect(screen.getByTestId('alert-banner')).toHaveStyle({ display: 'none' });
 
     rerender(<StatusBar poweredOn alert={{ message: 'Alarm desac', critical: true }} />);
     const critical = screen.getByTestId('alert-banner');
@@ -75,13 +75,11 @@ describe('StatusBar (bloque 4)', () => {
     expect(critical).toHaveAttribute('data-alert', 'critical');
   });
 
-  it('(c) banner central: neutro sin alerta (sin «Monitorización») y rojo crítico con icono mute', () => {
+  it('(c) banner central: colapsado sin alerta y rojo crítico con icono mute', () => {
     const { rerender } = render(<StatusBar poweredOn />);
 
-    const neutral = screen.getByTestId('alert-banner');
-    expect(neutral).toHaveAttribute('data-alert', 'neutral');
-    expect(neutral).not.toHaveTextContent('Monitorización');
-    expect(neutral).toHaveStyle({ backgroundColor: colors.bannerInfoBg });
+    // Sin alerta activa: el banner existe pero está invisible.
+    expect(screen.getByTestId('alert-banner')).toHaveStyle({ display: 'none' });
     expect(screen.queryByTestId('alert-mute-icon')).not.toBeInTheDocument();
     expect(screen.getByTestId('resuscitation-timer')).toHaveStyle({
       backgroundColor: colors.screenOff,
@@ -94,6 +92,18 @@ describe('StatusBar (bloque 4)', () => {
     expect(critical).toHaveTextContent('FC alta');
     expect(critical).toHaveStyle({ backgroundColor: colors.bannerCriticalBg });
     expect(screen.getByTestId('alert-mute-icon')).toBeInTheDocument();
+  });
+
+  it('T2: sin alerta el banner colapsa (invisible, nodo con rol existe); con alerta crítica es visible', () => {
+    const { rerender } = render(<StatusBar poweredOn alert={null} />);
+    // Banner siempre existe en el DOM, pero está invisible cuando no hay alerta
+    expect(screen.getByTestId('alert-banner')).toHaveStyle({ display: 'none' });
+    // El nodo con rol alert/status persiste
+    expect(screen.getByTestId('alert-banner')).toHaveAttribute('role');
+
+    rerender(<StatusBar poweredOn alert={{ message: 'FV detectada', critical: true }} />);
+    expect(screen.getByTestId('alert-banner')).toBeInTheDocument();
+    expect(screen.getByTestId('alert-banner')).toHaveTextContent('FV detectada');
   });
 
   it('el reloj avanza', () => {

@@ -9,6 +9,23 @@ export interface AlertBannerProps {
 export function AlertBanner({ message, critical = false, neutralMessage }: AlertBannerProps) {
   const isCritical = critical && Boolean(message);
   const text = isCritical ? (message as string) : neutralMessage;
+
+  const isAlertActive = Boolean(text);
+
+  // Siempre renderiza el span con ARIA para live region; cuando no hay alerta lo oculta con display:none
+  if (!isAlertActive) {
+    return (
+      <span
+        role={critical ? 'alert' : 'status'}
+        aria-live={critical ? 'assertive' : 'polite'}
+        aria-atomic="true"
+        data-testid="alert-banner"
+        data-alert={critical ? 'critical' : 'neutral'}
+        style={{ display: 'none' }}
+      />
+    );
+  }
+
   return (
     <span
       role={isCritical ? 'alert' : 'status'}
@@ -33,12 +50,10 @@ export function AlertBanner({ message, critical = false, neutralMessage }: Alert
         gap: spacing.xs,
       }}
     >
-      {text ? (
-        <span aria-hidden="true" data-testid="alert-mute-icon">
-          {'🔕'}
-        </span>
-      ) : null}
-      {text ? <span data-testid="alert-banner-text">{text}</span> : null}
+      <span aria-hidden="true" data-testid="alert-mute-icon">
+        {'🔕'}
+      </span>
+      <span data-testid="alert-banner-text">{text}</span>
     </span>
   );
 }

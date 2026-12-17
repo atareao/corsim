@@ -40,10 +40,10 @@ describe('ManualPanel (bloque 6.1)', () => {
     render(<ManualPanel manualState={makeState({ energyJ: 150 })} accessory="Elect" />);
     const select = screen.getByTestId('manual-energy-select') as HTMLSelectElement;
     expect(select.value).toBe('150');
-    // Verifica que incluye valores de la escalera D30 (14 escalones del manual)
+    // Verifica que incluye valores de la escalera D30 (23 escalones del manual)
     const options = Array.from(select.options).map((o) => Number(o.value));
-    expect(options).toEqual([10, 15, 20, 25, 30, 50, 70, 100, 120, 150, 170, 200, 300, 360]);
-    expect(options).toContain(10);
+    expect(options).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 15, 20, 25, 30, 50, 70, 100, 120, 150, 170, 200, 300, 360]);
+    expect(options).toContain(1);
     expect(options).toContain(200);
     expect(options).toContain(360);
     expect(screen.getByTestId('manual-energy-value')).toHaveTextContent('150 J');
@@ -113,5 +113,19 @@ describe('ManualPanel (bloque 6.1)', () => {
     render(<ManualPanel manualState={null} accessory="Elect" />);
     expect(screen.getByTestId('manual-energy-value')).toHaveTextContent('200 J');
     expect(screen.getByTestId('manual-impedance')).toHaveTextContent('51 Ω');
+  });
+
+  it('T4: en Manual se renderizan los botones de eventos RCP', () => {
+    render(<ManualPanel manualState={makeState()} accessory="Elect" />);
+    // Los botones de eventos RCP deben estar presentes en modo Manual
+    expect(screen.getByRole('button', { name: 'Adrenalina 1 mg' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Amiodarona 300 mg' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Atropina' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Intubación traqueal' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Resumen de rescate' })).toBeInTheDocument();
+    // Menú principal aparece una sola vez (trailing del RcpEventBar)
+    expect(screen.getAllByRole('button', { name: 'Menú principal' })).toHaveLength(1);
+    // Volumen no se muestra en Manual (referencia 05)
+    expect(screen.queryByRole('button', { name: 'Volumen' })).not.toBeInTheDocument();
   });
 });
