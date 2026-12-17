@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 
 import type { Accessory } from '../../generated/Accessory';
 import { RoomStateContext } from '../../hooks/useRoom';
-import { colors, effects, layout, spacing, typography } from '../../theme/tokens';
+import { useTheme } from '../Theme/ThemeProvider';
 import { AlertBanner } from './AlertBanner';
 import { PatientProfile } from './PatientProfile';
 import { ResuscitationTimer } from './ResuscitationTimer';
@@ -24,6 +24,8 @@ export interface StatusBarProps {
 }
 
 export function StatusBar({ poweredOn, accessory, gain = 'x2', alert, children }: StatusBarProps) {
+  const { tokens } = useTheme();
+  const { colors, effects, layout, spacing, typography } = tokens;
   const room = useContext(RoomStateContext);
   const source: Accessory = accessory ?? room?.state?.accessory ?? 'Elect';
 
