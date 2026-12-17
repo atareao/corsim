@@ -33,6 +33,13 @@ fe-test:
 fe-build:
   cd frontend && pnpm build
 
+# Firmware commands
+fw-test:
+  cd backend && cargo test -p firmware
+
+fw-run:
+  cd backend && cargo run -p firmware --bin firmware_mock
+
 # Utility commands
 gen-types:
   cd frontend && pnpm gen:types
