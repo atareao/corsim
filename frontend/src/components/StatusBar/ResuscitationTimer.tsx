@@ -1,5 +1,5 @@
 import { useResuscitationTimer } from '../../hooks/useResuscitationTimer';
-import { colors, radii, spacing, typography } from '../../theme/tokens';
+import { useTheme } from '../Theme/ThemeProvider';
 
 export interface ResuscitationTimerProps {
   /** Si el equipo está encendido, el temporizador cuenta. */
@@ -8,6 +8,7 @@ export interface ResuscitationTimerProps {
 
 /** Temporizador de reanimación (`mm:ss`) de la barra de estado superior. */
 export function ResuscitationTimer({ poweredOn }: ResuscitationTimerProps) {
+  const { tokens } = useTheme();
   const formatted = useResuscitationTimer(poweredOn);
 
   return (
@@ -16,14 +17,14 @@ export function ResuscitationTimer({ poweredOn }: ResuscitationTimerProps) {
       aria-label="Temporizador de reanimación"
       data-testid="resuscitation-timer"
       style={{
-        color: colors.statusBarText,
-        backgroundColor: colors.screenOff,
-        fontFamily: typography.fontFamily,
-        fontSize: typography.fontSize.display,
-        fontWeight: typography.fontWeight.bold,
+        color: tokens.colors.statusBarText,
+        backgroundColor: tokens.colors.screenOff,
+        fontFamily: tokens.typography.fontFamily,
+        fontSize: tokens.typography.fontSize.display,
+        fontWeight: tokens.typography.fontWeight.bold,
         fontVariantNumeric: 'tabular-nums',
-        borderRadius: radii.sm,
-        padding: `${spacing.xs}px ${spacing.sm}px`,
+        borderRadius: tokens.radii.sm,
+        padding: `${tokens.spacing.xs}px ${tokens.spacing.sm}px`,
         lineHeight: 1,
       }}
     >

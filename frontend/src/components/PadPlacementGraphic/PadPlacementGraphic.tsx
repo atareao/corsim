@@ -1,4 +1,4 @@
-import { colors, layout, typography } from '../../theme/tokens';
+import { useTheme } from '../Theme/ThemeProvider';
 
 /**
  * Gráfico de colocación de parches DEA con silueta de torso humano.
@@ -12,6 +12,8 @@ import { colors, layout, typography } from '../../theme/tokens';
  * - Etiquetas Apex y Sternum
  */
 export function PadPlacementGraphic() {
+  const { tokens } = useTheme();
+  const { colors, layout, typography } = tokens;
   const electrodeFill = '#7fd7d0';
   const electrodeStroke = '#4fb9b0';
 

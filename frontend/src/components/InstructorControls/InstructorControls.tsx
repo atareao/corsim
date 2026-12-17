@@ -1,4 +1,5 @@
 import { useState, type CSSProperties } from 'react';
+import { useTheme } from '../Theme/ThemeProvider';
 import { Button, InputNumber } from 'antd';
 
 import type { Accessory } from '../../generated/Accessory';
@@ -8,7 +9,6 @@ import type { Rhythm } from '../../generated/Rhythm';
 import type { RoomState } from '../../generated/RoomState';
 import { useOptionalRoomState, useOptionalSendCommand } from '../../hooks/useRoom';
 import type { SendCommand } from '../../hooks/useRoom';
-import { colors, radii, spacing, typography } from '../../theme/tokens';
 
 export interface InstructorControlsProps {
   /** Estado vivo de la sala; si se omite se lee del `RoomProvider`. */
@@ -46,29 +46,32 @@ export const IMPEDANCE_MIN = 0;
 export const IMPEDANCE_MAX = 300;
 
 /**
- * Estilo de control sobre el fondo oscuro de las tarjetas (`therapyPanel`):
- * el inactivo lleva fondo/borde/texto legibles y el activo destaca con el
- * fondo primario de antd y texto claro. Todo vía tokens (sin literales).
- */
-const CONTROL_BUTTON_STYLE_INACTIVE: CSSProperties = {
-  backgroundColor: colors.controlBg,
-  borderColor: colors.controlBorder,
-  color: colors.controlText,
-};
-
-const CONTROL_BUTTON_STYLE_ACTIVE: CSSProperties = {
-  backgroundColor: colors.controlBgActive,
-  borderColor: colors.controlBgActive,
-  color: colors.controlTextActive,
-};
-
-/**
  * Superficie de control del instructor: ritmo, accesorio, impedancia del
  * paciente y registro de eventos de rescate. Las opciones activas se derivan
  * del `state` recibido (no de estado local) y se marcan con
  * `data-active`/`aria-pressed`.
  */
 export function InstructorControls({ state: stateProp, logs: logsProp, sendCommand: sendProp }: InstructorControlsProps) {
+  const { tokens } = useTheme();
+  const { spacing } = tokens;
+
+  /**
+   * Estilo de control sobre el fondo oscuro de las tarjetas (`therapyPanel`):
+   * el inactivo lleva fondo/borde/texto legibles y el activo destaca con el
+   * fondo primario de antd y texto claro. Todo vía tokens (sin literales).
+   */
+  const CONTROL_BUTTON_STYLE_INACTIVE: CSSProperties = {
+    backgroundColor: tokens.colors.controlBg,
+    borderColor: tokens.colors.controlBorder,
+    color: tokens.colors.controlText,
+  };
+
+  const CONTROL_BUTTON_STYLE_ACTIVE: CSSProperties = {
+    backgroundColor: tokens.colors.controlBgActive,
+    borderColor: tokens.colors.controlBgActive,
+    color: tokens.colors.controlTextActive,
+  };
+
   const room = useOptionalRoomState();
   const contextSend = useOptionalSendCommand();
 
@@ -115,12 +118,12 @@ export function InstructorControls({ state: stateProp, logs: logsProp, sendComma
   };
 
   const sectionStyle = {
-    backgroundColor: colors.therapyPanel,
-    borderRadius: radii.md,
-    padding: spacing.base,
+    backgroundColor: tokens.colors.therapyPanel,
+    borderRadius: tokens.radii.md,
+    padding: tokens.spacing.base,
     display: 'flex',
     flexDirection: 'column' as const,
-    gap: spacing.sm,
+    gap: tokens.spacing.sm,
   };
 
   return (
@@ -130,19 +133,19 @@ export function InstructorControls({ state: stateProp, logs: logsProp, sendComma
           role="alert"
           style={{
             margin: 0,
-            color: colors.alarmCritical,
-            backgroundColor: colors.bannerCriticalBg,
-            padding: `${spacing.xs}px ${spacing.sm}px`,
-            borderRadius: radii.sm,
-            fontSize: typography.fontSize.sm,
+            color: tokens.colors.alarmCritical,
+            backgroundColor: tokens.colors.bannerCriticalBg,
+            padding: `${tokens.spacing.xs}px ${tokens.spacing.sm}px`,
+            borderRadius: tokens.radii.sm,
+            fontSize: tokens.typography.fontSize.sm,
           }}
         >
           {dispatchError}
         </p>
       ) : null}
       <section style={sectionStyle} aria-label="Ritmo">
-        <h2 style={{ margin: 0, fontSize: typography.fontSize.lg, color: colors.textPrimary }}>Ritmo</h2>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: spacing.sm }}>
+        <h2 style={{ margin: 0, fontSize: tokens.typography.fontSize.lg, color: tokens.colors.textPrimary }}>Ritmo</h2>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: tokens.spacing.sm }}>
           {RHYTHM_OPTIONS.map((option) => {
             const active = state?.rhythm === option.value;
             return (
@@ -163,8 +166,8 @@ export function InstructorControls({ state: stateProp, logs: logsProp, sendComma
       </section>
 
       <section style={sectionStyle} aria-label="Accesorio">
-        <h2 style={{ margin: 0, fontSize: typography.fontSize.lg, color: colors.textPrimary }}>Accesorio</h2>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: spacing.sm }}>
+        <h2 style={{ margin: 0, fontSize: tokens.typography.fontSize.lg, color: tokens.colors.textPrimary }}>Accesorio</h2>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: tokens.spacing.sm }}>
           {ACCESSORY_OPTIONS.map((accessory) => {
             const active = state?.accessory === accessory;
             return (
@@ -185,8 +188,8 @@ export function InstructorControls({ state: stateProp, logs: logsProp, sendComma
       </section>
 
       <section style={sectionStyle} aria-label="Impedancia">
-        <h2 style={{ margin: 0, fontSize: typography.fontSize.lg, color: colors.textPrimary }}>Impedancia</h2>
-        <p style={{ margin: 0, color: colors.textMuted, fontSize: typography.fontSize.sm }}>
+        <h2 style={{ margin: 0, fontSize: tokens.typography.fontSize.lg, color: tokens.colors.textPrimary }}>Impedancia</h2>
+        <p style={{ margin: 0, color: tokens.colors.textMuted, fontSize: tokens.typography.fontSize.sm }}>
           Valor actual:{' '}
           <span data-testid="impedance-current">
             {displayedImpedance !== null
@@ -217,7 +220,7 @@ export function InstructorControls({ state: stateProp, logs: logsProp, sendComma
             Fijar impedancia
           </Button>
         </div>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: spacing.sm }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: tokens.spacing.sm }}>
           <Button type="default" style={CONTROL_BUTTON_STYLE_INACTIVE} onClick={() => handleSetImpedanceValue(51)}>
             Normal (51)
           </Button>
@@ -231,10 +234,10 @@ export function InstructorControls({ state: stateProp, logs: logsProp, sendComma
       </section>
 
       <section style={sectionStyle} aria-label="Eventos de rescate">
-        <h2 style={{ margin: 0, fontSize: typography.fontSize.lg, color: colors.textPrimary }}>
+        <h2 style={{ margin: 0, fontSize: tokens.typography.fontSize.lg, color: tokens.colors.textPrimary }}>
           Eventos de rescate
         </h2>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: spacing.sm }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: tokens.spacing.sm }}>
           {RESCUE_EVENT_BUTTONS.map((button) => (
             <Button
               key={button.kind}
@@ -248,11 +251,11 @@ export function InstructorControls({ state: stateProp, logs: logsProp, sendComma
         </div>
         <div data-testid="event-log" aria-label="Registro de eventos">
           {logs.length === 0 ? (
-            <p style={{ margin: 0, color: colors.textMuted, fontSize: typography.fontSize.sm }}>
+            <p style={{ margin: 0, color: tokens.colors.textMuted, fontSize: tokens.typography.fontSize.sm }}>
               Sin eventos registrados todavía
             </p>
           ) : (
-            <ul style={{ margin: 0, paddingLeft: spacing.lg, color: colors.textPrimary }}>
+            <ul style={{ margin: 0, paddingLeft: tokens.spacing.lg, color: tokens.colors.textPrimary }}>
               {logs.map((entry) => (
                 <li key={String(entry.id)}>
                   <span>{entry.at}</span> — <span>{entry.kind}</span>

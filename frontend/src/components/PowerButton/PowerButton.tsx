@@ -1,4 +1,4 @@
-import { colors, layout, radii, responsive, spacing, typography } from '../../theme/tokens';
+import { useTheme } from '../Theme/ThemeProvider';
 
 export interface PowerButtonProps {
   poweredOn: boolean;
@@ -10,6 +10,9 @@ export interface PowerButtonProps {
 }
 
 export function PowerButton({ poweredOn, onToggle, widthPct, square = true }: PowerButtonProps) {
+  const { tokens } = useTheme();
+  const { colors, layout, radii, responsive, spacing, typography } = tokens;
+
   return (
     <button
       type="button"

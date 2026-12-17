@@ -1,6 +1,6 @@
 import type { PacerStateView } from '../../generated/PacerStateView';
 import type { Accessory } from '../../generated/Accessory';
-import { colors, layout, radii, spacing, typography } from '../../theme/tokens';
+import { useTheme } from '../Theme/ThemeProvider';
 import type { CSSProperties } from 'react';
 import { useOptionalSendCommand } from '../../hooks/useRoom';
 
@@ -48,6 +48,8 @@ export function PacerPanel({
   onResetAlarm,
   onMainMenu,
 }: PacerPanelProps) {
+  const { tokens } = useTheme();
+  const { colors, layout, radii, spacing, typography } = tokens;
   const mode = pacerState?.mode ?? 'Demanda';
   const ratePpm = pacerState?.ratePpm ?? PACER_RATE_DEFAULT;
   const outputMa = pacerState?.outputMa ?? PACER_OUTPUT_DEFAULT;

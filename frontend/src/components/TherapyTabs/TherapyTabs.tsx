@@ -5,7 +5,7 @@ import type { DeaStateView } from '../../generated/DeaStateView';
 import type { ManualStateView } from '../../generated/ManualStateView';
 import type { PacerStateView } from '../../generated/PacerStateView';
 import type { Orientation } from '../../hooks/useOrientation';
-import { colors, effects, radii, responsive, spacing, typography } from '../../theme/tokens';
+import { useTheme } from '../Theme/ThemeProvider';
 import { DeaPanel } from '../DeaPanel/DeaPanel';
 import { ManualPanel } from '../ManualPanel/ManualPanel';
 import { PacerPanel } from '../PacerPanel/PacerPanel';
@@ -84,6 +84,8 @@ export function TherapyTabs({
   onPacerResetAlarm,
   orientation = 'landscape',
 }: TherapyTabsProps) {
+  const { tokens } = useTheme();
+  const { colors, effects, radii, responsive, spacing, typography } = tokens;
   const isPortrait = orientation === 'portrait';
   if (!open) {
     return null;
@@ -226,6 +228,8 @@ function TherapyPanelContent(props: {
   /** Orientación del chasis: en vertical el panel crece a contenido sin scroll interno. */
   orientation?: Orientation;
 }) {
+  const { tokens } = useTheme();
+  const { spacing } = tokens;
   if (props.mode === 'DEA') {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.sm, minHeight: '100%' }}>

@@ -1,5 +1,5 @@
 import { useOptionalSendCommand } from '../../hooks/useRoom';
-import { colors, layout, radii, spacing, typography } from '../../theme/tokens';
+import { useTheme } from '../Theme/ThemeProvider';
 
 export interface RcpEvent {
   label: string;
@@ -30,6 +30,8 @@ const DEFAULT_EVENTS: ReadonlyArray<RcpEvent> = [
  * Los botones de fármacos/resumen disparan `LogEvent` vía `useSendCommand`.
  */
 export function RcpEventBar({ onMainMenu, onVolume, events, showVolume = true }: RcpEventBarProps) {
+  const { tokens } = useTheme();
+  const { colors, layout, radii, spacing, typography } = tokens;
   const sendCommand = useOptionalSendCommand();
   const send = sendCommand ?? (async () => undefined);
   const items = events ?? DEFAULT_EVENTS;

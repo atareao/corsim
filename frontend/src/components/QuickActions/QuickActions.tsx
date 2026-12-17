@@ -1,4 +1,4 @@
-import { colors, effects, radii, responsive, spacing, typography } from '../../theme/tokens';
+import { useTheme } from '../Theme/ThemeProvider';
 
 export interface QuickActionsProps {
   onResetAlarm?: () => void;
@@ -27,6 +27,8 @@ export function QuickActions({
   onMainMenu,
   onTherapyToggle,
 }: QuickActionsProps) {
+  const { tokens } = useTheme();
+  const { colors, effects, radii, responsive, spacing, typography } = tokens;
   const actions: ActionDef[] = [
     { id: 'resetAlarm', label: 'Rest. alarma', icon: '◷' },
     {

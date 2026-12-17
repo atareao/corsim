@@ -1,4 +1,4 @@
-import { colors, radii, spacing, typography } from '../../theme/tokens';
+import { useTheme } from '../Theme/ThemeProvider';
 
 export interface AlertBannerProps {
   message?: string;
@@ -7,6 +7,8 @@ export interface AlertBannerProps {
 }
 
 export function AlertBanner({ message, critical = false, neutralMessage }: AlertBannerProps) {
+  const { tokens } = useTheme();
+  const { colors, radii, spacing, typography } = tokens;
   const isCritical = critical && Boolean(message);
   const text = isCritical ? (message as string) : neutralMessage;
 

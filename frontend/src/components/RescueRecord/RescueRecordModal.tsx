@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 
-import { colors, effects, radii, spacing, typography } from '../../theme/tokens';
+import { useTheme } from '../Theme/ThemeProvider';
+import type { DesignTokens } from '../../theme/tokens';
 
 export interface RescueRecordModalProps {
   onClose: () => void;
@@ -36,10 +37,13 @@ const HISTORY_ROWS = [
 function ActionButton({
   label,
   onClick,
+  tokens,
 }: {
   label: string;
   onClick?: () => void;
+  tokens: DesignTokens;
 }) {
+  const { colors, radii, spacing, typography } = tokens;
   return (
     <button
       type="button"
@@ -64,6 +68,8 @@ function ActionButton({
 }
 
 export function RescueRecordModal({ onClose }: RescueRecordModalProps) {
+  const { tokens } = useTheme();
+  const { colors, effects, radii, spacing, typography } = tokens;
   const dialogRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -166,7 +172,7 @@ export function RescueRecordModal({ onClose }: RescueRecordModalProps) {
               }}
             >
               {DRUGS.map((drug) => (
-                <ActionButton key={drug} label={drug} />
+                <ActionButton key={drug} label={drug} tokens={tokens} />
               ))}
             </div>
           </section>
@@ -190,7 +196,7 @@ export function RescueRecordModal({ onClose }: RescueRecordModalProps) {
             >
               {TREATMENTS.map((treatment, index) =>
                 treatment ? (
-                  <ActionButton key={treatment} label={treatment} />
+                  <ActionButton key={treatment} label={treatment} tokens={tokens} />
                 ) : (
                   <div key={`empty-${index}`} />
                 ),
@@ -255,11 +261,11 @@ export function RescueRecordModal({ onClose }: RescueRecordModalProps) {
           alignItems: 'center',
         }}
       >
-        <ActionButton label="Revisar" />
-        <ActionButton label="Registro de constantes vitales" />
-        <ActionButton label="▲" />
-        <ActionButton label="▼" />
-        <ActionButton label="Imprimir" />
+        <ActionButton label="Revisar" tokens={tokens} />
+        <ActionButton label="Registro de constantes vitales" tokens={tokens} />
+        <ActionButton label="▲" tokens={tokens} />
+        <ActionButton label="▼" tokens={tokens} />
+        <ActionButton label="Imprimir" tokens={tokens} />
         <div style={{ flex: 1 }} />
         <button
           type="button"

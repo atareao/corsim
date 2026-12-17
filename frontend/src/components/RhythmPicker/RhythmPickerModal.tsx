@@ -1,5 +1,5 @@
 import type { Rhythm } from '../../generated/Rhythm';
-import { colors, radii, spacing, typography } from '../../theme/tokens';
+import { useTheme } from '../Theme/ThemeProvider';
 
 export interface RhythmPickerModalProps {
   onSelect: (rhythm: Rhythm) => void;
@@ -15,6 +15,8 @@ const RHYTHMS: { value: Rhythm; label: string }[] = [
 ];
 
 export function RhythmPickerModal({ onSelect, onClose }: RhythmPickerModalProps) {
+  const { tokens } = useTheme();
+  const { colors, radii, spacing, typography } = tokens;
   return (
     <div
       role="dialog"
