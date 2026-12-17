@@ -190,7 +190,10 @@ async fn reconnects_after_server_restart_and_keeps_receiving() {
     }
 
     // Shared file-backed DB so the session survives the simulated server restart.
-    let db_path = std::path::PathBuf::from("/tmp/opencode/corsim-fw-reconnect-test.db");
+    let db_path = std::env::temp_dir().join(format!(
+        "corsim-fw-reconnect-test-{}.db",
+        std::process::id()
+    ));
     let _ = std::fs::remove_file(&db_path);
     let _ = std::fs::remove_file(format!("{}-wal", db_path.to_string_lossy()));
     let _ = std::fs::remove_file(format!("{}-shm", db_path.to_string_lossy()));
