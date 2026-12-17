@@ -21,3 +21,9 @@ cd /data/rust/corsim && git status && just check
 
 ## Metodología
 SDD+TDD. Gitflow: feature/* desde development, PR a development, conventional commits + gitmoji. Issue antes de plan/spec.
+
+## Actualización 2026-12-17 11:45
+- Bug fix: set_energy_j validaba rango (10..=360) en vez de escalera; SetEnergy rechazaba 1/5/9 J y aceptaba 11 J. Corregido (MIN_ENERGY_J=1, validación ENERGY_LADDER), TDD red-green, commit 7dd95cd, tests 234/234.
+- Servidor local reiniciado con build actualizado (:3333, CORSIM_DB=/tmp/opencode/corsim/corsim.db, shell bg sh_2838140e1001kdTj84PnUwkmZb).
+- QA en navegador (playwright-core + chromium cache): ThemeProvider fetch /api/theme OK, color token rgb(5,8,13) OK, SignalSource "Elect x2" OK, selector 23 escalones OK, 5 J OK, botonería 5->1->2 J OK. Capturas en /tmp/opencode/corsim/qa/.
+- Pendiente: QA #42 lado a lado vs docs/referencia + monitor_images; merge PR #41; #40 firmware skeleton; #43 migración tokens.
