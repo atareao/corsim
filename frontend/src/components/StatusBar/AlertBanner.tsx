@@ -9,9 +9,8 @@ export interface AlertBannerProps {
 export function AlertBanner({ message, critical = false, neutralMessage }: AlertBannerProps) {
   const { tokens } = useTheme();
   const { colors, radii, spacing, typography } = tokens;
+  const text = message || neutralMessage;
   const isCritical = critical && Boolean(message);
-  const text = isCritical ? (message as string) : neutralMessage;
-
   const isAlertActive = Boolean(text);
 
   // Siempre renderiza el span con ARIA para live region; cuando no hay alerta lo oculta con display:none

@@ -23,7 +23,7 @@ const GROUPS: MenuGroup[] = [
     items: [
       { label: 'Prueba usuario' },
       { label: 'Bloq. pant.' },
-      { label: 'Gestión pacientes', disabled: true },
+      { label: 'Gestión pacientes' },
       { label: 'Volumen' },
       { label: 'Imprimir' },
     ],
@@ -32,7 +32,7 @@ const GROUPS: MenuGroup[] = [
     title: 'ALARMA',
     items: [
       { label: 'Límites' },
-      { label: 'SI', disabled: true },
+      { label: 'SI' },
       { label: 'Arritmia' },
       { label: 'Ajust.' },
     ],
@@ -51,9 +51,9 @@ const GROUPS: MenuGroup[] = [
   {
     title: 'PANTALLA',
     items: [
-      { label: 'Ajuste de pantalla', disabled: true },
-      { label: 'Brillo', disabled: true },
-      { label: 'Contraste alto', disabled: true },
+      { label: 'Ajuste de pantalla' },
+      { label: 'Brillo' },
+      { label: 'Contraste alto' },
     ],
   },
 ];
