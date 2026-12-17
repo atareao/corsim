@@ -40,10 +40,10 @@ describe('ManualPanel (bloque 6.1)', () => {
     render(<ManualPanel manualState={makeState({ energyJ: 150 })} accessory="Elect" />);
     const select = screen.getByTestId('manual-energy-select') as HTMLSelectElement;
     expect(select.value).toBe('150');
-    // Verifica que incluye valores de la escalera D30 (14 escalones del manual)
+    // Verifica que incluye valores de la escalera D30 (23 escalones del manual)
     const options = Array.from(select.options).map((o) => Number(o.value));
-    expect(options).toEqual([10, 15, 20, 25, 30, 50, 70, 100, 120, 150, 170, 200, 300, 360]);
-    expect(options).toContain(10);
+    expect(options).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 15, 20, 25, 30, 50, 70, 100, 120, 150, 170, 200, 300, 360]);
+    expect(options).toContain(1);
     expect(options).toContain(200);
     expect(options).toContain(360);
     expect(screen.getByTestId('manual-energy-value')).toHaveTextContent('150 J');

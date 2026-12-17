@@ -1896,13 +1896,11 @@ mod tests {
         }
 
         // Invalid energies (no longer on ladder / out of range)
-        assert!(eng.set_manual_energy(1).is_err());
-        assert!(eng.set_manual_energy(2).is_err());
-        assert!(eng.set_manual_energy(3).is_err());
-        assert!(eng.set_manual_energy(4).is_err());
-        assert!(eng.set_manual_energy(5).is_err());
-        assert!(eng.set_manual_energy(7).is_err());
+        assert!(eng.set_manual_energy(0).is_err());
+        assert!(eng.set_manual_energy(11).is_err());
         assert!(eng.set_manual_energy(12).is_err());
+        assert!(eng.set_manual_energy(16).is_err());
+        assert!(eng.set_manual_energy(40).is_err());
         assert!(eng.set_manual_energy(400).is_err());
     }
 

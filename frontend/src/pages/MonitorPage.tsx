@@ -13,7 +13,6 @@ import { RoomProvider } from '../components/RoomProvider/RoomProvider';
 import type { FetchLike } from '../components/RoomProvider/RoomProvider';
 import type { StatusAlert } from '../components/StatusBar/StatusBar';
 import { useTheme } from '../components/Theme/ThemeProvider';
-import type { DesignTokens } from '../theme/tokens';
 import { SignalSource } from '../components/StatusBar/SignalSource';
 import { TherapyArea } from '../components/TherapyArea/TherapyArea';
 import { WaveformCanvas } from '../components/WaveformCanvas/WaveformCanvas';
@@ -63,7 +62,7 @@ export function MonitorPage({ sessionId, eventSourceFactory, fetchFn, createSess
   // vez; con la prop (tests) se usa directamente sin crear nada.
   // El rol/stream es siempre `monitor` (ver `RoomProvider`/`useCreateSession`).
   const { tokens } = useTheme();
-  const { colors, radii, responsive, spacing, typography } = tokens;
+  const { colors, spacing, typography } = tokens;
   const createSession = useCallback<CreateSessionFn>(
     () => (createSessionFn ? createSessionFn() : createSessionViaFetch(fetchFn)),
     [createSessionFn, fetchFn],

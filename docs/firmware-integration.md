@@ -27,7 +27,7 @@ emulando lo que el equipo real haría hacia un CMS.
 - **Comando**: `POST /api/session/{id}/command` con JSON `ClientCommand`.
 - **Autenticación/rol**: rol fijado al suscribirse (`monitor`/`instructor`); comandos de instructor rechazados si `monitor`.
 
-## 4. Fidelidad de especificaciones (del manual A.7) — GAP detectado
+## 4. Fidelidad de especificaciones (del manual A.7) — GAP CERRADO (energy-ladder-full)
 Manual D30 (defibrillation externa):
 - **Escalera de energía externa completa**: 1,2,3,4,5,6,7,8,9,10,15,20,25,30,50,70,100,120,150,170,200,300,360 J
 - **Impedancia externa**: 25–300 Ω
@@ -38,8 +38,9 @@ Backend actual `ENERGY_LADDER` (sim-core/src/therapy/manual.rs):
 ```
 [10, 15, 20, 25, 30, 50, 70, 100, 120, 150, 170, 200, 300, 360]
 ```
-**GAP**: falta la escalera fina 1–10 J del manual. Decidir si el simulador adopta la
-escalera completa del manual o mantiene la abreviada (impacta UI del selector y pruebas).
+**RESUELTO** (2026-12-17, change `energy-ladder-full`): el backend y el frontend adoptaron
+la escalera completa del manual (23 escalones, 1–360 J). `ENERGY_LADDER` (sim-core),
+`EnergyLadder` (protocol, `[u16; 23]`) y `ENERGY_STEPS` (frontend) están alineados.
 
 ## 5. Tareas skeleton firmware
 1. Cliente TCP hacia backend corsim.
@@ -55,4 +56,4 @@ escalera completa del manual o mantiene la abreviada (impacta UI del selector y 
 - [ ] Frontend recibe actualizaciones de estado vía SSE
 - [ ] Restricciones de rol aplicadas
 - [ ] Test de integración pasa (mock firmware → stack completo)
-- [ ] (GAP) Decidir escalera de energía: completa del manual vs abreviada actual
+- [x] (GAP cerrado) Escalera de energía: completa del manual (23 escalones) implementada

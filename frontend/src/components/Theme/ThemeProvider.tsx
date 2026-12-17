@@ -1,6 +1,8 @@
-import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
+import type { ReactNode } from 'react';
 
-import { tokens, DesignTokens } from '../../theme/tokens';
+import { tokens } from '../../theme/tokens';
+import type { DesignTokens } from '../../theme/tokens';
 
 export type VisualTheme = 'default' | 'high_contrast' | 'custom';
 
@@ -119,4 +121,4 @@ export function useTheme(options?: UseThemeOptions): ThemeContextValue {
 }
 
 // Re-export types
-export type { VisualTheme, ThemeContextValue, UseThemeOptions, ThemeProviderProps };
+export type { ThemeContextValue, UseThemeOptions, ThemeProviderProps };

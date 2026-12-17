@@ -510,7 +510,7 @@ pub enum Alarm {
 #[ts(export, export_to = "../../../frontend/src/generated/")]
 pub struct EnergyLadder {
     /// Energy values in joules.
-    pub values: [u16; 14],
+    pub values: [u16; 23],
 }
 
 impl EnergyLadder {
@@ -535,6 +535,15 @@ impl EnergyLadder {
                 sim_core::ENERGY_LADDER[11],
                 sim_core::ENERGY_LADDER[12],
                 sim_core::ENERGY_LADDER[13],
+                sim_core::ENERGY_LADDER[14],
+                sim_core::ENERGY_LADDER[15],
+                sim_core::ENERGY_LADDER[16],
+                sim_core::ENERGY_LADDER[17],
+                sim_core::ENERGY_LADDER[18],
+                sim_core::ENERGY_LADDER[19],
+                sim_core::ENERGY_LADDER[20],
+                sim_core::ENERGY_LADDER[21],
+                sim_core::ENERGY_LADDER[22],
             ],
         }
     }
@@ -1162,9 +1171,9 @@ mod tests {
     #[test]
     fn energy_ladder_standard_values() {
         let ladder = EnergyLadder::standard();
-        assert_eq!(ladder.values.len(), 14);
-        assert_eq!(ladder.values[0], 10);
-        assert_eq!(ladder.values[13], 360);
+        assert_eq!(ladder.values.len(), 23);
+        assert_eq!(ladder.values[0], 1);
+        assert_eq!(ladder.values[22], 360);
     }
 
     #[test]

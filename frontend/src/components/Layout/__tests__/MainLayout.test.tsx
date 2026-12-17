@@ -11,7 +11,7 @@ describe('MainLayout', () => {
       </MainLayout>,
     );
 
-    const mainContainer = container.firstElementChild;
+    const mainContainer = container.firstElementChild as HTMLElement;
     expect(mainContainer).toBeInTheDocument();
 
     // Verify default theme colors match design-tokens
@@ -26,7 +26,7 @@ describe('MainLayout', () => {
       </MainLayout>,
     );
 
-    const mainContainer = container.firstElementChild;
+    const mainContainer = container.firstElementChild as HTMLElement;
     expect(mainContainer).toBeInTheDocument();
 
     // Verify dark theme colors

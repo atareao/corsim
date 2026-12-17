@@ -33,8 +33,8 @@ describe('ThemeProvider', () => {
       wrapper: ThemeProvider,
     });
 
-    // Allow the fallback to settle
-    await new Promise(process.nextTick);
+    // Allow the fallback to settle (macrotask flush; process.nextTick unavailable in jsdom)
+    await new Promise((resolve) => setTimeout(resolve, 0));
 
     expect(result.current.theme).toBe('default');
     expect(result.current.tokens.colors.screenBackground).toBe('#05080d');
