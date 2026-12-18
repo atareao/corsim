@@ -23,7 +23,7 @@ const GROUPS: MenuGroup[] = [
     items: [
       { label: 'Prueba usuario' },
       { label: 'Bloq. pant.' },
-      { label: 'Gestión pacientes', disabled: true },
+      { label: 'Gestión pacientes' },
       { label: 'Volumen' },
       { label: 'Imprimir' },
     ],
@@ -32,7 +32,7 @@ const GROUPS: MenuGroup[] = [
     title: 'ALARMA',
     items: [
       { label: 'Límites' },
-      { label: 'SI', disabled: true },
+      { label: 'SI' },
       { label: 'Arritmia' },
       { label: 'Ajust.' },
     ],
@@ -40,20 +40,20 @@ const GROUPS: MenuGroup[] = [
   {
     title: 'REVISAR',
     items: [
-      { label: 'Tend. tabulares', disabled: true },
-      { label: 'Tend. gráficas', disabled: true },
-      { label: 'Eventos', disabled: true },
-      { label: 'Desig. integra.', disabled: true },
-      { label: 'Estadísticas arrit.', disabled: true },
-      { label: 'ECG 12 deriv.', disabled: true },
+      { label: 'Tend. tabulares', disabled: false },
+      { label: 'Tend. gráficas', disabled: false },
+      { label: 'Eventos', disabled: false },
+      { label: 'Desig. integra.', disabled: false },
+      { label: 'Estadísticas arrit.', disabled: false },
+      { label: 'ECG 12 deriv.', disabled: false },
     ],
   },
   {
     title: 'PANTALLA',
     items: [
-      { label: 'Ajuste de pantalla', disabled: true },
-      { label: 'Brillo', disabled: true },
-      { label: 'Contraste alto', disabled: true },
+      { label: 'Ajuste de pantalla' },
+      { label: 'Brillo' },
+      { label: 'Contraste alto' },
     ],
   },
 ];

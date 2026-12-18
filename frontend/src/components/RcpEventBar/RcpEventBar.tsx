@@ -14,6 +14,8 @@ export interface RcpEventBarProps {
   onMainMenu?: () => void;
   /** Handler opcional para "Volumen" (si se omite, envía LogEvent Volume). */
   onVolume?: () => void;
+  /** Handler opcional para "Resumen de rescate" (abre el panel; si se omite, envía LogEvent). */
+  onRescueSummary?: () => void;
   /** Mostrar botón Volumen (por defecto true, para compatibilidad con DEA). */
   showVolume?: boolean;
 }
@@ -29,7 +31,7 @@ const DEFAULT_EVENTS: ReadonlyArray<RcpEvent> = [
  * Barra de eventos RCP (DEA / Manual).
  * Los botones de fármacos/resumen disparan `LogEvent` vía `useSendCommand`.
  */
-export function RcpEventBar({ onMainMenu, onVolume, events, showVolume = true }: RcpEventBarProps) {
+export function RcpEventBar({ onMainMenu, onVolume, onRescueSummary, events, showVolume = true }: RcpEventBarProps) {
   const { tokens } = useTheme();
   const { colors, layout, radii, spacing, typography } = tokens;
   const sendCommand = useOptionalSendCommand();
@@ -66,16 +68,21 @@ export function RcpEventBar({ onMainMenu, onVolume, events, showVolume = true }:
     <div data-testid="rcp-event-bar" style={{ display: 'flex', flexWrap: 'wrap', gap: spacing.sm }}>
       {items.map((ev) => {
         const isDisabled = ev.disabled === true;
+        const onClick = isDisabled
+          ? undefined
+          : ev.kind === 'RescueSummary' && onRescueSummary
+            ? onRescueSummary
+            : () => handleLogEvent(ev.kind);
         return (
           <button
             key={ev.kind}
             type="button"
             disabled={isDisabled}
             aria-disabled={isDisabled || undefined}
-            onClick={isDisabled ? undefined : () => handleLogEvent(ev.kind)}
+            onClick={onClick}
             style={{
               ...btnStyle,
-              opacity: isDisabled || ev.kind === 'RescueSummary' ? layout.opacitySoft : 1,
+              opacity: isDisabled ? layout.opacityDisabled : ev.kind === 'RescueSummary' ? layout.opacitySoft : 1,
               cursor: isDisabled ? 'default' : 'pointer',
             }}
           >

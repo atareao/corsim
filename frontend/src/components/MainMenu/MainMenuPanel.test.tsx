@@ -47,12 +47,12 @@ describe('MainMenuPanel (menú principal del dispositivo)', () => {
     expect(screen.getByRole('button', { name: 'Contraste alto' })).toBeInTheDocument();
   });
 
-  it('el ítem «SI» aparece deshabilitado como en la foto', () => {
+  it('el ítem «SI» aparece habilitado (pausa de alarmas)', () => {
     render(<MainMenuPanel onClose={vi.fn()} />);
 
     const si = screen.getByRole('button', { name: 'SI' });
-    expect(si).toBeDisabled();
-    expect(si.style.opacity).toBe('0.45');
+    expect(si).not.toBeDisabled();
+    expect(si).not.toHaveAttribute('title', 'No disponible en simulador');
   });
 
   it('los ítems funcionales llaman a onItemSelect(group,item)', () => {
@@ -67,8 +67,13 @@ describe('MainMenuPanel (menú principal del dispositivo)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Límites' }));
     fireEvent.click(screen.getByRole('button', { name: 'Arritmia' }));
     fireEvent.click(screen.getByRole('button', { name: 'Ajust.' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Gestión pacientes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'SI' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ajuste de pantalla' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Brillo' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Contraste alto' }));
 
-    expect(onItemSelect).toHaveBeenCalledTimes(7);
+    expect(onItemSelect).toHaveBeenCalledTimes(12);
     expect(onItemSelect).toHaveBeenCalledWith('COMÚN', 'Prueba usuario');
     expect(onItemSelect).toHaveBeenCalledWith('COMÚN', 'Bloq. pant.');
     expect(onItemSelect).toHaveBeenCalledWith('COMÚN', 'Volumen');
@@ -76,35 +81,32 @@ describe('MainMenuPanel (menú principal del dispositivo)', () => {
     expect(onItemSelect).toHaveBeenCalledWith('ALARMA', 'Límites');
     expect(onItemSelect).toHaveBeenCalledWith('ALARMA', 'Arritmia');
     expect(onItemSelect).toHaveBeenCalledWith('ALARMA', 'Ajust.');
+    expect(onItemSelect).toHaveBeenCalledWith('COMÚN', 'Gestión pacientes');
+    expect(onItemSelect).toHaveBeenCalledWith('ALARMA', 'SI');
+    expect(onItemSelect).toHaveBeenCalledWith('PANTALLA', 'Ajuste de pantalla');
+    expect(onItemSelect).toHaveBeenCalledWith('PANTALLA', 'Brillo');
+    expect(onItemSelect).toHaveBeenCalledWith('PANTALLA', 'Contraste alto');
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it('los ítems deshabilitados no llaman a onItemSelect', () => {
+  it('el ítem «ECG 12 deriv.» no está deshabilitado', () => {
     const onItemSelect = vi.fn();
     render(<MainMenuPanel onClose={vi.fn()} onItemSelect={onItemSelect} />);
 
-    const disabledNames = [
-      'Gestión pacientes',
-      'SI',
-      'Tend. tabulares',
-      'Tend. gráficas',
-      'Eventos',
-      'Desig. integra.',
-      'Estadísticas arrit.',
-      'ECG 12 deriv.',
-      'Ajuste de pantalla',
-      'Brillo',
-      'Contraste alto',
-    ];
+    const btn = screen.getByRole('button', { name: 'ECG 12 deriv.' });
+    expect(btn).not.toBeDisabled();
+    // En simulador el título de "No disponible" ya no aplica al estar habilitado;
+    // si el título estuviera puesto, confirmaríamos que no lo tiene:
+    expect(btn).not.toHaveAttribute('title', 'No disponible en simulador');
+  });
 
-    for (const name of disabledNames) {
-      const btn = screen.getByRole('button', { name });
-      expect(btn).toBeDisabled();
-      expect(btn).toHaveAttribute('title', 'No disponible en simulador');
-      fireEvent.click(btn);
-    }
+  it('el ítem «ECG 12 deriv.» llama a onItemSelect cuando se pulsa', () => {
+    const onItemSelect = vi.fn();
+    render(<MainMenuPanel onClose={vi.fn()} onItemSelect={onItemSelect} />);
 
-    expect(onItemSelect).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'ECG 12 deriv.' }));
+
+    expect(onItemSelect).toHaveBeenCalledWith('REVISAR', 'ECG 12 deriv.');
   });
 
   it('la X llama a onClose', () => {

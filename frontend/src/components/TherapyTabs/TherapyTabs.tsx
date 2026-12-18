@@ -51,6 +51,8 @@ export interface TherapyTabsProps {
   onSetPacerEnabled?: (enabled: boolean) => void;
   onPacerBlockScreen?: () => void;
   onPacerResetAlarm?: () => void;
+  /** Abre el panel de resumen de rescate (RCP). */
+  onRescueSummary?: () => void;
   /** Orientación del chasis: en vertical el panel crece a contenido sin scroll interno. */
   orientation?: Orientation;
 }
@@ -82,6 +84,7 @@ export function TherapyTabs({
   onSetPacerEnabled,
   onPacerBlockScreen,
   onPacerResetAlarm,
+  onRescueSummary,
   orientation = 'landscape',
 }: TherapyTabsProps) {
   const { tokens } = useTheme();
@@ -196,6 +199,7 @@ export function TherapyTabs({
             onSetPacerEnabled={onSetPacerEnabled}
             onPacerBlockScreen={onPacerBlockScreen}
             onPacerResetAlarm={onPacerResetAlarm}
+            onRescueSummary={onRescueSummary}
           />
         )}
       </div>
@@ -227,6 +231,8 @@ function TherapyPanelContent(props: {
   onPacerResetAlarm?: () => void;
   /** Orientación del chasis: en vertical el panel crece a contenido sin scroll interno. */
   orientation?: Orientation;
+  /** Abre el panel de resumen de rescate (solo Manual). */
+  onRescueSummary?: () => void;
 }) {
   const { tokens } = useTheme();
   const { spacing } = tokens;
@@ -254,6 +260,7 @@ function TherapyPanelContent(props: {
         onSetSync={props.onSetManualSync}
         onCharge={props.onManualCharge}
         onShock={props.onManualShock}
+        onRescueSummary={props.onRescueSummary}
       />
     );
   }

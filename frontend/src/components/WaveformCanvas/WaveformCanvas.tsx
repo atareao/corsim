@@ -40,6 +40,8 @@ export const WAVEFORM_WINDOW_SECONDS = 6;
 
 export interface WaveformCanvasProps {
   channel: WaveformChannel;
+  /** Muestra la rejilla del trazado (on/off). */
+  showGrid?: boolean;
   /** Etiqueta corta del trazado en el equipo (`ECG`, `Plet`/`SpO2`, `Resp`). */
   label?: string;
   /** Unidad del numérico asociado (`ppm`, `%`, `rpm`). */
@@ -130,6 +132,7 @@ const defaultCreatePlot: PlotFactory = (el, opts) => {
       opts.height ?? layout.waveformHeight,
       opts.stroke,
       opts.drawHook,
+      opts.showGrid ?? false,
     ),
     opts.data,
     el,
@@ -156,6 +159,7 @@ function TherapyWaveformCanvas({
   label,
   unit,
   placeholder = '--',
+  showGrid = true,
   samples,
   rWaveMarks,
   pacingSpikes,
@@ -247,8 +251,14 @@ function TherapyWaveformCanvas({
       plotRef.current = null;
     }
 
+    // Usa showGrid del prop si tenemos factory custom (TherapyWaveformCanvas path);
+    // defaultCreatePlot ya trae buildUPlotOptions(..., showGrid) por defecto false,
+    // pero si viene createPlot inyectado lo pasamos para coherencia.
+    const plotOptions = createPlot
+      ? { data, drawHook, stroke: color, height: rowHeightFor(channel), showGrid }
+      : { data, drawHook, stroke: color, height: rowHeightFor(channel) };
     try {
-      plotRef.current = factory(host, { data, drawHook, stroke: color, height: rowHeightFor(channel) });
+      plotRef.current = factory(host, plotOptions);
       lastLenRef.current = sampleCount;
     } catch {
       // Fallback: dibujo directo del overlay sobre el <canvas> placeholder.
@@ -497,6 +507,7 @@ function RealWaveformCanvas({
   shrinkable = false,
   resizeObserverFactory,
   frozen = false,
+  showGrid = true,
 }: WaveformCanvasProps) {
   const { tokens } = useTheme();
   const { colors, layout, radii, spacing, typography } = tokens;
@@ -559,6 +570,7 @@ function RealWaveformCanvas({
     // No pasamos width fijo: se usará setSize via ResizeObserver
     height: rowHeight,
     label: resolvedLabel,
+    showGrid,
     uPlotFactory: effectiveUPlotFactory,
   });
 

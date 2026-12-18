@@ -6,11 +6,22 @@ import { AlarmLimitsModal } from '../components/AlarmLimitsModal/AlarmLimitsModa
 import { MainMenuPanel } from '../components/MainMenu/MainMenuPanel';
 import { PrintModal } from '../components/PrintModal/PrintModal';
 import { RescueRecordModal } from '../components/RescueRecord/RescueRecordModal';
+import { RescueSummaryPanel } from '../components/RescueSummaryPanel/RescueSummaryPanel';
 import { RhythmPickerModal } from '../components/RhythmPicker/RhythmPickerModal';
 import { UserTestModal } from '../components/UserTestModal/UserTestModal';
+import { PatientManagementModal } from '../components/PatientManagementModal/PatientManagementModal';
+import { BrightnessModal } from '../components/BrightnessModal/BrightnessModal';
+import { ContrastModal } from '../components/ContrastModal/ContrastModal';
+import { ScreenSetupModal } from '../components/ScreenSetupModal/ScreenSetupModal';
 import { VolumeSlider } from '../components/VolumeSlider/VolumeSlider';
+import { TabularTrendsModal } from '../components/TabularTrendsModal/TabularTrendsModal';
+import { GraphicalTrendsModal } from '../components/GraphicalTrendsModal/GraphicalTrendsModal';
+import { EventsModal } from '../components/EventsModal/EventsModal';
+import { FullDisclosureModal } from '../components/FullDisclosureModal/FullDisclosureModal';
+import { Ecg12LeadModal } from '../components/Ecg12LeadModal/Ecg12LeadModal';
+import { ArrhythmiaStatsModal } from '../components/ArrhythmiaStatsModal/ArrhythmiaStatsModal';
 import { RoomProvider } from '../components/RoomProvider/RoomProvider';
-import type { FetchLike } from '../components/RoomProvider/RoomProvider';
+import type { SummaryFetchLike } from '../hooks/useRescueSummary';
 import type { StatusAlert } from '../components/StatusBar/StatusBar';
 import { useTheme } from '../components/Theme/ThemeProvider';
 import { SignalSource } from '../components/StatusBar/SignalSource';
@@ -22,6 +33,9 @@ import { useRoomState, useSendCommand, useWaves } from '../hooks/useRoom';
 import { useAlarms } from '../hooks/useAlarms';
 import type { AlarmsByChannel } from '../hooks/useAlarms';
 import { useChargeTone } from '../hooks/useChargeTone';
+import { useRescueSummary } from '../hooks/useRescueSummary';
+import { useVitalsBuffer } from '../hooks/useVitalsBuffer';
+import { useRhythmEpisodes } from '../hooks/useRhythmEpisodes';
 import type { CreateSessionFn } from '../hooks/useCreateSession';
 import { createSessionViaFetch, useCreateSession } from '../hooks/useCreateSession';
 import { useOrientation } from '../hooks/useOrientation';
@@ -44,7 +58,7 @@ export interface MonitorPageProps {
   /** Fábrica de `EventSource` inyectable (tests). */
   eventSourceFactory?: EventSourceFactory;
   /** `fetch` inyectable (tests). */
-  fetchFn?: FetchLike;
+  fetchFn?: SummaryFetchLike;
   /** Creación de sesión inyectable (tests); por defecto `POST /api/sessions`. */
   createSessionFn?: CreateSessionFn;
   /** Factoría uPlot inyectable (tests); por defecto el uPlot real. */
@@ -100,7 +114,7 @@ export function MonitorPage({ sessionId, eventSourceFactory, fetchFn, createSess
       eventSourceFactory={eventSourceFactory}
       fetchFn={fetchFn}
     >
-      <MonitorScreen sessionId={effectiveSessionId} uPlotFactory={uPlotFactory} />
+      <MonitorScreen sessionId={effectiveSessionId} uPlotFactory={uPlotFactory} fetchFn={fetchFn} />
     </RoomProvider>
   );
 }
@@ -123,7 +137,7 @@ function serverModeFromUi(mode: UiTherapyMode): ServerTherapyMode {
  * chargeState de la sala, aplica feedback optimista transitorio de energía
  * (el estado del servidor manda al llegar) y despacha comandos.
  */
-function MonitorScreen({ sessionId, uPlotFactory }: { sessionId: string; uPlotFactory?: UPlotFactory }) {
+function MonitorScreen({ sessionId, uPlotFactory, fetchFn }: { sessionId: string; uPlotFactory?: UPlotFactory; fetchFn?: SummaryFetchLike }) {
   const { tokens } = useTheme();
   const { colors, radii, responsive, spacing, typography } = tokens;
   const { state, alarms: serverAlarms, alarmLimits } = useRoomState();
@@ -183,6 +197,51 @@ function MonitorScreen({ sessionId, uPlotFactory }: { sessionId: string; uPlotFa
   const [showRhythm, setShowRhythm] = useState(false);
   const [screenBlocked, setScreenBlocked] = useState(false);
   const [volumeLevel, setVolumeLevel] = useState(60);
+  // Nuevos estados para los ítems del menú principal habilitados en lote actual
+  const [showPatientMgmt, setShowPatientMgmt] = useState(false);
+  const [showBrightness, setShowBrightness] = useState(false);
+  const [showContrast, setShowContrast] = useState(false);
+  const [showScreenSetup, setShowScreenSetup] = useState(false);
+  const [screenSetup, setScreenSetup] = useState<{ grid: boolean; scaleMmPerMv: 5 | 10 | 20; sweepMmPerSec: 25 | 50 }>({
+    grid: true,
+    scaleMmPerMv: 10,
+    sweepMmPerSec: 25,
+  });
+  const [showRescueSummary, setShowRescueSummary] = useState(false);
+  // LOTE 2: 5 nuevos modales del menú principal REVISAR
+  const [showTabularTrends, setShowTabularTrends] = useState(false);
+  const [showGraphicalTrends, setShowGraphicalTrends] = useState(false);
+  const [showEvents, setShowEvents] = useState(false);
+  const [showFullDisclosure, setShowFullDisclosure] = useState(false);
+  const [showArrhythmiaStats, setShowArrhythmiaStats] = useState(false);
+  // LOTE 3: ECG 12 deriv. del menú principal REVISAR
+  const [showEcg12Lead, setShowEcg12Lead] = useState(false);
+  // Estado local para ventana de tendencias (default 15 min)
+  const [windowMs, setWindowMs] = useState(15 * 60 * 1000);
+  // Carga lazy: solo se pide el resumen cuando el panel se abre (fiel al equipo real).
+  const rescueSummary = useRescueSummary(
+    (showRescueSummary || showEvents || showFullDisclosure) ? sessionId : null,
+    fetchFn,
+  );
+
+  // Vitals buffer para tendencias tabulares y gráficas
+  const vitalsBuffer = useVitalsBuffer({
+    state,
+    sessionStartMs: 0, // Se inicializará adecuadamente en producción; 0 para simplicidad en simulador
+    sessionId,
+  });
+
+  // Episodios de ritmo para eventos y estadísticas
+  const { episodes: rhythmEpisodes } = useRhythmEpisodes({
+    rhythm: state?.rhythm ?? null,
+    sessionId,
+  });
+  const [alarmsPaused, setAlarmsPaused] = useState(false);
+  const [brightnessValue, setBrightnessValue] = useState(100);
+  const [brightnessAuto, setBrightnessAuto] = useState(false);
+  const [highContrast, setHighContrast] = useState(false);
+  // LOTE 3: fuente de ECG en vivo para la ventana 12 deriv.
+  const waves = useWaves();
 
   // Audio: tono de carga mientras el estado sea Charging; parar al salir.
   useEffect(() => {
@@ -242,6 +301,7 @@ function MonitorScreen({ sessionId, uPlotFactory }: { sessionId: string; uPlotFa
 
   const silenceAlarm = useCallback(() => {
     setDismissedAlertKey(serverAlertKey);
+    setAlarmsPaused(false);
   }, [serverAlertKey]);
   const toggleFrozen = useCallback(() => {
     void sendCommand({ type: 'setFrozen', frozen: !frozen }).catch(() => undefined);
@@ -249,6 +309,10 @@ function MonitorScreen({ sessionId, uPlotFactory }: { sessionId: string; uPlotFa
 
   const openPrintModal = useCallback(() => {
     setShowPrint(true);
+  }, []);
+
+  const handleRescueSummary = useCallback(() => {
+    setShowRescueSummary(true);
   }, []);
 
   const handleMainMenuItem = useCallback((group: string, item: string) => {
@@ -276,8 +340,59 @@ function MonitorScreen({ sessionId, uPlotFactory }: { sessionId: string; uPlotFa
     }
     if (item === 'Imprimir') {
       setShowPrint(true);
+      return;
     }
-  }, []);
+    // ÍTEMS NUEVOS - habilitados en lote actual
+    if (item === 'Gestión pacientes') {
+      setShowPatientMgmt(true);
+      return;
+    }
+    if (item === 'SI') {
+      setAlarmsPaused((prev) => !prev);
+      return;
+    }
+    if (item === 'Brillo') {
+      setShowBrightness(true);
+      return;
+    }
+    if (item === 'Contraste alto') {
+      setShowContrast(true);
+      return;
+    }
+    if (item === 'Ajuste de pantalla') {
+      setShowScreenSetup(true);
+      return;
+    }
+    // LOTE 2: nuevos ítems de menú que abren modales
+    if (item === 'Tend. tabulares') {
+      setShowTabularTrends(true);
+      return;
+    }
+    if (item === 'Tend. gráficas') {
+      setShowGraphicalTrends(true);
+      return;
+    }
+    if (item === 'Eventos') {
+      setShowEvents(true);
+      return;
+    }
+    if (item === 'Desig. integra.') {
+      setShowFullDisclosure(true);
+      return;
+    }
+    if (item === 'Estadísticas arrit.') {
+      setShowArrhythmiaStats(true);
+      return;
+    }
+    if (item === 'ECG 12 deriv.') {
+      setShowEcg12Lead(true);
+      return;
+    }
+    if (item === 'Resumen de rescate') {
+      handleRescueSummary();
+      return;
+    }
+  }, [handleRescueSummary]);
 
   const handleAlarmLimitsConfirm = useCallback((limits: AlarmLimits) => {
     void sendCommand({ type: 'setAlarmLimits', limits }).catch(() => undefined);
@@ -384,12 +499,22 @@ function MonitorScreen({ sessionId, uPlotFactory }: { sessionId: string; uPlotFa
   const spo2AlarmLimitsLabel = alarmLimitsLabel(alarmView.limits, 'spo2');
   const respAlarmLimitsLabel = alarmLimitsLabel(alarmView.limits, 'resp');
 
+  const effectiveAlert = alarmsPaused ? { message: 'Alarmas pausadas', critical: false } : alert;
+  // Brillo: el slider es 0–100%; CSS filter:brightness() espera ratio (1 = normal), no porcentaje.
+  // Mapeamos 0–100 -> 0.20–1.00 para evitar pantalla negra total; 100% = brillo normal (1.0).
+  const brightnessRatio = (0.2 + (Math.max(0, Math.min(100, brightnessValue)) / 100) * 0.8).toFixed(2);
+  const screenFilter = [
+    brightnessAuto ? '' : `brightness(${brightnessRatio})`,
+    // Contraste alto: ratio (no %) — realce legible sin saturar.
+    highContrast ? 'contrast(1.35) saturate(0.8)' : '',
+  ].filter(Boolean).join(' ') || undefined;
+
   return (
     <Chassis
       instructorHref={`/instructor?session=${encodeURIComponent(sessionId)}`}
       instructorSessionId={sessionId}
       accessory={accessory}
-      alert={alert}
+      alert={effectiveAlert}
       energyJoules={energyJoules}
       onSetEnergy={handleSetEnergy}
       chargeState={chargeState}
@@ -409,7 +534,18 @@ function MonitorScreen({ sessionId, uPlotFactory }: { sessionId: string; uPlotFa
         showUserTest ||
         showVolume ||
         showRhythm ||
-        screenBlocked ? (
+        showRescueSummary ||
+        screenBlocked ||
+        showPatientMgmt ||
+        showBrightness ||
+        showContrast ||
+        showScreenSetup ||
+        showTabularTrends ||
+        showGraphicalTrends ||
+        showEvents ||
+        showFullDisclosure ||
+        showArrhythmiaStats ||
+        showEcg12Lead ? (
           <>
             {mainMenuOpen && (
               <MainMenuPanel
@@ -439,6 +575,125 @@ function MonitorScreen({ sessionId, uPlotFactory }: { sessionId: string; uPlotFa
                 onSelect={handleRhythmSelect}
                 onClose={() => setShowRhythm(false)}
               />
+            )}
+            {showPatientMgmt && (
+              <PatientManagementModal
+                currentProfile={(state?.patientProfile ?? 'Adult') as 'Adult' | 'Pediatric' | 'Neonate'}
+                onClose={() => setShowPatientMgmt(false)}
+                onSelect={() => {/* profile handled via sendCommand in modal */}}
+              />
+            )}
+            {showBrightness && (
+              <BrightnessModal
+                currentValue={brightnessValue}
+                currentAuto={brightnessAuto}
+                onClose={() => setShowBrightness(false)}
+                onChange={(opts) => {
+                  if (opts.value !== undefined) setBrightnessValue(opts.value);
+                  if (opts.auto !== undefined) setBrightnessAuto(opts.auto);
+                }}
+              />
+            )}
+            {showContrast && (
+              <ContrastModal
+                currentHighContrast={highContrast}
+                onClose={() => setShowContrast(false)}
+                onChange={(hc) => setHighContrast(hc)}
+              />
+            )}
+            {showScreenSetup && (
+              <ScreenSetupModal
+                currentGrid={screenSetup.grid}
+                currentScale={screenSetup.scaleMmPerMv}
+                currentSweep={screenSetup.sweepMmPerSec}
+                onClose={() => setShowScreenSetup(false)}
+                onChange={setScreenSetup}
+              />
+            )}
+            {showTabularTrends && (
+              <TabularTrendsModal
+                samples={vitalsBuffer.samples}
+                windowMs={windowMs}
+                onClose={() => setShowTabularTrends(false)}
+                onWindowChange={setWindowMs}
+              />
+            )}
+            {showGraphicalTrends && (
+              <GraphicalTrendsModal
+                samples={vitalsBuffer.samples}
+                windowMs={windowMs}
+                onClose={() => setShowGraphicalTrends(false)}
+                onWindowChange={setWindowMs}
+                uPlotFactory={uPlotFactory}
+              />
+            )}
+            {showEvents && rescueSummary.summary && (
+              <EventsModal
+                summary={rescueSummary.summary}
+                rhythmEpisodes={rhythmEpisodes}
+                onClose={() => setShowEvents(false)}
+              />
+            )}
+            {showFullDisclosure && rescueSummary.summary && (
+              <FullDisclosureModal
+                summary={rescueSummary.summary}
+                rhythmEpisodes={rhythmEpisodes}
+                onClose={() => setShowFullDisclosure(false)}
+              />
+            )}
+            {showArrhythmiaStats && (
+              <ArrhythmiaStatsModal
+                episodes={rhythmEpisodes}
+                onClose={() => setShowArrhythmiaStats(false)}
+              />
+            )}
+            {showEcg12Lead && (
+              <Ecg12LeadModal
+                ecg={waves.ecg}
+                sampleRateHz={waves.sampleRateHz}
+                onClose={() => setShowEcg12Lead(false)}
+                uPlotFactory={uPlotFactory}
+              />
+            )}
+            {showRescueSummary && (
+              <div
+                role="dialog"
+                aria-label="Resumen de rescate"
+                data-testid="rescue-summary-overlay"
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  backgroundColor: 'rgba(0,0,0,0.7)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  zIndex: 1000,
+                }}
+              >
+                <button
+                  type="button"
+                  data-testid="rescue-summary-close"
+                  style={{
+                    position: 'absolute',
+                    top: spacing.xs,
+                    right: spacing.xs,
+                    padding: `${spacing.xs}px ${spacing.sm}px`,
+                    borderRadius: tokens.radii.sm,
+                    border: `1px solid ${colors.controlBorder}`,
+                    backgroundColor: colors.buttonFace,
+                    color: colors.buttonText,
+                    cursor: 'pointer',
+                  }}
+                  onClick={() => setShowRescueSummary(false)}
+                >
+                  ✕
+                </button>
+                <RescueSummaryPanel
+                  summary={rescueSummary.summary}
+                  loading={rescueSummary.loading}
+                  error={rescueSummary.error}
+                />
+              </div>
             )}
             {screenBlocked && (
               <div
@@ -480,6 +735,7 @@ function MonitorScreen({ sessionId, uPlotFactory }: { sessionId: string; uPlotFa
         ) : undefined
       }
     >
+      <div data-testid="touchscreen-content" style={{ display: 'flex', flexDirection: 'column', flex: '1 1 0', minHeight: 0, overflow: 'hidden', filter: screenFilter }}>
       <ConnectionIndicator />
       <div
         data-testid="waveforms-area"
@@ -531,6 +787,7 @@ function MonitorScreen({ sessionId, uPlotFactory }: { sessionId: string; uPlotFa
           signalSource={signalSource}
           frozen={frozen}
           shrinkable
+          showGrid={screenSetup.grid}
         />
         <WaveformCanvas
           channel="pleth"
@@ -548,6 +805,7 @@ function MonitorScreen({ sessionId, uPlotFactory }: { sessionId: string; uPlotFa
           rhythm={rhythm}
           frozen={frozen}
           shrinkable
+          showGrid={screenSetup.grid}
         />
         <WaveformCanvas
           channel="resp"
@@ -565,6 +823,7 @@ function MonitorScreen({ sessionId, uPlotFactory }: { sessionId: string; uPlotFa
           rhythm={rhythm}
           frozen={frozen}
           shrinkable
+          showGrid={screenSetup.grid}
         />
       </div>
       <TherapyArea
@@ -576,6 +835,7 @@ function MonitorScreen({ sessionId, uPlotFactory }: { sessionId: string; uPlotFa
         onPrint={openPrintModal}
         onMainMenu={() => { setRescueRecordOpen(false); setMainMenuOpen(true); }}
         onRescueRecord={() => { setMainMenuOpen(false); setRescueRecordOpen(true); }}
+        onRescueSummary={handleRescueSummary}
         mode={uiMode}
         onModeChange={handleModeChange}
         deaState={therapy.deaState}
@@ -596,6 +856,7 @@ function MonitorScreen({ sessionId, uPlotFactory }: { sessionId: string; uPlotFa
         onSetPacerOutput={(o) => { void sendTherapyCommand.setPacerOutput(o).catch(() => undefined); }}
         onSetPacerEnabled={(e) => { void sendTherapyCommand.setPacerEnabled(e).catch(() => undefined); }}
       />
+      </div>
     </Chassis>
   );
 }
@@ -614,6 +875,7 @@ function EcgWaveRow(props: {
   signalSource: string;
   frozen?: boolean;
   shrinkable?: boolean;
+  showGrid?: boolean;
 }) {
   // Suscripción aislada: solo esta fila se re-renderiza a la frecuencia de ondas.
   const waves = useWaves();
@@ -641,6 +903,7 @@ function EcgWaveRow(props: {
       signalSource={props.signalSource}
       frozen={props.frozen}
       shrinkable={props.shrinkable}
+      showGrid={props.showGrid}
     />
   );
 }

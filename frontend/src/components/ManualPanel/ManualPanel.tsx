@@ -21,6 +21,8 @@ export interface ManualPanelProps {
   onCharge?: () => void;
   /** Callback al pulsar Shock. */
   onShock?: () => void;
+  /** Callback al pulsar «Resumen de rescate» (abre panel de resumen). */
+  onRescueSummary?: () => void;
 }
 
 function formatTime(totalSeconds: number): string {
@@ -40,6 +42,7 @@ export function ManualPanel({
   onSetSync,
   onCharge,
   onShock,
+  onRescueSummary,
 }: ManualPanelProps) {
   const { tokens } = useTheme();
   const { colors, layout, radii, spacing, typography } = tokens;
@@ -250,10 +253,11 @@ export function ManualPanel({
           { label: 'Adrenalina 1 mg', kind: 'Adrenaline' },
           { label: 'Amiodarona 300 mg', kind: 'Amiodarone' },
           { label: 'Atropina', kind: 'Atropine' },
-          { label: 'Intubación traqueal', kind: 'Intubation', disabled: true },
-          { label: 'Resumen de rescate', kind: 'RescueSummary', disabled: true },
+          { label: 'Intubación traqueal', kind: 'Intubation' },
+          { label: 'Resumen de rescate', kind: 'RescueSummary' },
         ]}
         showVolume={false}
+        onRescueSummary={onRescueSummary}
       />
     </div>
   );
