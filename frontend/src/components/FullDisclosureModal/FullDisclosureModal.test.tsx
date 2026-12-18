@@ -126,12 +126,13 @@ describe('FullDisclosureModal (§18.8)', () => {
 
     // Debe mostrar todos los eventos, incluidos los que podrían filtrarse en Eventos
     expect(screen.getByText('Encendido')).toBeInTheDocument();
-    expect(screen.getByText('Adrenalina')).toBeInTheDocument();
+    // Etiquetas canónicas (T2): mapeo delegado a deriveRescueEvents
+    expect(screen.getByText('Adrenalina 1 mg')).toBeInTheDocument();
     expect(screen.getByText('200 J Manual')).toBeInTheDocument();
-    expect(screen.getByText('Amiodarona')).toBeInTheDocument();
+    expect(screen.getByText('Amiodarona 300 mg')).toBeInTheDocument();
     expect(screen.getByText('360 J AED')).toBeInTheDocument();
-    expect(screen.getByText('Intubación: Tubo 7.5')).toBeInTheDocument(); // Intubacion con payload
-    expect(screen.getByText('Atropina')).toBeInTheDocument();
+    expect(screen.getByText('Intubación traqueal')).toBeInTheDocument(); // Intubacion (legacy) -> etiqueta canónica
+    expect(screen.getByText('Atropina 1 mg')).toBeInTheDocument();
     expect(screen.getByText('UnknownEvent')).toBeInTheDocument(); // Evento desconocido
   });
 

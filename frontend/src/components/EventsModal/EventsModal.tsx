@@ -4,6 +4,8 @@ import { useTheme } from '../Theme/ThemeProvider';
 import type { RescueSummary } from '../../utils/summaryExport';
 import type { RhythmEpisode } from '../../hooks/useRhythmEpisodes';
 import type { Rhythm } from '../../generated/Rhythm';
+import { deriveRescueEvents } from '../../hooks/deriveRescueEvents';
+import { formatEventTime } from '../../utils/formatTime';
 
 export interface EventsModalProps {
   summary: RescueSummary;
@@ -31,18 +33,6 @@ function rhythmToLabel(rhythm: Rhythm): string {
   return labels[rhythm] ?? `Ritmo: ${rhythm}`;
 }
 
-/** Formatea timestamp ISO a HH:MM:SS en hora local. */
-function formatTime(iso: string): string {
-  const date = new Date(iso);
-  return date.toLocaleTimeString('es-ES', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
-}
-
-/** Formatea timestamp epoch (ms) a HH:MM:SS en hora local. */
-function formatTimeMs(ms: number): string {
-  const date = new Date(ms);
-  return date.toLocaleTimeString('es-ES', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
-}
-
 /** Evento unificado para la lista fusionada. */
 interface UnifiedEvent {
   t: number;           // epoch ms para ordenación
@@ -52,111 +42,34 @@ interface UnifiedEvent {
   isRhythm: boolean;   // distingue visualmente
 }
 
-/** Deriva eventos unificados del summary (reutiliza lógica de deriveRescueEvents pero devuelve UnifiedEvent). */
-function deriveUnifiedEventsFromSummary(summary: RescueSummary): UnifiedEvent[] {
-  if (!summary?.events || summary.events.length === 0) {
-    return [];
+/** Convierte los eventos del summary (vía deriveRescueEvents) a eventos unificados. */
+function summaryToUnifiedEvents(summary: RescueSummary): UnifiedEvent[] {
+  const events = deriveRescueEvents(summary).map((event) => ({
+    t: new Date(event.t).getTime(),
+    tDisplay: formatEventTime(event.t),
+    kind: event.kind,
+    label: event.label,
+    isRhythm: false,
+  }));
+  // deriveRescueEvents devuelve [] cuando no hay events aunque exista ended_at;
+  // preservar comportamiento previo: mostrar "Rescate finalizado" si ended_at está presente.
+  if (summary.ended_at && !events.some((event) => event.kind === 'rescue-end')) {
+    events.push({
+      t: new Date(summary.ended_at).getTime(),
+      tDisplay: formatEventTime(summary.ended_at),
+      kind: 'rescue-end',
+      label: 'Rescate finalizado',
+      isRhythm: false,
+    });
   }
-
-  return summary.events
-    .map((event) => {
-      const t = new Date(event.at).getTime();
-      const kind = event.kind;
-      const payload = event.payload ?? null;
-
-      let label: string;
-      let canonicalKind: string;
-
-      // PowerOn
-      if (kind === 'PowerOn') {
-        label = 'Encendido';
-        canonicalKind = 'power-on';
-        return { t, tDisplay: formatTime(event.at), kind: canonicalKind, label, isRhythm: false };
-      }
-
-      // Fármacos
-      if (kind === 'Adrenaline' || kind === 'Amiodarona' || kind === 'Atropina') {
-        const drugLabels: Record<string, string> = {
-          Adrenaline: 'Adrenalina',
-          Amiodarona: 'Amiodarona',
-          Atropina: 'Atropina',
-        };
-        const drugLabel = drugLabels[kind] ?? kind;
-        if (payload === null || payload === undefined || (typeof payload === 'object' && Object.keys(payload).length === 0)) {
-          label = drugLabel;
-        } else if (typeof payload === 'object') {
-          const record = payload as Record<string, unknown>;
-          const filtered = Object.fromEntries(
-            Object.entries(record).filter(([k]) => k !== 'julios' && k !== 'modo')
-          );
-          if (Object.keys(filtered).length === 0) {
-            label = drugLabel;
-          } else {
-            label = `${drugLabel} ${JSON.stringify(filtered)}`;
-          }
-        } else {
-          label = String(payload);
-        }
-        canonicalKind = 'drug';
-        return { t, tDisplay: formatTime(event.at), kind: canonicalKind, label, isRhythm: false };
-      }
-
-      // Intubación
-      if (kind === 'Intubacion') {
-        if (payload === null || payload === undefined) {
-          label = 'Intubación';
-        } else if (typeof payload === 'string') {
-          label = `Intubación: ${payload}`;
-        } else {
-          label = `Intubación: ${JSON.stringify(payload)}`;
-        }
-        canonicalKind = 'intubation';
-        return { t, tDisplay: formatTime(event.at), kind: canonicalKind, label, isRhythm: false };
-      }
-
-      // Shock
-      if (kind === 'Shock') {
-        if (typeof payload === 'object' && payload !== null) {
-          const record = payload as Record<string, unknown>;
-          const julios = 'julios' in record ? `${String(record.julios)} J` : '';
-          const modo = 'modo' in record ? String(record.modo) : '';
-          label = [julios, modo].filter(Boolean).join(' ');
-          if (!label) label = 'Descarga';
-        } else if (typeof payload === 'string') {
-          label = payload;
-        } else {
-          label = 'Descarga';
-        }
-        canonicalKind = 'shock';
-        return { t, tDisplay: formatTime(event.at), kind: canonicalKind, label, isRhythm: false };
-      }
-
-      // Evento de fin de rescate (se añade aparte si hay ended_at)
-      if (kind === 'RescueEnd' || kind === 'rescue-end') {
-        label = 'Rescate finalizado';
-        canonicalKind = 'rescue-end';
-        return { t, tDisplay: formatTime(event.at), kind: canonicalKind, label, isRhythm: false };
-      }
-
-      // Eventos desconocidos
-      if (payload === null || payload === undefined) {
-        label = kind;
-      } else if (typeof payload === 'object') {
-        label = JSON.stringify(payload);
-      } else {
-        label = String(payload);
-      }
-      canonicalKind = kind;
-      return { t, tDisplay: formatTime(event.at), kind: canonicalKind, label, isRhythm: false };
-    })
-    .filter((e): e is UnifiedEvent => !!e.t && !!e.label);
+  return events;
 }
 
 /** Convierte episodios de ritmo a eventos unificados. */
 function rhythmEpisodesToUnifiedEvents(episodes: RhythmEpisode[]): UnifiedEvent[] {
   return episodes.map((ep) => ({
     t: ep.start,
-    tDisplay: formatTimeMs(ep.start),
+    tDisplay: formatEventTime(new Date(ep.start).toISOString()),
     kind: 'rhythm',
     label: rhythmToLabel(ep.rhythm),
     isRhythm: true,
@@ -174,29 +87,15 @@ export function EventsModal(
   const { colors, spacing, typography, radii } = tokens;
 
   // Fusionar eventos del summary + episodios de ritmo
-  const summaryEvents = useMemo(() => deriveUnifiedEventsFromSummary(summary), [summary]);
+  const summaryEvents = useMemo(() => summaryToUnifiedEvents(summary), [summary]);
   const rhythmEvents = useMemo(() => rhythmEpisodesToUnifiedEvents(rhythmEpisodes), [rhythmEpisodes]);
 
-  // Añadir evento de fin de rescate si ended_at está presente
-  const rescueEndEvent = useMemo(() => {
-    if (summary.ended_at) {
-      const t = new Date(summary.ended_at).getTime();
-      return [{
-        t,
-        tDisplay: formatTime(summary.ended_at),
-        kind: 'rescue-end',
-        label: 'Rescate finalizado',
-        isRhythm: false,
-      } as UnifiedEvent];
-    }
-    return [];
-  }, [summary.ended_at]);
-
   // Fusionar y ordenar descendente (más reciente primero)
+  // (deriveRescueEvents ya incluye el evento de fin de rescate cuando ended_at está presente)
   const allEvents = useMemo(() => {
-    const merged = [...summaryEvents, ...rhythmEvents, ...rescueEndEvent];
+    const merged = [...summaryEvents, ...rhythmEvents];
     return merged.sort((a, b) => b.t - a.t);
-  }, [summaryEvents, rhythmEvents, rescueEndEvent]);
+  }, [summaryEvents, rhythmEvents]);
 
   const handleClose = () => onClose();
 
@@ -269,7 +168,7 @@ export function EventsModal(
                     {event.tDisplay}
                   </td>
                   <td style={{ padding: `${spacing.xs}px ${spacing.sm}px`, fontWeight: typography.fontWeight.medium, color: event.isRhythm ? colors.ecg : colors.textPrimary }}>
-                    {event.kind === 'rhythm' ? 'Ritmo' : event.kind === 'power-on' ? 'Sistema' : event.kind === 'drug' ? 'Fármaco' : event.kind === 'intubation' ? 'Vía aérea' : event.kind === 'shock' ? 'Descarga' : event.kind === 'rescue-end' ? 'Fin' : event.kind}
+                    {event.kind === 'rhythm' ? 'Ritmo' : event.kind === 'power-on' ? 'Sistema' : event.kind === 'drug' ? 'Fármaco' : event.kind === 'intubation' ? 'Vía aérea' : event.kind === 'shock' ? 'Descarga' : event.kind === 'rescue-end' ? 'Fin' : event.kind === 'treatment' ? 'Tratamiento' : event.kind === 'vitals-snapshot' ? 'Constantes' : event.kind}
                   </td>
                   <td style={{ padding: `${spacing.xs}px ${spacing.sm}px` }}>
                     {event.label}
