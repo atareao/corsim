@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -653,6 +653,88 @@ describe('MonitorPage landscape (P0 visual-fidelity): panel de terapia visible',
     fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
     await waitFor(() => {
       expect(screen.queryByTestId('rescue-record-modal')).not.toBeInTheDocument();
+    });
+  });
+});
+
+describe('MonitorPage Registro Rescate (conexión)', () => {
+  afterEach(() => {
+    cleanup();
+    resetFakeEventSources();
+    _resetChargeToneState();
+    vi.restoreAllMocks();
+  });
+
+  it('conecta Registro Rescate: fármaco, constantes vitales e imprimir', async () => {
+    const { factory } = makeMockUPlotFactory();
+    const summary = {
+      session_id: 's1',
+      patient_profile: 'Adulto',
+      started_at: '2026-12-12T10:00:00Z',
+      ended_at: null,
+      events: [],
+    };
+    const fetchFn = vi.fn(async (input: string) => {
+      if (input.includes('/summary')) {
+        return { ok: true, status: 200, json: async () => summary };
+      }
+      return { ok: true, status: 200, json: async () => ({}) };
+    });
+
+    render(
+      <MonitorPage
+        sessionId="s1"
+        eventSourceFactory={fakeEventSourceFactory}
+        fetchFn={fetchFn}
+        uPlotFactory={factory}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Encender/Apagar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Registro Rescate' }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('rescue-record-modal')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Adrenalina 1 mg' }));
+    await waitFor(() => {
+      const commandCalls = (fetchFn as unknown as ReturnType<typeof vi.fn>).mock.calls.filter((c) =>
+        String(c[0]).includes('/command'),
+      );
+      expect(
+        commandCalls.some((c) => {
+          const body = JSON.parse((c[1] as RequestInit).body as string);
+          return body.command?.type === 'logEvent' && body.command?.kind === 'Adrenaline';
+        }),
+      ).toBe(true);
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Registro de constantes vitales' }));
+    await waitFor(() => {
+      const commandCalls = (fetchFn as unknown as ReturnType<typeof vi.fn>).mock.calls.filter((c) =>
+        String(c[0]).includes('/command'),
+      );
+      expect(
+        commandCalls.some((c) => {
+          const body = JSON.parse((c[1] as RequestInit).body as string);
+          const cmd = body.command;
+          return (
+            cmd?.type === 'logEvent' &&
+            cmd?.kind === 'VitalsSnapshot' &&
+            cmd?.payload &&
+            'fc' in cmd.payload &&
+            'spo2' in cmd.payload &&
+            'fr' in cmd.payload
+          );
+        }),
+      ).toBe(true);
+    });
+
+    const modal = screen.getByTestId('rescue-record-modal');
+    fireEvent.click(within(modal).getByRole('button', { name: 'Imprimir' }));
+    await waitFor(() => {
+      expect(screen.getByTestId('print-modal')).toBeInTheDocument();
     });
   });
 });

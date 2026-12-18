@@ -190,11 +190,20 @@ describe('RescueRecordModal (registro de rescate del dispositivo)', () => {
     });
   });
 
-  it('«Guardar» llama a onClose', () => {
+  it('«Guardar» refresca el historial y llama a onClose', async () => {
     const onClose = vi.fn();
-    render(<RescueRecordModal onClose={onClose} />);
+    const fetchFn = makeFetch(sampleSummary);
+    render(<RescueRecordModal onClose={onClose} sessionId="sess-1" fetchFn={fetchFn} />);
+
+    await waitFor(() => {
+      expect(fetchFn).toHaveBeenCalledTimes(1);
+    });
 
     fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+
+    await waitFor(() => {
+      expect(fetchFn).toHaveBeenCalledTimes(2);
+    });
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
