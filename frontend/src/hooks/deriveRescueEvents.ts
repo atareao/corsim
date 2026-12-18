@@ -27,29 +27,32 @@ export function deriveRescueEvents(summary: RescueSummary): { t: string; kind: s
 
       // PowerOn: sin payload necesario
       if (kind === 'PowerOn') {
-        label = 'PowerOn';
+        label = 'Encendido';
         return { t, kind: 'power-on', label };
       }
 
-      // Drug / fármaco: payload vacío o objeto simple
+      // Drug / fármaco: payload vacío o objeto simple (sin julios/modo)
       if (kind === 'Adrenaline' || kind === 'Amiodarona' || kind === 'Atropina') {
-        // Mapear nombres a español para etiquetas sin payload
+        // Mapear nombres a español para etiquetas
         const drugLabels: Record<string, string> = {
           Adrenaline: 'Adrenalina',
           Amiodarona: 'Amiodarona',
           Atropina: 'Atropina',
         };
+        const drugLabel = drugLabels[kind] ?? kind;
         if (payload === null || payload === undefined || Object.keys(payload).length === 0) {
-          label = drugLabels[kind] ?? kind;
+          label = drugLabel;
         } else if (typeof payload === 'object') {
+          // Filtrar julios/modo del payload para fármacos
           const record = payload as Record<string, unknown>;
-          if ('julios' in record || 'modo' in record) {
-            const julios = 'julios' in record ? `${String(record.julios)} J` : '';
-            const modo = 'modo' in record ? String(record.modo) : '';
-            label = [julios, modo].filter(Boolean).join(' ');
-            if (!label) label = kind;
+          const filtered = Object.fromEntries(
+            Object.entries(record).filter(([k]) => k !== 'julios' && k !== 'modo')
+          );
+          if (Object.keys(filtered).length === 0) {
+            label = drugLabel;
           } else {
-            label = JSON.stringify(payload);
+            // Incluir nombre del fármaco + payload filtrado
+            label = `${drugLabel} ${JSON.stringify(filtered)}`;
           }
         } else {
           label = String(payload);
@@ -85,8 +88,14 @@ export function deriveRescueEvents(summary: RescueSummary): { t: string; kind: s
         return { t, kind: 'shock', label };
       }
 
-      // Eventos desconocidos: mantener tal como vienen
-      label = kind;
+      // Eventos desconocidos: usar payload si hay, si no el kind
+      if (payload === null || payload === undefined) {
+        label = kind;
+      } else if (typeof payload === 'object') {
+        label = JSON.stringify(payload);
+      } else {
+        label = String(payload);
+      }
       return { t, kind, label };
     })
     // Filtrar eventos que no pudieran mapearse (defensa)

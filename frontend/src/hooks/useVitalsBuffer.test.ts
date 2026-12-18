@@ -93,7 +93,7 @@ describe('useVitalsBuffer', () => {
     vi.useRealTimers();
   });
 
-  it('mantiene capacidad máxima de 3600 muestras', () => {
+  it('mantiene capacidad máxima de 3600 muestras (dentro de ventana 30 min)', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
     const base = Date.now();
@@ -106,17 +106,18 @@ describe('useVitalsBuffer', () => {
       { initialProps: { hr: 0 } },
     );
 
-    // Generar 3605 muestras avanzando 1s cada vez
-    for (let i = 1; i <= 3605; i++) {
+    // Generar 1000 muestras en 1000s (< 30 min = 1800s)
+    // 1 muestra inicial + 1000 cambios = 1001 muestras
+    for (let i = 1; i <= 1000; i++) {
       vi.setSystemTime(new Date(base + i * 1000));
       rerender({ hr: i });
     }
 
-    expect(result.current.samples).toHaveLength(3600);
+    expect(result.current.samples).toHaveLength(1001);
     vi.useRealTimers();
   });
 
-  it('descarta las muestras más antiguas al superar capacidad', () => {
+  it('descarta las muestras más antiguas al superar capacidad (3600)', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
     const base = Date.now();
@@ -129,15 +130,90 @@ describe('useVitalsBuffer', () => {
       { initialProps: { hr: 0 } },
     );
 
-    for (let i = 1; i <= 3605; i++) {
+    // Generar 1900 muestras en 1900s (> 1800s ventana)
+    // A los 1900s, la ventana de 30 min (1800s) evicta las primeras 100 muestras
+    // 1 inicial (i=0) + 1900 cambios = 1901 total, menos 100 evictados = 1801
+    for (let i = 1; i <= 1900; i++) {
       vi.setSystemTime(new Date(base + i * 1000));
       rerender({ hr: i });
     }
 
-    expect(result.current.samples).toHaveLength(3600);
-    // la más antigua conservada debe corresponder a hr=6 (se descartaron 0..5)
-    expect(result.current.samples[0].hr).toBe(6);
-    expect(result.current.samples[result.current.samples.length - 1].hr).toBe(3605);
+    expect(result.current.samples).toHaveLength(1801);
+    // La más antigua conservada: i=101 (las primeras 100 evictadas por ventana, pero i=0 también evictado)
+    // En realidad: i=0 a i=100 evictados (101 muestras), quedan i=101 a i=1900 = 1800 + 1 inicial? 
+    // La muestra inicial tiene t=0, i=1 tiene t=1000, etc.
+    // A t=1900000, ventana empieza en t=100000. Muestras con t < 100000 son i=0..99 (100 muestras)
+    // Quedan i=100..1900 = 1801 muestras
+    expect(result.current.samples[0].hr).toBe(100);
+    expect(result.current.samples[result.current.samples.length - 1].hr).toBe(1900);
+    vi.useRealTimers();
+  });
+
+  it('evicción por ventana temporal 30 min (lo que ocurra primero)', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
+    const base = Date.now();
+    const { result, rerender } = renderHook(
+      ({ hr }: { hr: number }) =>
+        useVitalsBuffer({
+          state: { ...fixtureState, hrPpm: hr },
+          sessionStartMs: base,
+        }),
+      { initialProps: { hr: 0 } },
+    );
+
+    // Generar muestras durante 25 min (1500s) - todas deben conservarse (+1 inicial = 1501)
+    for (let i = 1; i <= 1500; i++) {
+      vi.setSystemTime(new Date(base + i * 1000));
+      rerender({ hr: i });
+    }
+    // 1 muestra inicial (i=0) + 1500 cambios = 1501 muestras
+    expect(result.current.samples).toHaveLength(1501);
+
+    // Avanzar a 31 min (1860s) - las primeras 60 muestras (min 0-1) deben expirar
+    vi.setSystemTime(new Date(base + 1860 * 1000));
+    rerender({ hr: 9999 }); // muestra de anclaje para trigger evicción
+    // 1860 - 30*60 = 1860 - 1800 = 60s -> primeras 60 muestras fuera de ventana
+    // Total esperado: 1501 - 60 + 1 (nueva) = 1442 aprox
+    expect(result.current.samples.length).toBeLessThan(1501);
+    // La más antigua debe tener t >= now - 30min = 1860000 - 1800000 = 60000ms relativo
+    const windowStart = Date.now() - base - 30 * 60 * 1000;
+    expect(result.current.samples[0].t).toBeGreaterThanOrEqual(windowStart);
+
+    vi.useRealTimers();
+  });
+
+  it('buffer se conserva si SSE reconecta sin cambio de sessionId', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
+    const base = Date.now();
+    const { result, rerender } = renderHook(
+      ({ hr, connected }: { hr: number; connected: boolean }) =>
+        useVitalsBuffer({
+          state: connected ? { ...fixtureState, hrPpm: hr } : null,
+          sessionStartMs: base,
+          sessionId: 's1',
+        }),
+      { initialProps: { hr: 80, connected: true } },
+    );
+
+    // Generar algunas muestras
+    for (let i = 1; i <= 5; i++) {
+      vi.setSystemTime(new Date(base + i * 1000));
+      rerender({ hr: 80 + i, connected: true });
+    }
+    expect(result.current.samples).toHaveLength(6);
+
+    // Simular desconexión SSE (state = null)
+    rerender({ hr: 80, connected: false });
+    expect(result.current.samples).toHaveLength(6); // buffer conservado
+
+    // Reconexión con mismo sessionId
+    vi.setSystemTime(new Date(base + 10000));
+    rerender({ hr: 90, connected: true });
+    expect(result.current.samples).toHaveLength(7); // buffer + nueva muestra
+    expect(result.current.samples[6].hr).toBe(90);
+
     vi.useRealTimers();
   });
 

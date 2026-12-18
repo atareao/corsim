@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { Rhythm } from '../generated/Rhythm';
 
@@ -11,11 +11,23 @@ export interface RhythmEpisode {
   end: number | null;
 }
 
+export interface UseRhythmEpisodesOptions {
+  /** Ritmo actual del estado SSE (null si no hay ritmo). */
+  rhythm: Rhythm | null;
+  /**
+   * Clave de sesión. Cuando cambia, los episodios se resetean automáticamente
+   * (mismo comportamiento que useVitalsBuffer al cambiar de sesión).
+   */
+  sessionId?: string | null;
+}
+
 export interface RhythmEpisodesResult {
   /** Episodios en orden cronológico inverso (más reciente primero). */
   episodes: RhythmEpisode[];
   /** Episodio actual (abierto) o null si no hay ritmo. */
   current: RhythmEpisode | null;
+  /** Limpia los episodios y reinicia el estado. */
+  reset: () => void;
 }
 
 /**
@@ -23,19 +35,45 @@ export interface RhythmEpisodesResult {
  * - Cada cambio de ritmo abre un episodio nuevo y cierra el anterior.
  * - Sin cambios no hay duplicados.
  * - Más reciente primero.
+ * - Cuando rhythm === null: pausa (no crea/ciierra episodios, conserva historial).
+ * - Reset automático al cambiar sessionId.
  */
-export function useRhythmEpisodes(rhythm: Rhythm | null): RhythmEpisodesResult {
+export function useRhythmEpisodes({
+  rhythm,
+  sessionId,
+}: UseRhythmEpisodesOptions): RhythmEpisodesResult {
   const [episodes, setEpisodes] = useState<RhythmEpisode[]>([]);
   const prevRhythmRef = useRef<Rhythm | null>(null);
   const initializedRef = useRef(false);
+  const prevSessionIdRef = useRef<string | null>(null);
+
+  const reset = useCallback(() => {
+    setEpisodes([]);
+    prevRhythmRef.current = null;
+    initializedRef.current = false;
+  }, []);
+
+  // Reset automático cuando cambia la sesión (solo si había sesión previa).
+  useEffect(() => {
+    if (prevSessionIdRef.current !== null && prevSessionIdRef.current !== sessionId) {
+      setEpisodes([]);
+      prevRhythmRef.current = null;
+      initializedRef.current = false;
+      // Si hay ritmo actual, crear nuevo episodio para la nueva sesión
+      if (rhythm !== null) {
+        initializedRef.current = true;
+        prevRhythmRef.current = rhythm;
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setEpisodes([{ rhythm, start: Date.now(), end: null }]);
+      }
+    }
+    prevSessionIdRef.current = sessionId ?? null;
+  }, [sessionId, rhythm]);
 
   useEffect(() => {
     if (rhythm === null) {
-      // Sin ritmo: no crear episodios (estado inicial/vacío)
+      // Sin ritmo: pausar, NO borrar historial
       prevRhythmRef.current = null;
-      initializedRef.current = false;
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setEpisodes([]);
       return;
     }
 
@@ -67,6 +105,7 @@ export function useRhythmEpisodes(rhythm: Rhythm | null): RhythmEpisodesResult {
     prevRhythmRef.current = nextRhythm;
   }, [rhythm]);
 
-  const current = episodes.length > 0 ? episodes[0] : null;
-  return { episodes, current };
+  // current es null cuando rhythm === null (pausado), aunque haya historial
+  const current = rhythm !== null && episodes.length > 0 ? episodes[0] : null;
+  return { episodes, current, reset };
 }

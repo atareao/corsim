@@ -35,6 +35,7 @@ export interface VitalsBufferResult {
 
 const MAX_SAMPLES = 3600;
 const THROTTLE_MS = 1000;
+const MAX_WINDOW_MS = 30 * 60 * 1000; // 30 minutos
 
 function sampleFromState(state: RoomState, sessionStartMs: number): VitalsSample {
   return {
@@ -45,18 +46,23 @@ function sampleFromState(state: RoomState, sessionStartMs: number): VitalsSample
   };
 }
 
-function pushSample(prev: VitalsSample[], next: VitalsSample): VitalsSample[] {
+function pushSample(prev: VitalsSample[], next: VitalsSample, sessionStartMs: number): VitalsSample[] {
   const merged = [...prev, next];
-  if (merged.length > MAX_SAMPLES) {
-    return merged.slice(merged.length - MAX_SAMPLES);
+  const now = Date.now();
+  const windowStart = now - sessionStartMs - MAX_WINDOW_MS;
+
+  // Evicción por ventana temporal (30 min) y por capacidad (3600 muestras) — lo que ocurra primero
+  let result = merged.filter((s) => s.t >= windowStart);
+  if (result.length > MAX_SAMPLES) {
+    result = result.slice(result.length - MAX_SAMPLES);
   }
-  return merged;
+  return result;
 }
 
 /**
  * Buffer rodante de constantes vitales muestreadas del estado SSE.
  * - Throttle: máx. 1 muestra/segundo (la primera entra inmediata).
- * - Capacidad: 3600 muestras (~1 h); al desbordar descarta las más antiguas.
+ * - Capacidad: 3600 muestras (~1 h) Y ventana temporal 30 min; al desbordar descarta las más antiguas.
  * - Reset: al cambiar `sessionId` o al llamar `reset()`.
  *
  * Nota: Solo muestreo cuando los campos relevantes del state cambian
@@ -114,7 +120,7 @@ export function useVitalsBuffer({
     lastSampleAtRef.current = now;
 
     const next = sampleFromState(state, sessionStartMs);
-    setSamples((prev) => pushSample(prev, next));
+    setSamples((prev) => pushSample(prev, next, sessionStartMs));
   }, [state, sessionStartMs]);
 
   return { samples, reset };
