@@ -13,11 +13,9 @@ import type { RescueSummary } from '../utils/summaryExport';
  * Si `summary.ended_at` está presente, añade un evento final 'rescue-end'.
  */
 export function deriveRescueEvents(summary: RescueSummary): { t: string; kind: string; label: string }[] {
-  if (!summary?.events || summary.events.length === 0) {
-    return [];
-  }
+  const baseEvents = summary?.events ?? [];
 
-  const mappedEvents = summary.events
+  const mappedEvents = baseEvents
     .map((event) => {
       const t = event.at;
       const kind = event.kind;
@@ -125,7 +123,13 @@ export function deriveRescueEvents(summary: RescueSummary): { t: string; kind: s
 
       // VitalsSnapshot: from payload { fc, spo2, fr }
       if (kind === 'VitalsSnapshot') {
-        const { fc, spo2, fr } = payload as { fc: number | null; spo2: number | null; fr: number | null };
+        if (typeof payload !== 'object' || payload === null) {
+          return { t, kind: 'vitals-snapshot', label: 'Constantes vitales' };
+        }
+        const record = payload as Record<string, unknown>;
+        const fc = typeof record.fc === 'number' ? record.fc : null;
+        const spo2 = typeof record.spo2 === 'number' ? record.spo2 : null;
+        const fr = typeof record.fr === 'number' ? record.fr : null;
         if (fc !== null && spo2 !== null && fr !== null) {
           label = `Constantes: FC ${fc} ppm, SpO2 ${spo2} %, FR ${fr} rpm`;
         } else if (fc === null && spo2 !== null && fr === null) {

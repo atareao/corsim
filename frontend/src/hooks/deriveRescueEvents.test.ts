@@ -272,4 +272,44 @@ describe('deriveRescueEvents', () => {
     const result = deriveRescueEvents(summary);
     expect(result[0].label).toBe('{"foo":"bar"}');
   });
+
+  it('ended_at sin eventos devuelve al menos el evento final', () => {
+    const summary: RescueSummary = {
+      session_id: 's-end-only',
+      patient_profile: 'Adulto',
+      started_at: '2026-12-12T10:00:00Z',
+      ended_at: '2026-12-12T10:05:00Z',
+      events: [],
+    };
+    const result = deriveRescueEvents(summary);
+    expect(result).toEqual([
+      { t: '2026-12-12T10:05:00Z', kind: 'rescue-end', label: 'Rescate finalizado' },
+    ]);
+  });
+
+  it('VitalsSnapshot con payload null no lanza y devuelve etiqueta genérica', () => {
+    const summary: RescueSummary = {
+      session_id: 's-vitals-null',
+      patient_profile: 'Adulto',
+      started_at: '2026-12-12T10:00:00Z',
+      ended_at: null,
+      events: [{ at: '2026-12-12T10:01:00Z', kind: 'VitalsSnapshot', payload: null }],
+    };
+    const result = deriveRescueEvents(summary);
+    expect(result).toHaveLength(1);
+    expect(result[0]).toMatchObject({ kind: 'vitals-snapshot', label: 'Constantes vitales' });
+  });
+
+  it('VitalsSnapshot con payload malformado (string) no lanza y devuelve etiqueta genérica', () => {
+    const summary: RescueSummary = {
+      session_id: 's-vitals-bad',
+      patient_profile: 'Adulto',
+      started_at: '2026-12-12T10:00:00Z',
+      ended_at: null,
+      events: [{ at: '2026-12-12T10:01:00Z', kind: 'VitalsSnapshot', payload: 'nope' as unknown as null }],
+    };
+    const result = deriveRescueEvents(summary);
+    expect(result).toHaveLength(1);
+    expect(result[0]).toMatchObject({ kind: 'vitals-snapshot', label: 'Constantes vitales' });
+  });
 });
