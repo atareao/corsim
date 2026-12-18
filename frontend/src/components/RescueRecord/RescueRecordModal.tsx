@@ -1,37 +1,40 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 
 import { useTheme } from '../Theme/ThemeProvider';
 import type { DesignTokens } from '../../theme/tokens';
+import { deriveRescueEvents } from '../../hooks/deriveRescueEvents';
+import { formatEventTime } from '../../utils/formatTime';
+import { useRescueSummary } from '../../hooks/useRescueSummary';
+import type { SummaryFetchLike } from '../../hooks/useRescueSummary';
 
 export interface RescueRecordModalProps {
   onClose: () => void;
+  sessionId?: string | null;
+  onLogEvent?: (kind: string, payload?: unknown) => void;
+  vitals?: { fc: number | null; spo2: number | null; fr: number | null };
+  onPrint?: () => void;
+  fetchFn?: SummaryFetchLike;
 }
 
 const DRUGS = [
-  'Adrenalina 1 mg',
-  'Amiodarona 300 mg',
-  'Lidocaína 100 mg',
-  'Atropina 1 mg',
-  'Adenosina 6 mg',
-  'Dopamina 400 mg',
-  'Aminofilina 250 mg',
-  'Naloxona 0,4 mg',
+  { label: 'Adrenalina 1 mg', kind: 'Adrenaline' },
+  { label: 'Amiodarona 300 mg', kind: 'Amiodarone' },
+  { label: 'Lidocaína 100 mg', kind: 'Lidocaine' },
+  { label: 'Atropina 1 mg', kind: 'Atropine' },
+  { label: 'Adenosina 6 mg', kind: 'Adenosine' },
+  { label: 'Dopamina 400 mg', kind: 'Dopamine' },
+  { label: 'Aminofilina 250 mg', kind: 'Aminophylline' },
+  { label: 'Naloxona 0,4 mg', kind: 'Naloxone' },
 ] as const;
 
 const TREATMENTS = [
-  'Inhalación de oxígeno',
-  'Ventilación',
-  'Intubación traqueal',
-  'Soporte para el cuello',
-  'Detener la hemorragia',
-  'Vendado',
-  'Inmovilizado',
-  '',
-] as const;
-
-const HISTORY_ROWS = [
-  { time: '08:16:00', text: 'Iniciar rescate' },
-  { time: '14:05:27', text: 'Controlar el ritmo  Monitor' },
+  { label: 'Inhalación de oxígeno', kind: 'Oxygen' },
+  { label: 'Ventilación', kind: 'Ventilation' },
+  { label: 'Intubación traqueal', kind: 'Intubation' },
+  { label: 'Soporte para el cuello', kind: 'CervicalSupport' },
+  { label: 'Detener la hemorragia', kind: 'Hemostasis' },
+  { label: 'Vendado', kind: 'Bandage' },
+  { label: 'Inmovilizado', kind: 'Immobilization' },
 ] as const;
 
 function ActionButton({
@@ -67,14 +70,71 @@ function ActionButton({
   );
 }
 
-export function RescueRecordModal({ onClose }: RescueRecordModalProps) {
+export function RescueRecordModal({
+  onClose,
+  sessionId,
+  onLogEvent = () => {},
+  vitals,
+  onPrint,
+  fetchFn,
+}: RescueRecordModalProps) {
   const { tokens } = useTheme();
   const { colors, effects, radii, spacing, typography } = tokens;
   const dialogRef = useRef<HTMLDivElement>(null);
+  const historyRef = useRef<HTMLDivElement>(null);
+
+  const { summary, loading, error, reload } = useRescueSummary(
+    sessionId ?? null,
+    fetchFn,
+  );
 
   useEffect(() => {
-    dialogRef.current?.focus();
+    if (dialogRef.current) {
+      dialogRef.current.focus();
+    }
   }, []);
+
+  // After each logEvent, reload the summary to refresh history
+  const handleLogEvent = useCallback(
+    (kind: string, payload?: unknown) => {
+      if (payload === undefined) {
+        onLogEvent(kind);
+      } else {
+        onLogEvent(kind, payload);
+      }
+      reload();
+    },
+    [onLogEvent, reload],
+  );
+
+  const handlePrint = useCallback(() => {
+    onPrint?.();
+  }, [onPrint]);
+
+  // Scroll helpers
+  const scrollUp = useCallback(() => {
+    if (historyRef.current) {
+      ;(historyRef.current as HTMLDivElement).scrollTop -= 80;
+    }
+  }, []);
+
+  const scrollDown = useCallback(() => {
+    if (historyRef.current) {
+      ;(historyRef.current as HTMLDivElement).scrollTop += 80;
+    }
+  }, []);
+
+  const scrollToTop = useCallback(() => {
+    if (historyRef.current) {
+      ;(historyRef.current as HTMLDivElement).scrollTop = 0;
+    }
+  }, []);
+
+  // Derive events from summary
+  const events = summary ? deriveRescueEvents(summary) : [];
+  const showLoadingHistory = loading && !summary;
+  const showErrorHistory = !showLoadingHistory && error !== null;
+  const emptyState = !showLoadingHistory && !showErrorHistory && events.length === 0;
 
   return (
     <div
@@ -101,7 +161,6 @@ export function RescueRecordModal({ onClose }: RescueRecordModalProps) {
         borderRadius: radii.md,
         overflow: 'hidden',
         boxShadow: effects.chassisShadow,
-        outline: 'none',
       }}
     >
       <div
@@ -143,6 +202,7 @@ export function RescueRecordModal({ onClose }: RescueRecordModalProps) {
       </div>
 
       <div
+        ref={historyRef}
         style={{
           flex: 1,
           display: 'grid',
@@ -172,7 +232,12 @@ export function RescueRecordModal({ onClose }: RescueRecordModalProps) {
               }}
             >
               {DRUGS.map((drug) => (
-                <ActionButton key={drug} label={drug} tokens={tokens} />
+                <ActionButton
+                  key={drug.label}
+                  label={drug.label}
+                  tokens={tokens}
+                  onClick={() => handleLogEvent(drug.kind)}
+                />
               ))}
             </div>
           </section>
@@ -185,7 +250,7 @@ export function RescueRecordModal({ onClose }: RescueRecordModalProps) {
                 color: colors.chargeTextDark,
               }}
             >
-              Medici. tratamiento
+              Medic. tratamiento
             </div>
             <div
               style={{
@@ -194,13 +259,14 @@ export function RescueRecordModal({ onClose }: RescueRecordModalProps) {
                 gap: spacing.sm,
               }}
             >
-              {TREATMENTS.map((treatment, index) =>
-                treatment ? (
-                  <ActionButton key={treatment} label={treatment} tokens={tokens} />
-                ) : (
-                  <div key={`empty-${index}`} />
-                ),
-              )}
+              {TREATMENTS.map((treatment) => (
+                <ActionButton
+                  key={treatment.label}
+                  label={treatment.label}
+                  tokens={tokens}
+                  onClick={() => handleLogEvent(treatment.kind)}
+                />
+              ))}
             </div>
           </section>
         </div>
@@ -228,24 +294,36 @@ export function RescueRecordModal({ onClose }: RescueRecordModalProps) {
             Hist. clínica
           </div>
           <div style={{ display: 'flex', flexDirection: 'column' }}>
-            {HISTORY_ROWS.map((row) => (
-              <div
-                key={`${row.time}-${row.text}`}
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'auto 1fr',
-                  gap: spacing.sm,
-                  padding: `${spacing.sm}px ${spacing.sm}px`,
-                  borderBottom: `1px solid ${colors.controlBorder}`,
-                  fontSize: typography.fontSize.xs,
-                  color: colors.chargeTextDark,
-                  alignItems: 'start',
-                }}
-              >
-                <span style={{ whiteSpace: 'nowrap' }}>{row.time}</span>
-                <span>{row.text}</span>
-              </div>
-            ))}
+            {showLoadingHistory ? (
+              <span style={{ padding: `${spacing.sm}px ${spacing.sm}px` }}>Cargando historial...</span>
+            ) : null}
+            {showErrorHistory ? (
+              <span style={{ padding: `${spacing.sm}px ${spacing.sm}px` }}>No se pudo cargar el resumen</span>
+            ) : null}
+            {!showLoadingHistory && !showErrorHistory
+              ? events.map((event, index) => (
+                  <div
+                    key={index}
+                    data-testid="rescue-history-row"
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: 'auto 1fr',
+                      gap: spacing.sm,
+                      padding: `${spacing.sm}px ${spacing.sm}px`,
+                      borderBottom: `1px solid ${colors.controlBorder}`,
+                      fontSize: typography.fontSize.xs,
+                      color: colors.chargeTextDark,
+                      alignItems: 'start',
+                    }}
+                  >
+                    <span style={{ whiteSpace: 'nowrap' }}>{formatEventTime(event.t)}</span>
+                    <span>{event.label}</span>
+                  </div>
+                ))
+              : null}
+            {emptyState ? (
+              <span style={{ padding: `${spacing.sm}px ${spacing.sm}px` }}>Sin eventos registrados</span>
+            ) : null}
           </div>
         </aside>
       </div>
@@ -261,15 +339,22 @@ export function RescueRecordModal({ onClose }: RescueRecordModalProps) {
           alignItems: 'center',
         }}
       >
-        <ActionButton label="Revisar" tokens={tokens} />
-        <ActionButton label="Registro de constantes vitales" tokens={tokens} />
-        <ActionButton label="▲" tokens={tokens} />
-        <ActionButton label="▼" tokens={tokens} />
-        <ActionButton label="Imprimir" tokens={tokens} />
+        <ActionButton label="Revisar" tokens={tokens} onClick={scrollToTop} />
+        <ActionButton
+          label="Registro de constantes vitales"
+          tokens={tokens}
+          onClick={() => handleLogEvent('VitalsSnapshot', vitals ?? { fc: null, spo2: null, fr: null })}
+        />
+        <ActionButton label="▲" tokens={tokens} onClick={scrollUp} />
+        <ActionButton label="▼" tokens={tokens} onClick={scrollDown} />
+        <ActionButton label="Imprimir" tokens={tokens} onClick={handlePrint} />
         <div style={{ flex: 1 }} />
         <button
           type="button"
-          onClick={onClose}
+          onClick={() => {
+            reload();
+            onClose();
+          }}
           style={{
             padding: `${spacing.sm}px ${spacing.lg}px`,
             border: `1px solid ${colors.controlBorder}`,
