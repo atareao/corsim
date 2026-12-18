@@ -30,9 +30,8 @@ describe('deriveRescueEvents', () => {
     expect(result[3]).toMatchObject({ label: expect.stringContaining('Rescate finalizado') });
   });
 
-  it('respetando el orden cronológico', () => {
+  it('respetando el orden cronologico', () => {
     const result = deriveRescueEvents(fixtureSummary);
-    // Debe estar ordenado por `t` de forma ascendente
     for (let i = 1; i < result.length; i++) {
       const prevT = new Date(result[i - 1].t).getTime();
       const currT = new Date(result[i].t).getTime();
@@ -40,7 +39,7 @@ describe('deriveRescueEvents', () => {
     }
   });
 
-  it('maneja summary vacío', () => {
+  it('maneja summary vacio', () => {
     const result = deriveRescueEvents({} as RescueSummary);
     expect(result).toEqual([]);
   });
@@ -76,13 +75,10 @@ describe('deriveRescueEvents', () => {
     };
     const result = deriveRescueEvents(summary);
     expect(result).toHaveLength(3);
-    // Amiodarona: no debe incluir julios/modo
-    expect(result[0].label).toBe('Amiodarona');
+    expect(result[0].label).toBe('Amiodarona 300 mg');
     expect(result[0].label).not.toContain('200');
     expect(result[0].label).not.toContain('Manual');
-    // Atropina: solo nombre del fármaco (payload con dosis se serializa pero no julios/modo)
-    expect(result[1].label).toContain('Atropina');
-    // Adrenaline: nombre mapeado
+    expect(result[1].label).toBe('Atropina 1 mg');
     expect(result[2].label).toContain('Adrenalina');
   });
 
@@ -125,5 +121,155 @@ describe('deriveRescueEvents', () => {
     expect(result[0].label).toBe('{"foo":"bar"}');
     expect(result[1].kind).toBe('UnknownKind');
     expect(result[1].label).toBe('UnknownKind');
+  });
+
+  it('farmaco Adrenalina -> etiqueta "Adrenalina 1 mg" (kind canonico)', () => {
+    const summary: RescueSummary = {
+      session_id: 's6', patient_profile: 'Adulto', started_at: '2026-12-12T15:00:00Z', ended_at: null,
+      events: [{ at: '2026-12-12T15:01:00Z', kind: 'Adrenaline', payload: {} }],
+    };
+    const result = deriveRescueEvents(summary);
+    expect(result).toHaveLength(1);
+    expect(result[0].label).toBe('Adrenalina 1 mg');
+    expect(result[0].kind).toBe('drug');
+  });
+
+  it('farmaco Amiodarone -> etiqueta "Amiodarona 300 mg" (kind canonico)', () => {
+    const summary: RescueSummary = { session_id: 's7', patient_profile: 'Adulto', started_at: '2026-12-12T15:01:00Z', ended_at: null, events: [{ at: '2026-12-12T15:01:00Z', kind: 'Amiodarone', payload: {} }] };
+    const result = deriveRescueEvents(summary);
+    expect(result[0].label).toBe('Amiodarona 300 mg');
+  });
+
+  it('farmaco Atropine -> etiqueta "Atropina 1 mg" (kind canonico)', () => {
+    const summary: RescueSummary = { session_id: 's8', patient_profile: 'Adulto', started_at: '2026-12-12T15:01:00Z', ended_at: null, events: [{ at: '2026-12-12T15:01:00Z', kind: 'Atropine', payload: {} }] };
+    const result = deriveRescueEvents(summary);
+    expect(result[0].label).toBe('Atropina 1 mg');
+  });
+
+  it('farmaco Lidocaine -> etiqueta "Lidocaína 100 mg"', () => {
+    const summary: RescueSummary = { session_id: 's9', patient_profile: 'Adulto', started_at: '2026-12-12T15:01:00Z', ended_at: null, events: [{ at: '2026-12-12T15:01:00Z', kind: 'Lidocaine', payload: {} }] };
+    const result = deriveRescueEvents(summary);
+    expect(result[0].label).toBe('Lidocaína 100 mg');
+  });
+
+  it('farmaco Adenosine -> etiqueta "Adenosina 6 mg"', () => {
+    const summary: RescueSummary = { session_id: 's10', patient_profile: 'Adulto', started_at: '2026-12-12T15:01:00Z', ended_at: null, events: [{ at: '2026-12-12T15:01:00Z', kind: 'Adenosine', payload: {} }] };
+    const result = deriveRescueEvents(summary);
+    expect(result[0].label).toBe('Adenosina 6 mg');
+  });
+
+  it('farmaco Dopamine -> etiqueta "Dopamina 400 mg"', () => {
+    const summary: RescueSummary = { session_id: 's11', patient_profile: 'Adulto', started_at: '2026-12-12T15:01:00Z', ended_at: null, events: [{ at: '2026-12-12T15:01:00Z', kind: 'Dopamine', payload: {} }] };
+    const result = deriveRescueEvents(summary);
+    expect(result[0].label).toBe('Dopamina 400 mg');
+  });
+
+  it('farmaco Aminophylline -> etiqueta "Aminofilina 250 mg"', () => {
+    const summary: RescueSummary = { session_id: 's12', patient_profile: 'Adulto', started_at: '2026-12-12T15:01:00Z', ended_at: null, events: [{ at: '2026-12-12T15:01:00Z', kind: 'Aminophylline', payload: {} }] };
+    const result = deriveRescueEvents(summary);
+    expect(result[0].label).toBe('Aminofilina 250 mg');
+  });
+
+  it('farmaco Naloxone -> etiqueta "Naloxona 0,4 mg"', () => {
+    const summary: RescueSummary = { session_id: 's13', patient_profile: 'Adulto', started_at: '2026-12-12T15:01:00Z', ended_at: null, events: [{ at: '2026-12-12T15:01:00Z', kind: 'Naloxone', payload: {} }] };
+    const result = deriveRescueEvents(summary);
+    expect(result[0].label).toBe('Naloxona 0,4 mg');
+  });
+
+  it('kind Oxygen -> etiqueta "Inhalación de oxígeno"', () => {
+    const summary: RescueSummary = { session_id: 's14', patient_profile: 'Adulto', started_at: '2026-12-12T15:01:00Z', ended_at: null, events: [{ at: '2026-12-12T15:01:00Z', kind: 'Oxygen', payload: null }] };
+    const result = deriveRescueEvents(summary);
+    expect(result[0].label).toBe('Inhalación de oxígeno');
+  });
+
+  it('kind Ventilation -> etiqueta "Ventilación"', () => {
+    const summary: RescueSummary = { session_id: 's15', patient_profile: 'Adulto', started_at: '2026-12-12T15:01:00Z', ended_at: null, events: [{ at: '2026-12-12T15:01:00Z', kind: 'Ventilation', payload: null }] };
+    const result = deriveRescueEvents(summary);
+    expect(result[0].label).toBe('Ventilación');
+  });
+
+  it('kind Intubation -> etiqueta "Intubación traqueal"', () => {
+    const summary: RescueSummary = { session_id: 's16', patient_profile: 'Adulto', started_at: '2026-12-12T15:01:00Z', ended_at: null, events: [{ at: '2026-12-12T15:01:00Z', kind: 'Intubation', payload: null }] };
+    const result = deriveRescueEvents(summary);
+    expect(result[0].label).toBe('Intubación traqueal');
+  });
+
+  it('kind CervicalSupport -> etiqueta "Soporte para el cuello"', () => {
+    const summary: RescueSummary = { session_id: 's17', patient_profile: 'Adulto', started_at: '2026-12-12T15:01:00Z', ended_at: null, events: [{ at: '2026-12-12T15:01:00Z', kind: 'CervicalSupport', payload: null }] };
+    const result = deriveRescueEvents(summary);
+    expect(result[0].label).toBe('Soporte para el cuello');
+  });
+
+  it('kind Hemostasis -> etiqueta "Detener la hemorragia"', () => {
+    const summary: RescueSummary = { session_id: 's18', patient_profile: 'Adulto', started_at: '2026-12-12T15:01:00Z', ended_at: null, events: [{ at: '2026-12-12T15:01:00Z', kind: 'Hemostasis', payload: null }] };
+    const result = deriveRescueEvents(summary);
+    expect(result[0].label).toBe('Detener la hemorragia');
+  });
+
+  it('kind Bandage -> etiqueta "Vendado"', () => {
+    const summary: RescueSummary = { session_id: 's19', patient_profile: 'Adulto', started_at: '2026-12-12T15:01:00Z', ended_at: null, events: [{ at: '2026-12-12T15:01:00Z', kind: 'Bandage', payload: null }] };
+    const result = deriveRescueEvents(summary);
+    expect(result[0].label).toBe('Vendado');
+  });
+
+  it('kind Immobilization -> etiqueta "Inmovilizado"', () => {
+    const summary: RescueSummary = { session_id: 's20', patient_profile: 'Adulto', started_at: '2026-12-12T15:01:00Z', ended_at: null, events: [{ at: '2026-12-12T15:01:00Z', kind: 'Immobilization', payload: null }] };
+    const result = deriveRescueEvents(summary);
+    expect(result[0].label).toBe('Inmovilizado');
+  });
+
+  it('VitalsSnapshot con payload {fc, spo2, fr} -> etiqueta con valores', () => {
+    const summary: RescueSummary = { session_id: 's21', patient_profile: 'Adulto', started_at: '2026-12-12T15:01:00Z', ended_at: null, events: [{ at: '2026-12-12T15:01:00Z', kind: 'VitalsSnapshot', payload: { fc: 72, spo2: 98, fr: 16 } }] };
+    const result = deriveRescueEvents(summary);
+    expect(result[0].label).toBe('Constantes: FC 72 ppm, SpO2 98 %, FR 16 rpm');
+  });
+
+  it('VitalsSnapshot con fc null, spo2 presente, fr null -> omitir FC y FR', () => {
+    const summary: RescueSummary = { session_id: 's22', patient_profile: 'Adulto', started_at: '2026-12-12T15:01:00Z', ended_at: null, events: [{ at: '2026-12-12T15:01:00Z', kind: 'VitalsSnapshot', payload: { fc: null, spo2: 98, fr: null } }] };
+    const result = deriveRescueEvents(summary);
+    expect(result[0].label).toBe('Constantes: SpO2 98 %');
+  });
+
+  it('VitalsSnapshot con todos null -> "Constantes vitales"', () => {
+    const summary: RescueSummary = { session_id: 's23', patient_profile: 'Adulto', started_at: '2026-12-12T15:01:00Z', ended_at: null, events: [{ at: '2026-12-12T15:01:00Z', kind: 'VitalsSnapshot', payload: { fc: null, spo2: null, fr: null } }] };
+    const result = deriveRescueEvents(summary);
+    expect(result[0].label).toBe('Constantes vitales');
+  });
+
+  it('legacy Amiodarona -> etiqueta canonica Amiodarona 300 mg', () => {
+    const summary: RescueSummary = { session_id: 's24', patient_profile: 'Adulto', started_at: '2026-12-12T15:01:00Z', ended_at: null, events: [{ at: '2026-12-12T15:01:00Z', kind: 'Amiodarona', payload: {} }] };
+    const result = deriveRescueEvents(summary);
+    expect(result[0].label).toBe('Amiodarona 300 mg');
+  });
+
+  it('legacy Atropina -> etiqueta canonica Atropina 1 mg', () => {
+    const summary: RescueSummary = { session_id: 's25', patient_profile: 'Adulto', started_at: '2026-12-12T15:01:00Z', ended_at: null, events: [{ at: '2026-12-12T15:01:00Z', kind: 'Atropina', payload: {} }] };
+    const result = deriveRescueEvents(summary);
+    expect(result[0].label).toBe('Atropina 1 mg');
+  });
+
+  it('legacy Intubacion -> etiqueta "Intubación traqueal"', () => {
+    const summary: RescueSummary = { session_id: 's26', patient_profile: 'Adulto', started_at: '2026-12-12T15:01:00Z', ended_at: null, events: [{ at: '2026-12-12T15:01:00Z', kind: 'Intubacion', payload: null }] };
+    const result = deriveRescueEvents(summary);
+    expect(result[0].label).toBe('Intubación traqueal');
+  });
+
+  it('PowerOn -> "Encendido" (mantenido)', () => {
+    const summary: RescueSummary = { session_id: 's27', patient_profile: 'Adulto', started_at: '2026-12-12T15:01:00Z', ended_at: null, events: [{ at: '2026-12-12T15:01:00Z', kind: 'PowerOn', payload: {} }] };
+    const result = deriveRescueEvents(summary);
+    expect(result[0].label).toBe('Encendido');
+    expect(result[0].kind).toBe('power-on');
+  });
+
+  it('Shock (rama actual) -> etiqueta con joules y modo', () => {
+    const summary: RescueSummary = { session_id: 's28', patient_profile: 'Adulto', started_at: '2026-12-12T15:01:00Z', ended_at: null, events: [{ at: '2026-12-12T15:01:00Z', kind: 'Shock', payload: { julios: 200, modo: 'Manual' } }] };
+    const result = deriveRescueEvents(summary);
+    expect(result[0].label).toContain('200 J Manual');
+  });
+
+  it('Kind desconocido con payload -> fallback muestra payload o kind', () => {
+    const summary: RescueSummary = { session_id: 's29', patient_profile: 'Adulto', started_at: '2026-12-12T15:01:00Z', ended_at: null, events: [{ at: '2026-12-12T15:01:00Z', kind: 'CustomEvent', payload: { foo: 'bar' } }] };
+    const result = deriveRescueEvents(summary);
+    expect(result[0].label).toBe('{"foo":"bar"}');
   });
 });
