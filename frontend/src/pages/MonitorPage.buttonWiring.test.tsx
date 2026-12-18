@@ -524,7 +524,7 @@ describe('MonitorPage button-wiring (WS-1/2/3, bloqueantes reviewer)', () => {
     });
   });
 
-  it('ECG 12 deriv. sigue deshabilitado', async () => {
+  it('ECG 12 deriv. abre el modal y se cierra', async () => {
     renderOn();
     act(() => { lastFakeEventSource().emitState(makeFakeRoomState()); });
     fireEvent.click(screen.getByRole('button', { name: 'Menú princip' }));
@@ -533,6 +533,18 @@ describe('MonitorPage button-wiring (WS-1/2/3, bloqueantes reviewer)', () => {
     });
 
     const ecg12 = screen.getByRole('button', { name: 'ECG 12 deriv.' });
-    expect(ecg12).toBeDisabled();
+    expect(ecg12).not.toBeDisabled();
+    fireEvent.click(ecg12);
+
+    await waitFor(() => {
+      expect(screen.getByRole('dialog', { name: 'ECG 12 derivaciones' })).toBeInTheDocument();
+    });
+    // El menú se cierra al abrir el modal (patrón existente).
+    expect(screen.queryByTestId('main-menu-panel')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('ecg12-close'));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'ECG 12 derivaciones' })).not.toBeInTheDocument();
+    });
   });
 });

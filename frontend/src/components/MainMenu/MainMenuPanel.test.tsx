@@ -89,22 +89,24 @@ describe('MainMenuPanel (menú principal del dispositivo)', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it('los ítems todavía no disponibles siguen deshabilitados', () => {
+  it('el ítem «ECG 12 deriv.» no está deshabilitado', () => {
     const onItemSelect = vi.fn();
     render(<MainMenuPanel onClose={vi.fn()} onItemSelect={onItemSelect} />);
 
-    const disabledNames = [
-      'ECG 12 deriv.',
-    ];
+    const btn = screen.getByRole('button', { name: 'ECG 12 deriv.' });
+    expect(btn).not.toBeDisabled();
+    // En simulador el título de "No disponible" ya no aplica al estar habilitado;
+    // si el título estuviera puesto, confirmaríamos que no lo tiene:
+    expect(btn).not.toHaveAttribute('title', 'No disponible en simulador');
+  });
 
-    for (const name of disabledNames) {
-      const btn = screen.getByRole('button', { name });
-      expect(btn).toBeDisabled();
-      expect(btn).toHaveAttribute('title', 'No disponible en simulador');
-      fireEvent.click(btn);
-    }
+  it('el ítem «ECG 12 deriv.» llama a onItemSelect cuando se pulsa', () => {
+    const onItemSelect = vi.fn();
+    render(<MainMenuPanel onClose={vi.fn()} onItemSelect={onItemSelect} />);
 
-    expect(onItemSelect).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'ECG 12 deriv.' }));
+
+    expect(onItemSelect).toHaveBeenCalledWith('REVISAR', 'ECG 12 deriv.');
   });
 
   it('la X llama a onClose', () => {

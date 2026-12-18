@@ -18,6 +18,7 @@ import { TabularTrendsModal } from '../components/TabularTrendsModal/TabularTren
 import { GraphicalTrendsModal } from '../components/GraphicalTrendsModal/GraphicalTrendsModal';
 import { EventsModal } from '../components/EventsModal/EventsModal';
 import { FullDisclosureModal } from '../components/FullDisclosureModal/FullDisclosureModal';
+import { Ecg12LeadModal } from '../components/Ecg12LeadModal/Ecg12LeadModal';
 import { ArrhythmiaStatsModal } from '../components/ArrhythmiaStatsModal/ArrhythmiaStatsModal';
 import { RoomProvider } from '../components/RoomProvider/RoomProvider';
 import type { SummaryFetchLike } from '../hooks/useRescueSummary';
@@ -213,6 +214,8 @@ function MonitorScreen({ sessionId, uPlotFactory, fetchFn }: { sessionId: string
   const [showEvents, setShowEvents] = useState(false);
   const [showFullDisclosure, setShowFullDisclosure] = useState(false);
   const [showArrhythmiaStats, setShowArrhythmiaStats] = useState(false);
+  // LOTE 3: ECG 12 deriv. del menú principal REVISAR
+  const [showEcg12Lead, setShowEcg12Lead] = useState(false);
   // Estado local para ventana de tendencias (default 15 min)
   const [windowMs, setWindowMs] = useState(15 * 60 * 1000);
   // Carga lazy: solo se pide el resumen cuando el panel se abre (fiel al equipo real).
@@ -237,6 +240,8 @@ function MonitorScreen({ sessionId, uPlotFactory, fetchFn }: { sessionId: string
   const [brightnessValue, setBrightnessValue] = useState(100);
   const [brightnessAuto, setBrightnessAuto] = useState(false);
   const [highContrast, setHighContrast] = useState(false);
+  // LOTE 3: fuente de ECG en vivo para la ventana 12 deriv.
+  const waves = useWaves();
 
   // Audio: tono de carga mientras el estado sea Charging; parar al salir.
   useEffect(() => {
@@ -377,6 +382,10 @@ function MonitorScreen({ sessionId, uPlotFactory, fetchFn }: { sessionId: string
     }
     if (item === 'Estadísticas arrit.') {
       setShowArrhythmiaStats(true);
+      return;
+    }
+    if (item === 'ECG 12 deriv.') {
+      setShowEcg12Lead(true);
       return;
     }
     if (item === 'Resumen de rescate') {
@@ -535,7 +544,8 @@ function MonitorScreen({ sessionId, uPlotFactory, fetchFn }: { sessionId: string
         showGraphicalTrends ||
         showEvents ||
         showFullDisclosure ||
-        showArrhythmiaStats ? (
+        showArrhythmiaStats ||
+        showEcg12Lead ? (
           <>
             {mainMenuOpen && (
               <MainMenuPanel
@@ -635,6 +645,14 @@ function MonitorScreen({ sessionId, uPlotFactory, fetchFn }: { sessionId: string
               <ArrhythmiaStatsModal
                 episodes={rhythmEpisodes}
                 onClose={() => setShowArrhythmiaStats(false)}
+              />
+            )}
+            {showEcg12Lead && (
+              <Ecg12LeadModal
+                ecg={waves.ecg}
+                sampleRateHz={waves.sampleRateHz}
+                onClose={() => setShowEcg12Lead(false)}
+                uPlotFactory={uPlotFactory}
               />
             )}
             {showRescueSummary && (

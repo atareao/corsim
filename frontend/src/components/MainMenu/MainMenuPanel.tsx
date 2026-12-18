@@ -45,7 +45,7 @@ const GROUPS: MenuGroup[] = [
       { label: 'Eventos', disabled: false },
       { label: 'Desig. integra.', disabled: false },
       { label: 'Estadísticas arrit.', disabled: false },
-      { label: 'ECG 12 deriv.', disabled: true },
+      { label: 'ECG 12 deriv.', disabled: false },
     ],
   },
   {
