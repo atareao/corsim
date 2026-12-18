@@ -151,8 +151,9 @@ describe('EventsModal (§18.7)', () => {
     renderModal(summary, episodes, nowTime);
 
     expect(screen.getByText('Encendido')).toBeInTheDocument();
-    expect(screen.getByText('Adrenalina')).toBeInTheDocument();
-    expect(screen.getByText('Amiodarona')).toBeInTheDocument();
+    // Etiquetas canónicas (T2): mapeo delegado a deriveRescueEvents
+    expect(screen.getByText('Adrenalina 1 mg')).toBeInTheDocument();
+    expect(screen.getByText('Amiodarona 300 mg')).toBeInTheDocument();
     expect(screen.getByText('200 J Manual')).toBeInTheDocument();
     expect(screen.getByText('360 J AED')).toBeInTheDocument();
   });
