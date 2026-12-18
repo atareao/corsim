@@ -1,5 +1,3 @@
-import type { RescueEvent } from './summaryExport';
-
 /**
  * Formatea un timestamp ISO a HH:MM:SS en hora local es-ES, sin hour12.
  * Misma lógica que usa EventsModal/FullDisclosureModal (antes duplicado).
