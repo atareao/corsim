@@ -107,26 +107,22 @@ export function RescueRecordModal({
     [onLogEvent, reload],
   );
 
-  const handlePrint = useCallback(() => {
-    onPrint?.();
-  }, [onPrint]);
-
   // Scroll helpers
   const scrollUp = useCallback(() => {
     if (historyRef.current) {
-      ;(historyRef.current as HTMLDivElement).scrollTop -= 80;
+      historyRef.current.scrollTop -= 80;
     }
   }, []);
 
   const scrollDown = useCallback(() => {
     if (historyRef.current) {
-      ;(historyRef.current as HTMLDivElement).scrollTop += 80;
+      historyRef.current.scrollTop += 80;
     }
   }, []);
 
   const scrollToTop = useCallback(() => {
     if (historyRef.current) {
-      ;(historyRef.current as HTMLDivElement).scrollTop = 0;
+      historyRef.current.scrollTop = 0;
     }
   }, []);
 
@@ -347,11 +343,12 @@ export function RescueRecordModal({
         />
         <ActionButton label="▲" tokens={tokens} onClick={scrollUp} />
         <ActionButton label="▼" tokens={tokens} onClick={scrollDown} />
-        <ActionButton label="Imprimir" tokens={tokens} onClick={handlePrint} />
+        <ActionButton label="Imprimir" tokens={tokens} onClick={() => onPrint?.()} />
         <div style={{ flex: 1 }} />
         <button
           type="button"
           onClick={() => {
+            // REQ-RR-4: refrescar historial antes de cerrar; el hook ignora updates tras desmontar.
             reload();
             onClose();
           }}
