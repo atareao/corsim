@@ -145,6 +145,13 @@ function MonitorScreen({ sessionId, uPlotFactory, fetchFn }: { sessionId: string
   const isPortrait = orientation === 'portrait';
   const sendCommand = useSendCommand();
   const { therapy, sendTherapyCommand } = useTherapy(state, sendCommand);
+
+  const onLogEvent = useCallback(
+    (kind: string, payload?: unknown) => {
+      void sendCommand({ type: 'logEvent', kind, payload }).catch(() => undefined);
+    },
+    [sendCommand],
+  );
   const { startChargeTone, stopChargeTone, playShockBeep } = useChargeTone();
   const alarmView = useAlarms(serverAlarms, alarmLimits ?? state?.alarmLimits ?? null);
 
@@ -553,7 +560,14 @@ function MonitorScreen({ sessionId, uPlotFactory, fetchFn }: { sessionId: string
                 onItemSelect={handleMainMenuItem}
               />
             )}
-            {rescueRecordOpen && <RescueRecordModal onClose={() => setRescueRecordOpen(false)} />}
+            {rescueRecordOpen && <RescueRecordModal
+              sessionId={sessionId}
+              onClose={() => setRescueRecordOpen(false)}
+              onLogEvent={onLogEvent}
+              onPrint={openPrintModal}
+              vitals={{ fc: state?.hrPpm ?? null, spo2: state?.spo2Percent ?? null, fr: state?.respRpm ?? null }}
+              fetchFn={fetchFn}
+            />}
             {showPrint && <PrintModal onClose={() => setShowPrint(false)} />}
             {showAlarmLimits && (
               <AlarmLimitsModal
