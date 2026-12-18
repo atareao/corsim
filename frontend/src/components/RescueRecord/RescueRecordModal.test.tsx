@@ -153,6 +153,43 @@ describe('RescueRecordModal (registro de rescate del dispositivo)', () => {
     expect(onPrint).toHaveBeenCalledTimes(1);
   });
 
+  it('espera la persistencia antes de refrescar la historia', async () => {
+    const fetchFn = makeFetch(sampleSummary);
+    let resolveLog: (() => void) | null = null;
+    const onLogEvent = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveLog = resolve;
+        }),
+    );
+
+    render(
+      <RescueRecordModal
+        onClose={vi.fn()}
+        sessionId="sess-1"
+        fetchFn={fetchFn}
+        onLogEvent={onLogEvent}
+      />,
+    );
+
+    // Carga inicial
+    await waitFor(() => {
+      expect(fetchFn).toHaveBeenCalledTimes(1);
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Adrenalina 1 mg' }));
+
+    expect(onLogEvent).toHaveBeenCalledWith('Adrenaline');
+    // La promesa de persistencia aún no resolvió: no debe recargar todavía.
+    await Promise.resolve();
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+
+    resolveLog!();
+    await waitFor(() => {
+      expect(fetchFn).toHaveBeenCalledTimes(2);
+    });
+  });
+
   it('«Guardar» llama a onClose', () => {
     const onClose = vi.fn();
     render(<RescueRecordModal onClose={onClose} />);

@@ -10,7 +10,7 @@ import type { SummaryFetchLike } from '../../hooks/useRescueSummary';
 export interface RescueRecordModalProps {
   onClose: () => void;
   sessionId?: string | null;
-  onLogEvent?: (kind: string, payload?: unknown) => void;
+  onLogEvent?: (kind: string, payload?: unknown) => void | Promise<void>;
   vitals?: { fc: number | null; spo2: number | null; fr: number | null };
   onPrint?: () => void;
   fetchFn?: SummaryFetchLike;
@@ -96,11 +96,11 @@ export function RescueRecordModal({
 
   // After each logEvent, reload the summary to refresh history
   const handleLogEvent = useCallback(
-    (kind: string, payload?: unknown) => {
+    async (kind: string, payload?: unknown) => {
       if (payload === undefined) {
-        onLogEvent(kind);
+        await onLogEvent(kind);
       } else {
-        onLogEvent(kind, payload);
+        await onLogEvent(kind, payload);
       }
       reload();
     },

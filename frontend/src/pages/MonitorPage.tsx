@@ -147,9 +147,8 @@ function MonitorScreen({ sessionId, uPlotFactory, fetchFn }: { sessionId: string
   const { therapy, sendTherapyCommand } = useTherapy(state, sendCommand);
 
   const onLogEvent = useCallback(
-    (kind: string, payload?: unknown) => {
-      void sendCommand({ type: 'logEvent', kind, payload }).catch(() => undefined);
-    },
+    (kind: string, payload?: unknown) =>
+      sendCommand({ type: 'logEvent', kind, payload }).catch(() => undefined),
     [sendCommand],
   );
   const { startChargeTone, stopChargeTone, playShockBeep } = useChargeTone();
