@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useTheme } from '../Theme/ThemeProvider';
 import { Ecg12LeadModal } from './Ecg12LeadModal';
+import { makeMockUPlotFactory, lastSetData } from '../../test/mockUPlot';
+import type { UPlotFactory } from '../../hooks/useUplot';
 
 vi.mock('../Theme/ThemeProvider', () => ({
   useTheme: vi.fn(),
@@ -37,7 +39,8 @@ const LEAD_LABELS = ['I', 'II', 'III', 'aVR', 'aVL', 'aVF', 'V1', 'V2', 'V3', 'V
 function renderModal(
   ecg: number[],
   sampleRateHz: number = 100,
-  onClose = vi.fn()
+  onClose = vi.fn(),
+  uPlotFactory?: UPlotFactory,
 ) {
   const tokens = makeTokens();
   mockUseTheme.mockReturnValue({ tokens, theme: 'default', setTheme: vi.fn(), refetchTheme: vi.fn() });
@@ -47,6 +50,7 @@ function renderModal(
       ecg={ecg}
       sampleRateHz={sampleRateHz}
       onClose={onClose}
+      uPlotFactory={uPlotFactory}
     />
   );
 }
@@ -65,10 +69,16 @@ describe('Ecg12LeadModal (§REQ-E12-2/3)', () => {
     vi.clearAllMocks();
   });
 
-  it('renderiza 12 celdas de derivación con labels en orden estándar', () => {
+  it('renderiza 12 trazados canvas etiquetados en orden estándar (3×4)', () => {
+    const { factory, instances } = makeMockUPlotFactory();
     const ecg = Array.from({ length: 100 }, (_, i) => Math.sin((i / 100) * Math.PI * 2) * 1000);
-    renderModal(ecg);
+    renderModal(ecg, 100, vi.fn(), factory);
 
+    // 12 instancias uPlot (una por derivación)
+    expect(factory).toHaveBeenCalledTimes(12);
+    expect(instances).toHaveLength(12);
+
+    // Labels en orden estándar
     LEAD_LABELS.forEach((label) => {
       const cell = screen.getByTestId(`ecg12-cell-${label}`);
       expect(cell).toBeInTheDocument();
@@ -77,29 +87,36 @@ describe('Ecg12LeadModal (§REQ-E12-2/3)', () => {
   });
 
   it('muestra mensaje "Sin datos" cuando no hay ECG', () => {
-    renderModal([]);
+    const { factory } = makeMockUPlotFactory();
+    renderModal([], 100, vi.fn(), factory);
 
-    const sinDatos = screen.getByText('Sin datos');
-    expect(sinDatos).toBeInTheDocument();
+    expect(screen.getByText('Sin datos')).toBeInTheDocument();
+    // Sin datos => no se renderizan las 12 celdas
+    expect(factory).not.toHaveBeenCalled();
   });
 
-  it('muestra botón Congelar/Reanudar', () => {
+  it('muestra botón Congelar/Reanudar y conmuta aria-pressed', () => {
+    const { factory } = makeMockUPlotFactory();
     const ecg = Array.from({ length: 500 }, (_, i) => Math.sin((i / 500) * Math.PI * 2) * 1000);
-    renderModal(ecg);
+    renderModal(ecg, 100, vi.fn(), factory);
 
-    const freezeBtn = screen.getByRole('button', { name: /congelar|freeze/i });
-    expect(freezeBtn).toBeInTheDocument();
+    const freezeBtn = screen.getByRole('button', { name: /congelar|reanudar/i });
+    expect(freezeBtn).toHaveAttribute('aria-pressed', 'false');
+    expect(freezeBtn).toHaveTextContent('Congelar');
 
     fireEvent.click(freezeBtn);
     expect(freezeBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(freezeBtn).toHaveTextContent('Reanudar');
 
     fireEvent.click(freezeBtn);
     expect(freezeBtn).toHaveAttribute('aria-pressed', 'false');
+    expect(freezeBtn).toHaveTextContent('Congelar');
   });
 
-  it('tiene 12 controles de ganancia (uno por derivación) y ciclan 0.5×/1×/2×', () => {
+  it('tiene 12 controles de ganancia (uno por derivación) y ciclan 0.5×/1×/2× sin afectar otras derivaciones', () => {
+    const { factory } = makeMockUPlotFactory();
     const ecg = Array.from({ length: 500 }, (_, i) => Math.sin((i / 500) * Math.PI * 2) * 1000);
-    renderModal(ecg);
+    renderModal(ecg, 100, vi.fn(), factory);
 
     const gainButtons = screen.getAllByRole('button', { name: /Ganancia/ });
     expect(gainButtons.length).toBe(12);
@@ -116,77 +133,74 @@ describe('Ecg12LeadModal (§REQ-E12-2/3)', () => {
     fireEvent.click(firstGain);
     expect(firstGain).toHaveTextContent('1×');
 
-    const secondGain = screen.getByTestId('ecg12-gain-II');
-    expect(secondGain).toHaveTextContent('1×');
+    // Las otras derivaciones no cambian
+    expect(screen.getByTestId('ecg12-gain-II')).toHaveTextContent('1×');
   });
 
-  it('aplica ganancia por defecto 1× al renderizar', () => {
-    const ecg = Array.from({ length: 500 }, (_, i) => Math.sin((i / 500) * Math.PI * 2) * 1000);
-    renderModal(ecg);
+  it('CONGELAR congela el snapshot: nuevas props ecg no cambian el trazado renderizado', () => {
+    const { factory, instances } = makeMockUPlotFactory();
+    const ecgInitial = Array.from({ length: 500 }, (_, i) => Math.sin((i / 100) * Math.PI * 2) * 500);
+    const { rerender } = renderModal(ecgInitial, 100, vi.fn(), factory);
 
-    const dialog = screen.getByRole('dialog', { name: 'ECG 12 derivaciones' });
-    expect(dialog).toBeInTheDocument();
-  });
+    expect(instances).toHaveLength(12);
+    // Captura datos iniciales del primer lead (I): initial data viene por constructor (arg 1) o por setData
+    const initialData = lastSetData(instances[0]) ?? (factory.mock.calls[0][1] as [number[], (number | null)[]]);
+    expect(initialData[0].length).toBeGreaterThan(0);
 
-  /* ── NUEVOS TESTS DE COMPORTAMIENTO DE CONGELAR ─────────────────────── */
-
-  it('CONGELAR: al pulsar Congelar el estado frozen cambia a true', () => {
-    const ecg = Array.from({ length: 500 }, (_, i) => Math.sin((i / 500) * Math.PI * 2) * 1000);
-    renderModal(ecg);
-
-    const freezeBtn = screen.getByRole('button', { name: /congelar|freeze/i });
-    expect(freezeBtn).toBeInTheDocument();
-
-    // Pulsar Congelar
+    // Congelar
+    const freezeBtn = screen.getByRole('button', { name: /congelar|reanudar/i });
     fireEvent.click(freezeBtn);
     expect(freezeBtn).toHaveAttribute('aria-pressed', 'true');
 
-    // El componente mantiene el estado frozen
-    // (Verificamos que el botón sigue mostrando "Reanudar" mediante su texto)
-    expect(freezeBtn).toHaveTextContent('Reanudar');
-  });
-
-  it('CONGELAR + RERENDER: al cambiar props ecg después de congelar, el botón se mantiene en estado frozen', () => {
-    const ecgInitial = Array.from({ length: 500 }, (_, i) => Math.sin((i / 500) * Math.PI * 2) * 1000);
-    const { rerender } = renderModal(ecgInitial);
-
-    const freezeBtn = screen.getByRole('button', { name: /congelar|freeze/i });
-    fireEvent.click(freezeBtn);
-    expect(freezeBtn).toHaveAttribute('aria-pressed', 'true');
-
-    // Simular nuevo ECG que llega (rerender con distinta señal)
-    const ecgNew = Array.from({ length: 500 }, (_, i) => Math.cos((i / 500) * Math.PI * 2) * 1000);
+    // Nuevo ECG (señal distinta) llega por props
+    const ecgNew = Array.from({ length: 500 }, () => 9999);
+    const tokens = makeTokens();
+    mockUseTheme.mockReturnValue({ tokens, theme: 'default', setTheme: vi.fn(), refetchTheme: vi.fn() });
     rerender(
       <Ecg12LeadModal
         ecg={ecgNew}
         sampleRateHz={100}
         onClose={vi.fn()}
-      />
+        uPlotFactory={factory}
+      />,
     );
 
-    // Después de rerender con nuevo ecg, el botón de freeze sigue en true (snapshot preserved)
-    expect(freezeBtn).toHaveAttribute('aria-pressed', 'true');
-    expect(freezeBtn).toHaveTextContent('Reanudar');
+    // El trazado debe seguir mostrando el snapshot inicial (no el nuevo 9999)
+    const afterData = lastSetData(instances[0]) ?? (factory.mock.calls[0][1] as [number[], (number | null)[]]);
+    // Los valores Y no deben ser todos 9999 (escalados) — deben coincidir con el snapshot
+    expect(afterData[1]).toEqual(initialData[1]);
   });
 
-  it('REANUDAR: al pulsar Reanudar, el estado frozen vuelve a false', () => {
-    const ecg = Array.from({ length: 500 }, (_, i) => Math.sin((i / 500) * Math.PI * 2) * 1000);
-    renderModal(ecg);
+  it('REANUDAR reactiva el flujo: tras reanudar, nuevas props ecg actualizan el trazado', () => {
+    const { factory, instances } = makeMockUPlotFactory();
+    const ecgInitial = Array.from({ length: 500 }, (_, i) => Math.sin((i / 100) * Math.PI * 2) * 500);
+    const { rerender } = renderModal(ecgInitial, 100, vi.fn(), factory);
 
-    const freezeBtn = screen.getByRole('button', { name: /congelar|freeze/i });
+    const initialData = lastSetData(instances[0]) ?? (factory.mock.calls[0][1] as [number[], (number | null)[]]);
+
+    // Congelar y luego reanudar
+    const freezeBtn = screen.getByRole('button', { name: /congelar|reanudar/i });
     fireEvent.click(freezeBtn);
-    expect(freezeBtn).toHaveAttribute('aria-pressed', 'true');
-
     fireEvent.click(freezeBtn);
     expect(freezeBtn).toHaveAttribute('aria-pressed', 'false');
-    expect(freezeBtn).toHaveTextContent('Congelar');
-  });
 
-  it('aplica ganancia por defecto 1× al renderizar', () => {
-    const ecg = Array.from({ length: 500 }, (_, i) => Math.sin((i / 500) * Math.PI * 2) * 1000);
-    renderModal(ecg);
+    // Llega nuevo ECG
+    const ecgNew = Array.from({ length: 500 }, () => 1234);
+    const tokens = makeTokens();
+    mockUseTheme.mockReturnValue({ tokens, theme: 'default', setTheme: vi.fn(), refetchTheme: vi.fn() });
+    rerender(
+      <Ecg12LeadModal
+        ecg={ecgNew}
+        sampleRateHz={100}
+        onClose={vi.fn()}
+        uPlotFactory={factory}
+      />,
+    );
 
-    const dialog = screen.getByRole('dialog', { name: 'ECG 12 derivaciones' });
-    expect(dialog).toBeInTheDocument();
+    const afterData = lastSetData(instances[0]) ?? (factory.mock.calls[0][1] as [number[], (number | null)[]]);
+    // Debe haber cambiado respecto al snapshot inicial
+    expect(afterData[1]).not.toEqual(initialData[1]);
+    // Y debe reflejar el nuevo valor (derivada I = k*x = 1*1234)
+    expect(afterData[1][0]).toBe(1234);
   });
 });
