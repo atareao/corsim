@@ -40,11 +40,11 @@ const GROUPS: MenuGroup[] = [
   {
     title: 'REVISAR',
     items: [
-      { label: 'Tend. tabulares', disabled: true },
-      { label: 'Tend. gráficas', disabled: true },
-      { label: 'Eventos', disabled: true },
-      { label: 'Desig. integra.', disabled: true },
-      { label: 'Estadísticas arrit.', disabled: true },
+      { label: 'Tend. tabulares', disabled: false },
+      { label: 'Tend. gráficas', disabled: false },
+      { label: 'Eventos', disabled: false },
+      { label: 'Desig. integra.', disabled: false },
+      { label: 'Estadísticas arrit.', disabled: false },
       { label: 'ECG 12 deriv.', disabled: true },
     ],
   },

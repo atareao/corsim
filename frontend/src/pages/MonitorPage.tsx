@@ -14,6 +14,11 @@ import { BrightnessModal } from '../components/BrightnessModal/BrightnessModal';
 import { ContrastModal } from '../components/ContrastModal/ContrastModal';
 import { ScreenSetupModal } from '../components/ScreenSetupModal/ScreenSetupModal';
 import { VolumeSlider } from '../components/VolumeSlider/VolumeSlider';
+import { TabularTrendsModal } from '../components/TabularTrendsModal/TabularTrendsModal';
+import { GraphicalTrendsModal } from '../components/GraphicalTrendsModal/GraphicalTrendsModal';
+import { EventsModal } from '../components/EventsModal/EventsModal';
+import { FullDisclosureModal } from '../components/FullDisclosureModal/FullDisclosureModal';
+import { ArrhythmiaStatsModal } from '../components/ArrhythmiaStatsModal/ArrhythmiaStatsModal';
 import { RoomProvider } from '../components/RoomProvider/RoomProvider';
 import type { SummaryFetchLike } from '../hooks/useRescueSummary';
 import type { StatusAlert } from '../components/StatusBar/StatusBar';
@@ -28,6 +33,8 @@ import { useAlarms } from '../hooks/useAlarms';
 import type { AlarmsByChannel } from '../hooks/useAlarms';
 import { useChargeTone } from '../hooks/useChargeTone';
 import { useRescueSummary } from '../hooks/useRescueSummary';
+import { useVitalsBuffer } from '../hooks/useVitalsBuffer';
+import { useRhythmEpisodes } from '../hooks/useRhythmEpisodes';
 import type { CreateSessionFn } from '../hooks/useCreateSession';
 import { createSessionViaFetch, useCreateSession } from '../hooks/useCreateSession';
 import { useOrientation } from '../hooks/useOrientation';
@@ -200,8 +207,32 @@ function MonitorScreen({ sessionId, uPlotFactory, fetchFn }: { sessionId: string
     sweepMmPerSec: 25,
   });
   const [showRescueSummary, setShowRescueSummary] = useState(false);
+  // LOTE 2: 5 nuevos modales del menú principal REVISAR
+  const [showTabularTrends, setShowTabularTrends] = useState(false);
+  const [showGraphicalTrends, setShowGraphicalTrends] = useState(false);
+  const [showEvents, setShowEvents] = useState(false);
+  const [showFullDisclosure, setShowFullDisclosure] = useState(false);
+  const [showArrhythmiaStats, setShowArrhythmiaStats] = useState(false);
+  // Estado local para ventana de tendencias (default 15 min)
+  const [windowMs, setWindowMs] = useState(15 * 60 * 1000);
   // Carga lazy: solo se pide el resumen cuando el panel se abre (fiel al equipo real).
-  const rescueSummary = useRescueSummary(showRescueSummary ? sessionId : null, fetchFn);
+  const rescueSummary = useRescueSummary(
+    (showRescueSummary || showEvents || showFullDisclosure) ? sessionId : null,
+    fetchFn,
+  );
+
+  // Vitals buffer para tendencias tabulares y gráficas
+  const vitalsBuffer = useVitalsBuffer({
+    state,
+    sessionStartMs: 0, // Se inicializará adecuadamente en producción; 0 para simplicidad en simulador
+    sessionId,
+  });
+
+  // Episodios de ritmo para eventos y estadísticas
+  const { episodes: rhythmEpisodes } = useRhythmEpisodes({
+    rhythm: state?.rhythm ?? null,
+    sessionId,
+  });
   const [alarmsPaused, setAlarmsPaused] = useState(false);
   const [brightnessValue, setBrightnessValue] = useState(100);
   const [brightnessAuto, setBrightnessAuto] = useState(false);
@@ -325,6 +356,27 @@ function MonitorScreen({ sessionId, uPlotFactory, fetchFn }: { sessionId: string
     }
     if (item === 'Ajuste de pantalla') {
       setShowScreenSetup(true);
+      return;
+    }
+    // LOTE 2: nuevos ítems de menú que abren modales
+    if (item === 'Tend. tabulares') {
+      setShowTabularTrends(true);
+      return;
+    }
+    if (item === 'Tend. gráficas') {
+      setShowGraphicalTrends(true);
+      return;
+    }
+    if (item === 'Eventos') {
+      setShowEvents(true);
+      return;
+    }
+    if (item === 'Desig. integra.') {
+      setShowFullDisclosure(true);
+      return;
+    }
+    if (item === 'Estadísticas arrit.') {
+      setShowArrhythmiaStats(true);
       return;
     }
     if (item === 'Resumen de rescate') {
@@ -478,7 +530,12 @@ function MonitorScreen({ sessionId, uPlotFactory, fetchFn }: { sessionId: string
         showPatientMgmt ||
         showBrightness ||
         showContrast ||
-        showScreenSetup ? (
+        showScreenSetup ||
+        showTabularTrends ||
+        showGraphicalTrends ||
+        showEvents ||
+        showFullDisclosure ||
+        showArrhythmiaStats ? (
           <>
             {mainMenuOpen && (
               <MainMenuPanel
@@ -541,6 +598,43 @@ function MonitorScreen({ sessionId, uPlotFactory, fetchFn }: { sessionId: string
                 currentSweep={screenSetup.sweepMmPerSec}
                 onClose={() => setShowScreenSetup(false)}
                 onChange={setScreenSetup}
+              />
+            )}
+            {showTabularTrends && (
+              <TabularTrendsModal
+                samples={vitalsBuffer.samples}
+                windowMs={windowMs}
+                onClose={() => setShowTabularTrends(false)}
+                onWindowChange={setWindowMs}
+              />
+            )}
+            {showGraphicalTrends && (
+              <GraphicalTrendsModal
+                samples={vitalsBuffer.samples}
+                windowMs={windowMs}
+                onClose={() => setShowGraphicalTrends(false)}
+                onWindowChange={setWindowMs}
+                uPlotFactory={uPlotFactory}
+              />
+            )}
+            {showEvents && rescueSummary.summary && (
+              <EventsModal
+                summary={rescueSummary.summary}
+                rhythmEpisodes={rhythmEpisodes}
+                onClose={() => setShowEvents(false)}
+              />
+            )}
+            {showFullDisclosure && rescueSummary.summary && (
+              <FullDisclosureModal
+                summary={rescueSummary.summary}
+                rhythmEpisodes={rhythmEpisodes}
+                onClose={() => setShowFullDisclosure(false)}
+              />
+            )}
+            {showArrhythmiaStats && (
+              <ArrhythmiaStatsModal
+                episodes={rhythmEpisodes}
+                onClose={() => setShowArrhythmiaStats(false)}
               />
             )}
             {showRescueSummary && (

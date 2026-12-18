@@ -385,4 +385,154 @@ describe('MonitorPage button-wiring (WS-1/2/3, bloqueantes reviewer)', () => {
     });
     expect(screen.getByTestId('rescue-summary-table')).toBeInTheDocument();
   });
+
+  it('Tend. tabulares: abre modal de tendencias tabulares', async () => {
+    renderOn();
+    act(() => { lastFakeEventSource().emitState(makeFakeRoomState()); });
+    fireEvent.click(screen.getByRole('button', { name: 'Menú princip' }));
+    await waitFor(() => {
+      expect(screen.getByTestId('main-menu-panel')).toBeInTheDocument();
+    });
+
+    const dial = screen.getByTestId('nav-dial');
+    const target = screen.getByRole('button', { name: 'Tend. tabulares' });
+    for (let i = 0; i < 20 && document.activeElement !== target; i += 1) {
+      fireEvent.wheel(dial, { deltaY: 100 });
+    }
+    expect(document.activeElement).toBe(target);
+    fireEvent.click(dial);
+    await waitFor(() => {
+      expect(screen.getByTestId('tabular-trends-modal')).toBeInTheDocument();
+    });
+  });
+
+  it('Tend. gráficas: abre modal de tendencias gráficas', async () => {
+    const { factory } = makeMockUPlotFactory();
+    const fetchFn = vi.fn(async () => ({ ok: true, status: 200 }));
+    render(
+      <MonitorPage sessionId="s1" eventSourceFactory={fakeEventSourceFactory} fetchFn={fetchFn} uPlotFactory={factory} />,
+    );
+    act(() => { lastFakeEventSource().emitState(makeFakeRoomState()); });
+    fireEvent.click(screen.getByRole('button', { name: 'Encender/Apagar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Menú princip' }));
+    await waitFor(() => {
+      expect(screen.getByTestId('main-menu-panel')).toBeInTheDocument();
+    });
+
+    const dial = screen.getByTestId('nav-dial');
+    const target = screen.getByRole('button', { name: 'Tend. gráficas' });
+    for (let i = 0; i < 20 && document.activeElement !== target; i += 1) {
+      fireEvent.wheel(dial, { deltaY: 100 });
+    }
+    expect(document.activeElement).toBe(target);
+    fireEvent.click(dial);
+    await waitFor(() => {
+      expect(screen.getByTestId('graphical-trends-modal')).toBeInTheDocument();
+    });
+  });
+
+  it('Eventos: abre modal de eventos', async () => {
+    const { factory } = makeMockUPlotFactory();
+    const summaryPayload = {
+      session_id: 's1',
+      started_at: '2026-01-15T10:00:00Z',
+      duration_seconds: 120,
+      events: [{ at: '2026-01-15T10:01:00Z', kind: 'PowerOn', payload: {} }],
+    };
+    const fetchFn = vi.fn(async () => ({ ok: true, status: 200, json: async () => summaryPayload }));
+    render(
+      <MonitorPage sessionId="s1" eventSourceFactory={fakeEventSourceFactory} fetchFn={fetchFn} uPlotFactory={factory} />,
+    );
+    act(() => { lastFakeEventSource().emitState(makeFakeRoomState()); });
+    fireEvent.click(screen.getByRole('button', { name: 'Encender/Apagar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Menú princip' }));
+    await waitFor(() => {
+      expect(screen.getByTestId('main-menu-panel')).toBeInTheDocument();
+    });
+
+    const dial = screen.getByTestId('nav-dial');
+    const target = screen.getByRole('button', { name: 'Eventos' });
+    for (let i = 0; i < 20 && document.activeElement !== target; i += 1) {
+      fireEvent.wheel(dial, { deltaY: 100 });
+    }
+    expect(document.activeElement).toBe(target);
+    fireEvent.click(dial);
+    await waitFor(() => {
+      expect(screen.getByTestId('events-modal')).toBeInTheDocument();
+    });
+  });
+
+  it('Desig. integra.: abre modal de Full Disclosure', async () => {
+    const { factory } = makeMockUPlotFactory();
+    const summaryPayload = {
+      session_id: 's1',
+      started_at: '2026-01-15T10:00:00Z',
+      duration_seconds: 120,
+      events: [{ at: '2026-01-15T10:01:00Z', kind: 'PowerOn', payload: {} }],
+    };
+    const fetchFn = vi.fn(async () => ({ ok: true, status: 200, json: async () => summaryPayload }));
+    render(
+      <MonitorPage sessionId="s1" eventSourceFactory={fakeEventSourceFactory} fetchFn={fetchFn} uPlotFactory={factory} />,
+    );
+    act(() => { lastFakeEventSource().emitState(makeFakeRoomState()); });
+    fireEvent.click(screen.getByRole('button', { name: 'Encender/Apagar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Menú princip' }));
+    await waitFor(() => {
+      expect(screen.getByTestId('main-menu-panel')).toBeInTheDocument();
+    });
+
+    const dial = screen.getByTestId('nav-dial');
+    const target = screen.getByRole('button', { name: 'Desig. integra.' });
+    for (let i = 0; i < 20 && document.activeElement !== target; i += 1) {
+      fireEvent.wheel(dial, { deltaY: 100 });
+    }
+    expect(document.activeElement).toBe(target);
+    fireEvent.click(dial);
+    await waitFor(() => {
+      expect(screen.getByTestId('full-disclosure-modal')).toBeInTheDocument();
+    });
+  });
+
+  it('Estadísticas arrit.: abre modal de Estadísticas arritmias', async () => {
+    const { factory } = makeMockUPlotFactory();
+    const summaryPayload = {
+      session_id: 's1',
+      started_at: '2026-01-15T10:00:00Z',
+      duration_seconds: 120,
+      events: [{ at: '2026-01-15T10:01:00Z', kind: 'PowerOn', payload: {} }],
+    };
+    const fetchFn = vi.fn(async () => ({ ok: true, status: 200, json: async () => summaryPayload }));
+    render(
+      <MonitorPage sessionId="s1" eventSourceFactory={fakeEventSourceFactory} fetchFn={fetchFn} uPlotFactory={factory} />,
+    );
+    act(() => { lastFakeEventSource().emitState(makeFakeRoomState()); });
+    fireEvent.click(screen.getByRole('button', { name: 'Encender/Apagar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Menú princip' }));
+    await waitFor(() => {
+      expect(screen.getByTestId('main-menu-panel')).toBeInTheDocument();
+    });
+
+    const dial = screen.getByTestId('nav-dial');
+    const target = screen.getByRole('button', { name: 'Estadísticas arrit.' });
+    for (let i = 0; i < 20 && document.activeElement !== target; i += 1) {
+      fireEvent.wheel(dial, { deltaY: 100 });
+    }
+    expect(document.activeElement).toBe(target);
+    fireEvent.click(dial);
+    await waitFor(() => {
+      expect(screen.getByTestId('arrhythmia-stats-modal')).toBeInTheDocument();
+    });
+  });
+
+  it('ECG 12 deriv. sigue deshabilitado', async () => {
+    renderOn();
+    act(() => { lastFakeEventSource().emitState(makeFakeRoomState()); });
+    fireEvent.click(screen.getByRole('button', { name: 'Menú princip' }));
+    await waitFor(() => {
+      expect(screen.getByTestId('main-menu-panel')).toBeInTheDocument();
+    });
+
+    const ecg12 = screen.getByRole('button', { name: 'ECG 12 deriv.' });
+    expect(ecg12).toBeDisabled();
+  });
 });

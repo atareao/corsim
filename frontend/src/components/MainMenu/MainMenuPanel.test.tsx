@@ -94,11 +94,6 @@ describe('MainMenuPanel (menú principal del dispositivo)', () => {
     render(<MainMenuPanel onClose={vi.fn()} onItemSelect={onItemSelect} />);
 
     const disabledNames = [
-      'Tend. tabulares',
-      'Tend. gráficas',
-      'Eventos',
-      'Desig. integra.',
-      'Estadísticas arrit.',
       'ECG 12 deriv.',
     ];
 
